@@ -788,6 +788,18 @@ void parse_display_list_commands(const rdMatrix44 &model_matrix, const swrModel_
     // cost, and every slot is written by a vertex load before a triangle reads it.
     __attribute__((uninitialized)) Vertex vertices[256];
 
+    // A skinned mesh can be made of shared (bone) vertices only: num_vertices == vertex_base_offset
+    // and a display list of bare triangles with no vertex load (Elan Mak's elbow, model 100). The
+    // shared slots are otherwise only staged by a load command, so stage them here from the mesh's
+    // own vertex buffer under the bone's matrix; a load below restages them the same way.
+    if (mesh->vertex_base_offset > 0 && mesh->vertices != nullptr &&
+        mesh->num_vertices >= mesh->vertex_base_offset && mesh->referenced_node != nullptr) {
+        const auto it = cached_model_matrix.find(mesh->referenced_node->children.meshes[0]);
+        const rdMatrix44 &bone_matrix = it != cached_model_matrix.end() ? it->second : model_matrix;
+        for (int i = 0; i < mesh->vertex_base_offset && i < (int) std::size(vertices); i++)
+            vertices[i] = load_vertex(bone_matrix, mesh->vertices + i);
+    }
+
     const Gfx *command = swrModel_MeshGetDisplayList(mesh);
     while (command->type != 0xdf) {
         switch (command->type) {
@@ -1057,7 +1069,7 @@ static void export_pod_mesh(const swrRace *racer, int part, const swrModel_Mesh 
 static const std::vector<Vertex> *parse_mesh_without_drawing(const swrModel_Mesh *mesh,
                                                              const rdMatrix44 &model_matrix) {
     bool would_parse = true;
-    if (imgui_state.cache_meshes && g_active_debris <= 0.0f) {
+    if (imgui_state.cache_meshes && g_active_debris <= 0.0f && mesh->vertex_base_offset == 0) {
         const auto it = g_mesh_geometry_cache.find(mesh);
         would_parse = it == g_mesh_geometry_cache.end() || it->second.vao == 0 ||
                       memcmp(&it->second.model_matrix, &model_matrix, sizeof(rdMatrix44)) != 0;
@@ -1633,8 +1645,12 @@ void debug_render_mesh(const swrModel_Mesh *mesh, int light_index, int num_enabl
     // Geometry cache. Cable meshes are excluded: they regenerate their tube every frame from
     // g_active_cable_amplitude (which animates even when the node matrix is static), so caching
     // would freeze the sway.
+    // A skinned mesh (vertex_base_offset != 0) is never cached: its first vertices are placed by its bone
+    // mesh's matrix, which can change while the mesh's own matrix doesn't (a still forearm under a moving
+    // upper arm), and a cache keyed on its own matrix would keep the bone's old place -- a sliver of a
+    // triangle stretched toward wherever the bone was when the cache was filled.
     const bool cacheable = imgui_state.cache_meshes && g_active_cable_amplitude < 0.0f && g_active_mesh_edit == nullptr &&
-                           g_active_debris <= 0.0f;
+                           g_active_debris <= 0.0f && mesh->vertex_base_offset == 0;
     const bool can_stream = imgui_state.stream_dynamic_meshes && stream_ring_available();
     if (cacheable) {
         CachedMeshGeometry &cached = g_mesh_geometry_cache[mesh];
