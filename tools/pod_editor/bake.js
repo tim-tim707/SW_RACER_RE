@@ -781,7 +781,7 @@ function bakePod(block, edits, exportKeys = []) {
 // A mesh the stock model doesn't have where the export put it: almost always an export made while
 // this pod's baked model was loaded in game (its meshes sit at other offsets).
 function notInGroup(mid, mesh) {
-  return `Mesh ${mid + ':' + hex(mesh)} is not in the stock model ${mid}. The pod export was most likely made while this pod's baked model was loaded in game: delete replacement_models/${mid}.bin in the SWEP1R Pod Editor folder on your Desktop, restart the game, export the pod again, then open your edits on the new export.`;
+  return `Mesh ${mid + ':' + hex(mesh)} is not in the stock model ${mid}. The pod export was most likely made while this pod's baked model was loaded in game: delete replacement_models/${mid}.bin in the game folder's pod_editor, restart the game, export the pod again, then open your edits on the new export.`;
 }
 
 // One model: its spin groups (meshes by file offset) and maybe the extra cable pair.
@@ -852,7 +852,7 @@ function bakeModel(m, mid, spinGroups, extraCables, log, trails = [], reshapes =
       if (!meshToGroup.has(mesh)) throw new BakeError(notInGroup(mid, mesh));
       const total = m.meshTriangles(mesh);
       if ([...tris].some(t => t < 0 || t >= total))
-        throw new BakeError(`Mesh ${mid + ':' + hex(mesh)}: the spin group names faces past its ${total} faces in the stock model, so the pod export doesn't match the game's stock models. It was most likely made while a baked model of this pod was loaded (yours, or the export came from another PC that had one): delete replacement_models/${mid}.bin in the SWEP1R Pod Editor folder on your Desktop, restart the game, export the pod yourself, then select the faces again on that export.`);
+        throw new BakeError(`Mesh ${mid + ':' + hex(mesh)}: the spin group names faces past its ${total} faces in the stock model, so the pod export doesn't match the game's stock models. It was most likely made while a baked model of this pod was loaded (yours, or the export came from another PC that had one): delete replacement_models/${mid}.bin in the game folder's pod_editor, restart the game, export the pod yourself, then select the faces again on that export.`);
       if (meshOwner.has(mesh) && meshOwner.get(mesh) !== si)
         throw new BakeError(`Mesh ${mid + ':' + hex(mesh)} has faces in two spin groups: give each mesh's faces to one spin group.`);
       meshOwner.set(mesh, si);

@@ -95,14 +95,14 @@ const std::vector<float>* pod_edits_nozzle_heights(int pilot, int side);
 const std::vector<float>* pod_edits_nozzle_widths(int pilot, int side);
 #endif
 
-// The pod editor's workspace: tools/pod_editor/workspace in the repo the mod was built from, or the
-// [pod_edits] workspace path in SW_RACER_RE.ini. Browsers won't write into Program Files, so
-// tools/pod_editor/pod_editor.html builds into this folder, and the mod reads from it too:
+// The pod editor's workspace: the game folder's pod_editor, or the [pod_edits] workspace path in
+// SW_RACER_RE.ini. The editor's Build & install sends its files to the mod (pod_editor_server.h,
+// as browsers won't write into Program Files), which writes them here, and the mod reads from it:
 //   out_modelblock.bin      copy of the game's data/lev01/out_modelblock.bin (input of the bake)
 //   replacement_models\     baked models (<id>.bin), used before assets/replacement_models
 //   pod_edits\              in-game edits (<Pod>.json), used before assets/pod_edits
 //   export\                 "Export my pod" JSONs (also written to assets/pod_edits/export)
-// Empty path if neither is set or the folder can't be made.
+// Empty path if the folder can't be made.
 #ifdef __cplusplus
 #include <filesystem>
 const std::filesystem::path& pod_workspace();

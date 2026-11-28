@@ -791,11 +791,16 @@ void parse_display_list_commands(const rdMatrix44 &model_matrix, const swrModel_
     // A skinned mesh can be made of shared (bone) vertices only: num_vertices == vertex_base_offset
     // and a display list of bare triangles with no vertex load (Elan Mak's elbow, model 100). The
     // shared slots are otherwise only staged by a load command, so stage them here from the mesh's
-    // own vertex buffer under the bone's matrix; a load below restages them the same way.
-    if (mesh->vertex_base_offset > 0 && mesh->vertices != nullptr &&
-        mesh->num_vertices >= mesh->vertex_base_offset && mesh->referenced_node != nullptr) {
+    // own vertex buffer under the bone's matrix; a load below restages them the same way. A bone not
+    // drawn yet this frame (or none) falls back to the mesh's own matrix.
+    const rdMatrix44 *bone_matrix_ptr = &model_matrix;
+    if (mesh->vertex_base_offset > 0 && mesh->referenced_node != nullptr) {
         const auto it = cached_model_matrix.find(mesh->referenced_node->children.meshes[0]);
-        const rdMatrix44 &bone_matrix = it != cached_model_matrix.end() ? it->second : model_matrix;
+        if (it != cached_model_matrix.end())
+            bone_matrix_ptr = &it->second;
+    }
+    const rdMatrix44 &bone_matrix = *bone_matrix_ptr;
+    if (mesh->vertex_base_offset > 0 && mesh->vertices != nullptr && mesh->num_vertices >= mesh->vertex_base_offset) {
         for (int i = 0; i < mesh->vertex_base_offset && i < (int) std::size(vertices); i++)
             vertices[i] = load_vertex(bone_matrix, mesh->vertices + i);
     }
@@ -821,11 +826,9 @@ void parse_display_list_commands(const rdMatrix44 &model_matrix, const swrModel_
                     std::abort();
 
                 if (v0 != 0) {
-                    const rdMatrix44 &prev_matrix =
-                        cached_model_matrix.at(mesh->referenced_node->children.meshes[0]);
                     for (int i = 0; i < v0; i++)
                         vertices[i] =
-                            load_vertex(prev_matrix, command->gSPVertex.vertex_offset - v0 + i);
+                            load_vertex(bone_matrix, command->gSPVertex.vertex_offset - v0 + i);
                 }
 
                 for (int i = 0; i < n; i++) {

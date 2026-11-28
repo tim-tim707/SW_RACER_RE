@@ -107,16 +107,22 @@ int __stdcall WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR pCmdLin
 
 ### Pod editor
 `tools/pod_editor/pod_editor.html` edits a pod's model and layout for the mod: spinning and hidden parts, cable /
-binder ends, pod spacing and cameras, and engine effect points (nozzle flames, fire, dust). Open it in Chrome or Edge.
+binder ends, pod spacing and cameras, and engine effect points (nozzle flames, fire, dust).
 
 1. In game: Mods > Pod Editor > "Export my pod" during a race. The mod writes the pod's meshes, textures and base
    models to `assets/pod_edits/export/<Pod>.json` (and to the workspace's `export` folder).
-2. Open that export in the editor, make the edits, then "Build & install" and pick the workspace folder below.
-3. In game: Mods > Pod Editor > "Reload edits", then restart the race to load a rebuilt model.
+2. Mods > Pod Editor > "Open editor" opens the editor in the browser, served by the mod at `http://127.0.0.1:27150/`.
+   Open the export there and make the edits.
+3. "Build & install" sends the build to the running game, which writes it into the workspace below and reloads the
+   edits. Restart the race to load a rebuilt model.
 
-The mod makes a workspace in the repo, `tools/pod_editor/workspace` (the path of the checkout it was built from;
-browsers can't write into Program Files, and it keeps the editor's files together), and reads from it before the game
-folder's `assets`. Another place can be set in `SW_RACER_RE.ini`: `[pod_edits]` `workspace=<path>`.
+The workspace is the game folder's `pod_editor` (the mod makes it), and the mod reads from it before the game
+folder's `assets`. Browsers won't let a page write into Program Files, where Steam installs the game, so the mod
+writes the files itself: its server listens on 127.0.0.1 only and its API answers only the page it served
+(`dinput_hook/game_deltas/pod_editor_server.h`). `SW_RACER_RE.ini`, section `[pod_edits]`: `workspace=<path>` puts the
+workspace elsewhere, `server_port=<port>` moves the server (a second running copy of the game takes the next port), and
+`server=0` turns it off. `pod_editor.html` opened as a file still works: "Build & install" then asks for the workspace
+folder (Chrome / Edge, and not under Program Files) or downloads the files.
 
 | Path | What |
 |---|---|
@@ -130,7 +136,7 @@ folder's `assets`. Another place can be set in `SW_RACER_RE.ini`: `[pod_edits]` 
 Delete a file there to undo it. Edits files are JSON documents (`"format": "swr-pod-edits"`), described in
 `tools/pod_editor/bake.js` ("edits documents"); the editor still opens edits saved in the older text format.
 `tools/pod_editor/bake_pod_edits.py` bakes the spin groups from the command line
-(`uv run tools/pod_editor/bake_pod_edits.py <game or workspace folder> <edits .json>`).
+(`uv run tools/pod_editor/bake_pod_edits.py <game folder or its pod_editor> <edits .json>`).
 
 ## Miscellaneous
 The freshly installed GOG version of the game (`SWEP1RCR.EXE`) has the following md5: e1fcf50c8de2dbef70e6ad8e09371322
