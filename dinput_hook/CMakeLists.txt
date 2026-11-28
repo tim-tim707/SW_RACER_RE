@@ -91,7 +91,11 @@ if (NOT USE_RELEASE_HOOK)
     target_compile_definitions(dinput_hook PRIVATE ENABLE_GLFW_INPUT_HANDLING=0)
     target_compile_definitions(dinput_hook PRIVATE ENABLE_GAMEPAD_NAV=1)
     target_compile_definitions(dinput_hook PRIVATE ENABLE_XINPUT_RUMBLE=1)
-    target_link_libraries(dinput_hook PRIVATE swe1r_functions swe1r_globals swr_memsafety imgui kernel32  Dwmapi dxguid detours ddraw opengl32 glad glfw fastgltf bcrypt shell32)
+    # The pod editor's workspace (Build & install writes there; the mod reads from it): in the repo. A
+    # generated header rather than a -D string, which tools re-reading the compile commands mangle.
+    file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/pod_editor_workspace.h
+         CONTENT "#pragma once\n#define POD_EDITOR_WORKSPACE \"${CMAKE_SOURCE_DIR}/tools/pod_editor/workspace\"\n")
+    target_link_libraries(dinput_hook PRIVATE swe1r_functions swe1r_globals swr_memsafety imgui kernel32  Dwmapi dxguid detours ddraw opengl32 glad glfw fastgltf bcrypt)
     target_link_options(dinput_hook PRIVATE "-Wl,--kill-at")
 
     if (GAME_DIR)

@@ -114,8 +114,9 @@ binder ends, pod spacing and cameras, and engine effect points (nozzle flames, f
 2. Open that export in the editor, make the edits, then "Build & install" and pick the workspace folder below.
 3. In game: Mods > Pod Editor > "Reload edits", then restart the race to load a rebuilt model.
 
-The mod makes a workspace on the Desktop, `SWEP1R Pod Editor` (browsers can't write into Program Files), and reads
-from it before the game folder's `assets`:
+The mod makes a workspace in the repo, `tools/pod_editor/workspace` (the path of the checkout it was built from;
+browsers can't write into Program Files, and it keeps the editor's files together), and reads from it before the game
+folder's `assets`. Another place can be set in `SW_RACER_RE.ini`: `[pod_edits]` `workspace=<path>`.
 
 | Path | What |
 |---|---|
