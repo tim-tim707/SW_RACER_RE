@@ -83,6 +83,7 @@ if (NOT USE_RELEASE_HOOK)
         ${EMBEDDED_SHADERS_HEADER}
         ${CMAKE_CURRENT_SOURCE_DIR}/../src/generated/hook_generated.c
     )
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/../src/generated/hook_generated.c PROPERTIES GENERATED TRUE)
     add_dependencies(dinput_hook generate_embedded_shaders generate_build_id)
     target_include_directories(dinput_hook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
     # simdjson comes in with fastgltf (which links it) and is already built for this target, so the
