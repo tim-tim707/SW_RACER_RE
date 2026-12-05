@@ -1,0 +1,3102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pod Editor</title>
+<!--
+  SW_RACER_RE pod editor.
+
+  1. In game: F5 > Mods > Pod Editor > "Export my pod" during a race.
+     Writes <game>/assets/pod_edits/export/<Pod>_pod.json (the pod's meshes, UVs and textures).
+  2. Open that JSON here (button or drag & drop). Optionally open its edits (<Pod>.json, or an older .txt) to keep editing.
+  3. Select faces (e.g. an intake turbine with "Connected"), then split them off:
+       "New spin group"  -> separate part that spins in game (pivot / axis / RPM editable), and can be
+                            moved first (Offset, or drag the gizmo) and shrunk / grown about its
+                            pivot (Scale, e.g. to fit an intake frame); RPM 0 = just move / scale it.
+                            "Cut to ellipse" splits the faces along an ellipse around the pivot: only
+                            the inside spins, the rim outside stays put (bake only: bake_pod_edits.py)
+       "New hide group"  -> faces hidden in game
+  4b. "Engine effects": the mod's exhaust flame cones (nozzles), the damage fire / smoke spots and
+     the ground dust spots -- each a list of points on the right / left engine: move, add, mirror.
+  4. "Pod layout": move where the cables meet the cockpit and the engines, and the energy binder's
+     ends (drag the handles, or type the numbers). Needs an export from the current mod.
+     "Extra cable pair" (2-engine pods) adds a second pair of cables, baked into the model.
+  5. "Build & install": open the editor from the game (Mods › Pod Editor › "Open editor", served by
+     the mod at http://127.0.0.1:27150/); the build goes to the game, which writes the baked model
+     (replacement_models/<id>.bin, the spin groups) and the in-game edits (pod_edits/<Pod>.json:
+     hides, cables, binder) into <game>/SWEP1R Pod Editor and reloads them. Restart the race to load the
+     new model. Opened as a file instead, it asks for a folder (Chrome / Edge; not Program Files) or
+     downloads the files.
+     Or "Save edits" to download the .json (source of everything; bake it with bake_pod_edits.py).
+
+  Coordinates are the pod's own frame: x right, y forward, z up (game units).
+-->
+<style>
+  :root {
+    --bg: #14161a; --panel: #1c1f25; --panel2: #23272f; --line: #2f343d; --text: #dde1e7; --dim: #8b93a1;
+    --accent: #f0a030; --accent2: #3fa7ff; --danger: #e05555;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { display: flex; height: 100vh; }
+  #side { width: 340px; min-width: 300px; max-width: 75vw; flex: none; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); padding: 10px 12px 40px; }
+  #splitter { flex: none; width: 6px; margin-left: -3px; margin-right: -3px; cursor: col-resize; z-index: 5; position: relative; }
+  #splitter:hover, #splitter.drag { background: var(--accent2); opacity: .6; }
+  #view { flex: 1; position: relative; overflow: hidden; }
+  #view canvas { display: block; }
+  h1 { font-size: 15px; margin: 2px 0 8px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 16px 0 6px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+  button, select, input { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 4px 8px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent2); }
+  button.primary { background: #2b4a6b; border-color: #3a6390; }
+  button.danger:hover { border-color: var(--danger); }
+  button:disabled { opacity: .45; cursor: default; }
+  input[type=number] { width: 70px; }
+  input[type=text] { width: 120px; }
+  label.small, .dim { color: var(--dim); font-size: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: transparent; }
+  .seg button.on { background: #2b4a6b; }
+  .group { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin: 6px 0; background: var(--panel2); }
+  .group.active { border-color: var(--accent); }
+  .group .title { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 9px; background: #333a45; color: var(--dim); }
+  .tag.spin { background: #2d3f2a; color: #9fdc8c; }
+  .tag.hide { background: #432b2b; color: #e6a0a0; }
+  .tag.place { background: #2a3a4a; color: #9cc8f0; }
+  .tag.reshape { background: #3f3a2a; color: #f0d08c; }
+  .vec { display: grid; grid-template-columns: 52px repeat(3, 1fr); gap: 4px; align-items: center; margin: 3px 0; }
+  .vec input { width: 100%; }
+  #status { position: absolute; left: 10px; bottom: 8px; color: var(--dim); font-size: 12px; pointer-events: none; text-shadow: 0 1px 2px #000; }
+  #hint { position: absolute; right: 10px; top: 8px; color: var(--dim); font-size: 12px; text-align: right; pointer-events: none; text-shadow: 0 1px 2px #000; }
+  #drop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 15px; text-align: center; padding: 20px; }
+  #drop.over { background: rgba(63,167,255,.08); outline: 2px dashed var(--accent2); outline-offset: -12px; }
+  #box { position: absolute; border: 1px solid var(--accent); background: rgba(240,160,48,.12); pointer-events: none; display: none; }
+  .parts { max-height: 180px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+  .parts label { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+  @media (max-width: 760px) { #app { flex-direction: column-reverse; } #side { width: 100%; height: 50vh; } #view { height: 50vh; } }
+</style>
+<script src="bake.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <div id="side">
+    <h1>Pod Editor</h1>
+    <div class="row">
+      <button class="primary" id="btnOpen">Open pod export…</button>
+      <button id="btnOpenEdits" disabled>Open edits…</button>
+    </div>
+    <input type="file" id="fileExport" accept=".json" multiple hidden>
+    <input type="file" id="fileEdits" accept=".json,.txt" hidden>
+    <div class="dim" id="podInfo">No pod loaded. In game: F5 › Mods › Pod Editor › “Export my pod” during a race, then open
+      <code>assets/pod_edits/export/&lt;Pod&gt;_pod.json</code> from the game folder.</div>
+
+    <h2>Select faces</h2>
+    <div class="row">
+      <div class="seg" id="modeSeg">
+        <button data-mode="tri" class="on" title="Click a face">Face</button>
+        <button data-mode="connected" title="Click: all faces connected to it (same mesh)">Connected</button>
+        <button data-mode="mesh" title="Click: the whole mesh">Mesh</button>
+        <button data-mode="box" title="Drag a rectangle (right-drag rotates)">Box</button>
+      </div>
+    </div>
+    <div class="row dim">Click replaces · Shift adds · Ctrl removes</div>
+    <div class="row">
+      <label class="small"><input type="checkbox" id="frontOnly" checked> Box: skip edge-on faces</label>
+    </div>
+    <div class="row">
+      <button id="btnGrow" title="Add the faces touching the selection">Grow</button>
+      <button id="btnClear">Clear</button>
+      <span class="dim" id="selInfo">0 faces</span>
+    </div>
+
+    <h2>Separate</h2>
+    <div class="row">
+      <button id="btnSpin" disabled title="Split the selected faces into a part that spins in game">New spin group</button>
+      <button id="btnHide" disabled title="Hide the selected faces in game">New hide group</button>
+      <button id="btnPlace" disabled title="Move, rotate and (optionally) mirror the selected faces into a new place; baked into the model on Build">Move / place</button>
+      <button id="btnReshape" disabled title="Bend the model itself: move, turn, scale or flatten the selected faces' corners. Faces next to them that share those corners follow, so the mesh stays in one piece. Baked into the model on Build">Reshape</button>
+    </div>
+    <div id="groups"></div>
+
+    <h2>Pod layout</h2>
+    <div id="layout" class="dim">Open a pod export.</div>
+
+    <h2>Engine effects</h2>
+    <div id="fxbox" class="dim">Open a pod export.</div>
+
+    <h2>View</h2>
+    <div class="row">
+      <label class="small"><input type="checkbox" id="animate" checked> Animate spins</label>
+      <label class="small" title="Replays the pod's motion recorded in game (Mods › Pod Editor › Record idle / top-speed motion; open the .motion.json after the export). Idle spins the baked parts at a quarter speed, Top speed at full speed.">Preview
+        <select id="preview"><option value="still">Still</option><option value="idle">Idle</option><option value="top">Top speed</option></select></label>
+    </div>
+    <div class="row"><span class="dim" id="previewNote"></span>
+      <label class="small"><input type="checkbox" id="wire"> Wireframe</label>
+      <label class="small"><input type="checkbox" id="showHidden"> Show hidden</label>
+    </div>
+    <div class="row">
+      <label class="small" id="farLabel" style="display:none"><input type="checkbox" id="showFar"> Show far-away meshes</label>
+    </div>
+    <div class="parts" id="parts"></div>
+
+    <h2>Save</h2>
+    <div class="row">
+      <button class="primary" id="btnBuild" disabled title="Bake the spin groups into the game's model format and install it, with the in-game edits, into the game (its SWEP1R Pod Editor folder)">Build &amp; install…</button>
+      <span class="dim" id="gameDir"></span>
+    </div>
+    <div id="buildResult" style="display:none; border-radius:6px; padding:6px 8px; margin:4px 0; font-size:12px; white-space:pre-wrap"></div>
+    <div class="row">
+      <button id="btnUndo" disabled title="Undo (Ctrl+Z)">↶ Undo</button>
+      <button id="btnRedo" disabled title="Redo (Ctrl+Y or Ctrl+Shift+Z)">↷ Redo</button>
+      <button id="btnSave" disabled>Save edits (.json)</button>
+      <button id="btnCopy" disabled>Copy</button>
+    </div>
+    <input type="file" id="fileBlock" accept=".bin" hidden>
+    <div class="dim">Build &amp; install sends the build to the running game (open this page from the game:
+      Mods › Pod Editor › “Open editor”), which writes <code>replacement_models/&lt;id&gt;.bin</code> and
+      <code>pod_edits/&lt;Pod&gt;.json</code> into the folder <b>SWEP1R Pod Editor</b> next to the mod's dinput.dll (the full edits go to
+      <code>pod_edits/source/</code>) and reloads the edits. The mod uses them before the game folder's assets.
+      Restart the race for a new model.</div>
+  </div>
+  <div id="splitter" title="Drag to make the side panel wider or narrower (double-click: back to normal)"></div>
+
+  <div id="view">
+    <div id="drop">Drop a pod export (.json) here<br>or its edits file (.json) after it</div>
+    <div id="box"></div>
+    <div id="hint">Left-drag rotate · Right-drag pan · Wheel zoom</div>
+    <div id="status"></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+// The bake (bake.js) is a plain script next to this page (module imports don't work from file://).
+const { bakePod } = window.PodBake || {};
+
+// ---------------------------------------------------------------------------------------------
+// Row-vector affine matrices, game layout: m = [Ax,Ay,Az,Aw, Bx,..., Cx,..., Dx,Dy,Dz,Dw];
+// p' = p.x*A + p.y*B + p.z*C + D.
+// Rotation of a placed part (degrees, XYZ order, pod frame), about its pivot.
+const _rotE = new THREE.Euler(), _rotV = new THREE.Vector3();
+function rotV(v, rot) {
+  _rotE.set(rot[0] * Math.PI / 180, rot[1] * Math.PI / 180, rot[2] * Math.PI / 180, 'XYZ');
+  _rotV.set(v[0], v[1], v[2]).applyEuler(_rotE);
+  return [_rotV.x, _rotV.y, _rotV.z];
+}
+const hasRot = g => !!(g.rot && (g.rot[0] || g.rot[1] || g.rot[2]));
+// A reshape group's stretch (per pod axis, about the pivot; 0 flattens that axis).
+const hasStretch = g => !!(g.stretch && g.stretch.some(v => v !== 1));
+const stretchV = (v, s) => s ? [v[0] * s[0], v[1] * s[1], v[2] * s[2]] : v;
+const xfPoint = (m, p) => [p[0]*m[0]+p[1]*m[4]+p[2]*m[8]+m[12], p[0]*m[1]+p[1]*m[5]+p[2]*m[9]+m[13], p[0]*m[2]+p[1]*m[6]+p[2]*m[10]+m[14]];
+const xfDir = (m, p) => [p[0]*m[0]+p[1]*m[4]+p[2]*m[8], p[0]*m[1]+p[1]*m[5]+p[2]*m[9], p[0]*m[2]+p[1]*m[6]+p[2]*m[10]];
+function invAffine(m) {
+  const [a,b,c,,d,e,f,,g,h,i] = m;
+  const det = a*(e*i-f*h) - b*(d*i-f*g) + c*(d*h-e*g);
+  if (Math.abs(det) < 1e-12) return null;
+  const k = 1/det;
+  const o = [(e*i-f*h)*k,(c*h-b*i)*k,(b*f-c*e)*k,0, (f*g-d*i)*k,(a*i-c*g)*k,(c*d-a*f)*k,0, (d*h-e*g)*k,(b*g-a*h)*k,(a*e-b*d)*k,0, 0,0,0,1];
+  const t = [m[12],m[13],m[14]];
+  o[12] = -(t[0]*o[0]+t[1]*o[4]+t[2]*o[8]); o[13] = -(t[0]*o[1]+t[1]*o[5]+t[2]*o[9]); o[14] = -(t[0]*o[2]+t[1]*o[6]+t[2]*o[10]);
+  return o;
+}
+// -1 when a mesh's frame is mirrored relative to the pod (its matrix's determinant is negative;
+// about half of every pod's meshes hang under a mirroring node): a turn about an axis in that frame
+// goes the other way in the pod.
+const meshSense = m => {
+  const a = m.localToPod;
+  const d = a[0] * (a[5] * a[10] - a[6] * a[9]) - a[1] * (a[4] * a[10] - a[6] * a[8]) + a[2] * (a[4] * a[9] - a[5] * a[8]);
+  return d < 0 ? -1 : 1;
+};
+// A direction turned by Euler angles (degrees; about a frame's x, then y, then z), the way the mod
+// turns cable ends ("cablerot") and the overheat fire's drift ("gamefirestreak").
+function turnInFrame(f, d, rx, ry, rz) {
+  const ax = [nrm([f[0], f[1], f[2]]), nrm([f[4], f[5], f[6]]), nrm([f[8], f[9], f[10]])];
+  const l = [dot(d, ax[0]), dot(d, ax[1]), dot(d, ax[2])], deg = Math.PI / 180;
+  const r2 = (i, j, a) => { const c = Math.cos(a * deg), s = Math.sin(a * deg), u = l[i], v = l[j]; l[i] = u * c - v * s; l[j] = u * s + v * c; };
+  r2(1, 2, rx); r2(2, 0, ry); r2(0, 1, rz);
+  return add(add(scl(ax[0], l[0]), scl(ax[1], l[1])), scl(ax[2], l[2]));
+}
+// a then b (row vectors: p * a * b), 4x4.
+const mulRow = (a, b) => { const o = new Array(16); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o[r*4+c] = a[r*4]*b[c] + a[r*4+1]*b[4+c] + a[r*4+2]*b[8+c] + a[r*4+3]*b[12+c]; return o; };
+const sub = (a,b) => [a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const add = (a,b) => [a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const scl = (a,k) => [a[0]*k,a[1]*k,a[2]*k];
+const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const len = a => Math.hypot(a[0],a[1],a[2]);
+const nrm = a => { const l = len(a); return l > 1e-9 ? scl(a, 1/l) : [0,0,1]; };
+const fmt = v => (Math.round(v*1e4)/1e4).toString();
+
+const PART_NAMES = { 0:'root', 1:'engine R', 2:'engine L', 3:'engine R2', 4:'engine L2', 5:'cockpit',
+  6:'binder', 7:'binder', 8:'binder', 9:'binder', 0x1c:'nozzle glows L', 0x1d:'nozzle discs L', 0x2a:'nozzle glows R',
+  0x2b:'nozzle discs R', 0x3d:'shadow', 0x3e:'shadow', 0x3f:'shadow', 0x40:'shadow', 0x41:'scrape sparks',
+  0x42:'scrape sparks', 0x43:'exhaust R', 0x44:'exhaust L', 0x45:'glow R', 0x46:'glow L' };
+
+// ---------------------------------------------------------------------------------------------
+const state = {
+  pod: null,            // export JSON
+  meshes: [],           // { key, part, base:Float32Array (pod frame), tris, obj, overlay, grp, localToPod, podToLocal, visible, adj }
+  sel: new Map(),       // mesh index -> Set(tri)
+  groups: [],           // { id, type:'spin'|'hide', name, tris: Map(meshIdx -> Set), pivot, axis, rpm }
+  active: -1,
+  mode: 'tri',
+  nextId: 1,
+};
+
+// ---------------------------------------------------------------------------------------------
+// three.js scene
+const view = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x1b1e24);
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 5000);
+camera.up.set(0, 0, 1);
+camera.position.set(-8, -14, 7);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(5, -8, 12); scene.add(sun);
+const grid = new THREE.GridHelper(40, 40, 0x3a404a, 0x2a2f37); grid.rotation.x = Math.PI / 2; scene.add(grid);
+scene.add(new THREE.AxesHelper(2));
+const podRoot = new THREE.Group(); scene.add(podRoot);
+// Mirrored / repeated copies of a mesh (export "instances"): objects sharing the source object's
+// geometry + material under the copy's matrix, so selections, spins, hides and cuts show on both.
+const mirrors = [];// { src, obj, pickable }
+function mirrorObject(src, rec, pickable) {
+  for (const inst of rec.instances || []) {
+    const obj = new THREE.Mesh(src.geometry, src.material);
+    obj.matrixAutoUpdate = false; obj.matrix.copy(inst.matrix);
+    obj.userData.meshIndex = src.userData.meshIndex;
+    if (!pickable) obj.raycast = () => {};
+    obj.renderOrder = src.renderOrder;
+    podRoot.add(obj);
+    mirrors.push({ src, obj, pickable });
+  }
+}
+function unmirrorObject(src) {
+  for (let i = mirrors.length - 1; i >= 0; i--) if (mirrors[i].src === src) { podRoot.remove(mirrors[i].obj); mirrors.splice(i, 1); }
+}
+function syncMirrors() {
+  for (const mr of mirrors) { mr.obj.visible = mr.src.visible; mr.obj.geometry = mr.src.geometry; mr.obj.material = mr.src.material; }
+}
+const gizmo = new THREE.Group(); scene.add(gizmo);
+const pivotDot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), new THREE.MeshBasicMaterial({ color: 0xf0a030, depthTest: false }));
+pivotDot.renderOrder = 10;
+const axisArrow = new THREE.ArrowHelper(new THREE.Vector3(0,0,1), new THREE.Vector3(), 1, 0xf0a030, 0.25, 0.15);
+axisArrow.traverse(o => { if (o.material) o.material.depthTest = false; o.renderOrder = 10; });
+gizmo.add(pivotDot, axisArrow); gizmo.visible = false;
+// Ellipse cut outline (active spin group), drawn in the faces' original place.
+const cutLine = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x40d0ff, depthTest: false }));
+cutLine.renderOrder = 10; cutLine.visible = false; scene.add(cutLine);
+
+// Drag gizmo for the active spin group's offset (moves the part before it spins).
+const moveProxy = new THREE.Object3D(); scene.add(moveProxy);
+const mover = new TransformControls(camera, renderer.domElement);
+mover.setMode('translate');
+mover.attach(moveProxy);
+mover.visible = false; mover.enabled = false;
+scene.add(mover);
+let moverDragging = false, moverUsed = false;
+mover.addEventListener('dragging-changed', e => { moverDragging = e.value; controls.enabled = !e.value; if (e.value) moverUsed = true; });
+mover.addEventListener('objectChange', () => {
+  const g = state.groups[state.active]; if (!g || g.type !== 'spin') return;
+  if (mover.mode === 'rotate') {
+    const e = moveProxy.rotation;
+    g.rot = [e.x, e.y, e.z].map(v => +(v * 180 / Math.PI).toFixed(2));
+    for (const mi of g.tris.keys()) refreshMesh(mi);
+    const row = document.getElementById('rotRow');
+    if (row) row.querySelectorAll('input').forEach((inp, i) => { inp.value = fmt(g.rot[i]); });
+    markDirty();
+    return;
+  }
+  const pc = movingPiece(g);
+  const gd = groupGapDelta(g);
+  if (pc) {
+    // A piece of the group: its own move, on top of the group's (it still spins with the group).
+    const c = selectionStats(pc.tris).centre, off = g.offset || [0, 0, 0];
+    pc.offset = [moveProxy.position.x - c[0] - off[0] - gd[0], moveProxy.position.y - c[1] - off[1] - gd[1], moveProxy.position.z - c[2] - off[2] - gd[2]];
+    for (const mi of pc.tris.keys()) refreshMesh(mi);
+    const row = document.getElementById('pieceRow' + pc.id);
+    if (row) row.querySelectorAll('input').forEach((inp, i) => { inp.value = fmt(pc.offset[i]); });
+    markDirty();
+    return;
+  }
+  g.offset = [moveProxy.position.x - g.pivot[0] - gd[0], moveProxy.position.y - g.pivot[1] - gd[1], moveProxy.position.z - g.pivot[2] - gd[2]];
+  for (const mi of g.tris.keys()) refreshMesh(mi);
+  syncOffsetInputs(g); markDirty();
+});
+
+// ---------------------------------------------------------------------------------------------
+// Pod layout: cable ends (cockpit / engine) and energy binder ends. They are values of the game's
+// per-pilot pod table (swrRacer_PodVisualData), offsets in the cockpit / engine frames, mirrored
+// per side exactly as the game does it (swrRace cable builder 0x46f0e0, binder in 0x471760):
+//   cable i:  cockpit * (cx*mx, cy, cz)  ->  engine_i * (ex*mx, ey, ez*pair)
+//   binder:   right engines * (-bx, by, bz)  <->  left engines * (bx, by, bz)
+const LAYOUT = {
+  cockpit:  { field: 9,  label: 'Cable, cockpit', color: 0xffd040 },
+  engine:   { field: 12, label: 'Cable, engine',  color: 0x60e070 },
+  binder:   { field: 15, label: 'Binder end',       color: 0xff60d0 },
+  // The stock exhaust trail's anchor (fields 21..23): right engine * (x, y, z), left * (-x, y, z).
+  exhaust:  { field: 21, label: 'Dust trail start', color: 0xc0c8d0 },
+  // Extra cable pair (baked "cables extra", placed by the mod from the "cable2" lines): to the
+  // right / left engines like the stock pair, with its own ends.
+  cockpit2: { field: null, label: 'Extra, cockpit', color: 0xffa040, extra: true },
+  engine2:  { field: null, label: 'Extra, engine',  color: 0x40c0a0, extra: true },
+};
+const BASE_KINDS = ['cockpit', 'engine', 'binder', 'exhaust'], EXTRA_KINDS = ['cockpit2', 'engine2'];
+// The stock trail meshes of each side: the exhaust node (0x43 / 0x44) and the trail under it (0x45 / 0x46).
+const TRAIL_PARTS = { R: [0x43, 0x45], L: [0x44, 0x46] };
+// The cable meshes (part slots 10..13): exported where the game had them, so while the layout is
+// shown they are hidden and each cable is drawn as a tube along its edited curve instead.
+const CABLE_PARTS = new Set([10, 11, 12, 13]);
+const cableTubesShown = () => !!(state.layout && state.layout.frames && document.getElementById('showLayout')?.checked);
+// The energy binder: the export catches the binder model's cards unstretched and off to the side (the
+// game stretches them between the engines every frame), so while the layout is shown they give way
+// to a beam drawn between the binder ends, with the binder's own textures, like the game draws it.
+const BINDER_PARTS = new Set([6, 7, 8, 9]);
+const binderBeamShown = () => cableTubesShown() && state.layout.pilot !== NEVA_KEE;
+// The tube's radius: the game's cable is a prism 20 units across in its own frame.
+function cableRadius() {
+  const m = state.meshes.find(x => CABLE_PARTS.has(x.part));
+  if (!m) return 0.05;
+  const a = m.localToPod;
+  return Math.min(Math.max(14 * Math.hypot(a[0], a[1], a[2]), 0.01), 1);
+}
+// The stock trail's anchor, pod frame, for a side and anchor value (layout units).
+const trailAnchor = (side, v) => {
+  const F = state.layout?.frames; if (!F) return null;
+  return side === 'R' ? xfPoint(F.engineR, v) : xfPoint(F.engineL, [-v[0], v[1], v[2]]);
+};
+// Pod-frame matrix that takes a stock trail mesh from its anchor at export (`from`) to `to`, scaled
+// along its engine's axes (x width, y length, z height) about the anchor.
+function trailMatrix(side, from, to, sc) {
+  const f = state.layout.frames[side === 'R' ? 'engineR' : 'engineL'];
+  const ax = [nrm(f.slice(0, 3)), nrm(f.slice(4, 7)), nrm(f.slice(8, 11))];
+  const r = new THREE.Matrix4().set(ax[0][0], ax[1][0], ax[2][0], 0, ax[0][1], ax[1][1], ax[2][1], 0, ax[0][2], ax[1][2], ax[2][2], 0, 0, 0, 0, 1);
+  return new THREE.Matrix4().makeTranslation(to[0], to[1], to[2]).multiply(r)
+    .multiply(new THREE.Matrix4().makeScale(sc[0] || 1e-3, sc[1] || 1e-3, sc[2] || 1e-3))
+    .multiply(r.clone().transpose()).multiply(new THREE.Matrix4().makeTranslation(-from[0], -from[1], -from[2]));
+}
+const layoutKinds = () => state.layout && state.layout.extra ? [...BASE_KINDS, ...EXTRA_KINDS] : BASE_KINDS;
+// The extra pair starts at the stock cockpit end and the stock engine end mirrored vertically
+// (a lower pair) -- the mod's defaults too.
+const extraDefaults = v => ({ cockpit2: v.cockpit.slice(), engine2: [v.engine[0], v.engine[1], -v.engine[2]] });
+const canHaveExtraCables = () => state.pod && !state.pod.fourEngines && state.layout && state.layout.pilot !== NEVA_KEE;
+const ENGINE_FRAMES = ['engineR', 'engineL', 'engineR2', 'engineL2'];
+const CABLE_MX = [1, -1, 1, -1], CABLE_PAIR = [1, 1, -1, -1];
+const NEVA_KEE = 14;// fused engines: no cables, no binder
+const layoutRoot = new THREE.Group(); layoutRoot.renderOrder = 9; scene.add(layoutRoot);
+const layoutProxy = new THREE.Object3D(); scene.add(layoutProxy);
+const layoutMover = new TransformControls(camera, renderer.domElement);
+layoutMover.setMode('translate'); layoutMover.setSize(0.7);
+layoutMover.attach(layoutProxy); layoutMover.visible = false; layoutMover.enabled = false;
+scene.add(layoutMover);
+let layoutDragging = false;
+layoutMover.addEventListener('dragging-changed', e => { layoutDragging = e.value; controls.enabled = !e.value; if (e.value) moverUsed = true; });
+
+// The cable / binder ends in the pod frame for the current values.
+// ---- cameras: where the game puts them (pod frame: x right, y forward, z up), plus the offsets --------
+// near chase: the pod table's distance behind / height above; far: both doubled (capped at 30 / 15);
+// looking behind (Tab): 2x the racer's look-behind size ahead, 0.2x it up, aiming back at the pod.
+// The offsets move the camera (further from the pod, higher) and it keeps aiming at the same point,
+// as the mod does. The game also lifts the chase cameras a little with speed; not shown.
+const CAM_KINDS = [['near', 'Chase near', 0x50d0ff], ['far', 'Chase far', 0x4d78ff], ['rear', 'Looking behind', 0xff9a50]];
+function camPose(k) {
+  const L = state.layout, cs = L && L.camStock; if (!cs) return null;
+  const off = (L.cams && L.cams[k]) || [0, 0];
+  if (k === 'rear') {
+    if (cs.rear === null) return null;
+    const target = [0, 0, 0.2 * cs.rear];
+    return { pos: [0, 2 * cs.rear + off[0], 0.2 * cs.rear + off[1]], target };
+  }
+  if (cs.trail === null) return null;
+  const t = k === 'far' ? Math.min(2 * cs.trail, 30) : cs.trail, h = k === 'far' ? Math.min(2 * cs.height, 15) : cs.height;
+  return { pos: [0, -t - off[0], h + off[1]], target: [0, 0, 0] };
+}
+const camMarkers = new THREE.Group(); camMarkers.renderOrder = 11;
+const previewCam = new THREE.PerspectiveCamera(2 * Math.atan(Math.tan(50 * Math.PI / 180) / (4 / 3)) * 180 / Math.PI, 4 / 3, 0.05, 5000);
+previewCam.up.set(0, 0, 1);
+
+// ---- the whole pod: height offset, rear-view camera, engine / cockpit spacing ----------------------
+// ---- preview: the pod idling / flat out -----------------------------------------------------------
+const previewMode = () => document.getElementById('preview')?.value || 'still';
+const IDLE_SPIN = 0.25;// share of a baked spin's RPM while idling (the mod's default)
+const spinShare = () => previewMode() === 'idle' ? IDLE_SPIN : 1;
+// The recorded motion (Mods > Pod Editor > Record idle / top-speed motion in game): each main
+// part's frame in the pod frame, 30 times a second, replayed in a loop while previewing.
+function motionFrame(part) {
+  const mode = previewMode(), rec = state.motion && state.motion[mode];
+  if (mode === 'still' || !rec || !rec.parts[part] || !rec.parts[part].length) return null;
+  const n = rec.parts[part].length;
+  return rec.parts[part][Math.floor(animT / rec.dt) % n];
+}
+const motionActive = () => previewMode() !== 'still' && !!(state.motion && state.motion[previewMode()]);
+function resetPodDims() {
+  const L = state.layout;
+  L.heightOffset = 0;
+  L.cams = { near: [0, 0], far: [0, 0], rear: [0, 0] };
+  L.engineGap = 1; L.cockpitGap = 1; L.cockpitMove = [0, 0, 0];
+  applyGaps();
+}
+// The cockpit / engine frames with the spacing applied (as the mod does: engines spread sideways
+// from the main pair's middle, the cockpit moved toward / away from it).
+function applyGaps() {
+  const L = state.layout; if (!L || !L.framesStock) return;
+  const S = L.framesStock, eR = S.engineR, eL = S.engineL;
+  const c = [(eR[12] + eL[12]) / 2, (eR[13] + eL[13]) / 2, (eR[14] + eL[14]) / 2];
+  const F = {};
+  for (const [k, f] of Object.entries(S)) {
+    if (!f) { F[k] = f; continue; }
+    const m = (motionFrame(k) || f).slice();// the recorded motion, else as exported
+    if (k === 'cockpit') {
+      for (let j = 0; j < 3; j++) m[12 + j] = c[j] + (m[12 + j] - c[j]) * L.cockpitGap;
+      L.cockpitBase = [m[12], m[13], m[14] + L.heightOffset];// where the handle's move starts from
+      for (let j = 0; j < 3; j++) m[12 + j] += L.cockpitMove[j];// moved freely (pod frame)
+    }
+    else m[12] = c[0] + (m[12] - c[0]) * L.engineGap;// pod frame x = the pod's right
+    m[14] += L.heightOffset;// pod frame z = the pod's up
+    F[k] = m;
+  }
+  L.frames = F;
+  // Each part's move from where it was exported to where it is now (pod frame -> pod frame).
+  L.partXf = {};
+  for (const [k, f] of Object.entries(S)) {
+    if (!f || !F[k]) continue;
+    const inv = invAffine(f);
+    if (inv) L.partXf[k] = mulRow(inv, F[k]);
+  }
+}
+// How a mesh is moved by the spacing / height / preview motion: its part's move, or null.
+// partNodes slots -> the main part they belong to: engines 1..4 and the cockpit 5; the right engine's
+// exhaust / afterburner glow (0x43 / 0x45) and nozzle glows / discs (0x2a / 0x2b), the left's
+// (0x44 / 0x46, 0x1c / 0x1d).
+const PART_SLOT_OWNER = { 1: 'engineR', 2: 'engineL', 3: 'engineR2', 4: 'engineL2', 5: 'cockpit',
+  0x43: 'engineR', 0x45: 'engineR', 0x2a: 'engineR', 0x2b: 'engineR', 0x44: 'engineL', 0x46: 'engineL', 0x1c: 'engineL', 0x1d: 'engineL' };
+function meshXf(m) {
+  const L = state.layout;
+  if (!L || !L.framesStock || !L.partXf || (L.engineGap === 1 && L.cockpitGap === 1 && !L.heightOffset && !L.cockpitMove.some(Boolean) && !motionActive())) return null;
+  if (m.owner === undefined) {
+    // Part slots the game always ties to one engine (its exhaust, flames and glows can sit nearer
+    // the cockpit than their engine), or the engines / cockpit themselves.
+    const slot = PART_SLOT_OWNER[m.part];
+    if (slot && L.framesStock[slot]) { m.owner = slot; return L.partXf[slot] || null; }
+    // Otherwise the part it hangs from: nearest its own origin (its pivot: an engine flap's hinge
+    // sits on the engine however far back the flap reaches), not its geometry's centre.
+    const o = m.localToPod ? [m.localToPod[12], m.localToPod[13], m.localToPod[14]] : m.centre;
+    let best = 1e30; m.owner = null;
+    for (const [k, f] of Object.entries(L.framesStock)) {
+      if (!f) continue;
+      const d = len(sub(o, [f[12], f[13], f[14]]));
+      if (d < best) { best = d; m.owner = k; }
+    }
+  }
+  const mrec = motionActive() && state.motion[previewMode()], mframes = mrec && mrec.meshes && mrec.meshes[m.key];
+  if (mframes && mframes.length) return meshMotionXf(m, mrec, mframes);
+  return (m.owner && L.partXf[m.owner]) || null;
+}
+// A mesh the game moves on its own (steering flaps, game-driven spinning parts): the frames recorded
+// for it, as the move from where it was exported (pod frame). The part it hangs from is moved by the
+// spacing edits as for any mesh, replacing that part's recorded motion, which the mesh's own already holds.
+function meshMotionXf(m, rec, frames) {
+  const L = state.layout, f = Math.floor(animT / rec.dt) % frames.length;
+  if (m.invM0 === undefined) m.invM0 = invAffine(m.localToPod);
+  const own = m.owner && L.partXf[m.owner] || null;
+  if (!m.invM0) return own;
+  const D = mulRow(m.invM0, frames[f]);
+  const o = m.owner, pf = o && rec.parts[o], recO = pf && pf.length ? pf[f % pf.length] : null, st = o && L.framesStock[o];
+  const invS = st && invAffine(st), ownRec = invS && recO && mulRow(invS, recO), invOwn = ownRec && invAffine(ownRec);
+  return invOwn && own ? mulRow(mulRow(D, invOwn), own) : D;
+}
+function xfArray(mx, arr) {
+  for (let o = 0; o < arr.length; o += 3) {
+    const p = xfPoint(mx, [arr[o], arr[o + 1], arr[o + 2]]);
+    arr[o] = p[0]; arr[o + 1] = p[1]; arr[o + 2] = p[2];
+  }
+}
+// A mesh moves with the main part nearest it (cockpit or an engine): how far the spacing moved it.
+function podDimsChanged() {
+  const L = state.layout; if (!L) return false;
+  return !!L.heightOffset ||
+         Object.values(L.cams).some(v => v.some(Boolean)) ||
+         L.engineGap !== 1 || L.cockpitGap !== 1 || L.cockpitMove.some(Boolean);
+}
+
+function layoutPoints() {
+  const L = state.layout; if (!L || !L.frames) return null;
+  const F = L.frames, c = L.cur.cockpit, e = L.cur.engine, b = L.cur.binder;
+  const n = state.pod.fourEngines ? 4 : 2;
+  const cables = [];
+  for (let i = 0; i < n; i++) {
+    const fe = F[ENGINE_FRAMES[i]]; if (!fe) continue;
+    cables.push([xfPoint(F.cockpit, [c[0] * CABLE_MX[i], c[1], c[2]]), xfPoint(fe, [e[0] * CABLE_MX[i], e[1], e[2] * CABLE_PAIR[i]])]);
+  }
+  const right = f => xfPoint(F[f], [-b[0], b[1], b[2]]), left = f => xfPoint(F[f], [b[0], b[1], b[2]]);
+  const binders = n === 4 ? [[right('engineR'), left('engineL2')], [right('engineR2'), left('engineL')]]
+                          : [[right('engineR'), left('engineL')]];
+  const extra = [];
+  if (L.extra) {
+    const c2 = L.cur.cockpit2, e2 = L.cur.engine2;
+    for (const [i, fe] of [[0, 'engineR'], [1, 'engineL']])
+      extra.push([xfPoint(F.cockpit, [c2[0] * CABLE_MX[i], c2[1], c2[2]]), xfPoint(F[fe], [e2[0] * CABLE_MX[i], e2[1], e2[2]])]);
+  }
+  // Cables with their own ends (pod editor "cable<N>" lines): those values, unmirrored.
+  for (const s of cableSlots()) {
+    const own = L.own?.[s.i]; if (!own) continue;
+    const pair = [xfPoint(F.cockpit, own.c), xfPoint(s.frame, own.e)];
+    if (s.extra) extra[s.i - 2] = pair; else cables[s.i] = pair;
+  }
+  const exhaust = [trailAnchor('R', L.cur.exhaust), trailAnchor('L', L.cur.exhaust)];
+  return { cables, binders, extra, exhaust };
+}
+// The left cable of a pair from the right one: x mirrored at both ends (both sides' frames face the
+// same way), and the turns about y / z flipped.
+const mirrorCable = o => ({ c: [-o.c[0], o.c[1], o.c[2]], e: [-o.e[0], o.e[1], o.e[2]],
+                           rot: [o.rot[0], -o.rot[1], -o.rot[2], o.rot[3], -o.rot[4], -o.rot[5]] });
+// The pod's cables (part slots 10..13): index, engine frame, side, label, and their shared ends /
+// turns as plain (unmirrored) values -- what a cable starts from when it gets its own settings.
+function cableSlots() {
+  const L = state.layout, F = L.frames; if (!F) return [];
+  const n = state.pod.fourEngines ? 4 : 2, out = [];
+  const c = L.cur.cockpit, e = L.cur.engine, rot = L.cableRot || [0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < 4; i++) {
+    const extra = i >= n;
+    if (extra && !(n === 2 && L.extra)) continue;
+    const mx = CABLE_MX[i], left = i % 2 === 1;
+    const frame = extra ? F[i === 2 ? 'engineR' : 'engineL'] : F[ENGINE_FRAMES[i]];
+    if (!frame) continue;
+    const cc = extra ? L.cur.cockpit2 : c, ee = extra ? L.cur.engine2 : e;
+    const m = left ? -1 : 1;
+    out.push({ i, extra, frame, left,
+      label: extra ? (left ? 'Extra left' : 'Extra right') : ['Right', 'Left', 'Right 2', 'Left 2'][i],
+      shared: { c: [cc[0] * mx, cc[1], cc[2]], e: [ee[0] * mx, ee[1], extra ? ee[2] : ee[2] * CABLE_PAIR[i]],
+                rot: [rot[0], rot[1] * m, rot[2] * m, rot[3], rot[4] * m, rot[5] * m] } });
+  }
+  return out;
+}
+// The handle the mover drags for a field (cable 0 / the right binder end), and its inverse.
+function layoutHandle(kind) {
+  if (kind === 'cockpitmove') { const f = state.layout.frames.cockpit; return [f[12], f[13], f[14]]; }
+  const P = layoutPoints(); if (!P) return null;
+  if (kind.startsWith('own:')) {// a cable's own end: "own:<index>:<0 cockpit | 1 engine>"
+    const [, i, end] = kind.split(':').map(Number);
+    const s = cableSlots().find(s => s.i === i); if (!s) return null;
+    return (s.extra ? P.extra[i - 2] : P.cables[i])[end];
+  }
+  return kind === 'cockpit' ? P.cables[0][0] : kind === 'engine' ? P.cables[0][1]
+       : kind === 'cockpit2' ? P.extra[0][0] : kind === 'engine2' ? P.extra[0][1]
+       : kind === 'exhaust' ? P.exhaust[0] : P.binders[0][0];
+}
+function layoutFromHandle(kind, podPos) {
+  const F = state.layout.frames;
+  if (kind.startsWith('own:')) {
+    const [, i, end] = kind.split(':').map(Number);
+    const s = cableSlots().find(s => s.i === i);
+    return xfPoint(invAffine(end === 0 ? F.cockpit : s.frame), podPos);
+  }
+  const frame = kind === 'cockpit' || kind === 'cockpit2' ? F.cockpit : F.engineR;
+  const l = xfPoint(invAffine(frame), podPos);
+  return kind === 'binder' ? [-l[0], l[1], l[2]] : l;// cable 0: mx = pair = +1; binder right end: x mirrored
+}
+// How the game blends these parts: the energy binder and the nozzle glows / discs add light; the
+// exhaust ribbons (part slots 0x43..0x46: the grey trail streaks behind the engines) are smoke.
+const BLEND_ADD_PARTS = new Set([6, 7, 8, 9, 0x1c, 0x1d, 0x2a, 0x2b]);
+const BLEND_ALPHA_PARTS = new Set([0x43, 0x44, 0x45, 0x46]);
+// The binder beam between two ends (pod frame): the binder's long strip texture on two crossed
+// quads (it reads as a beam from every side), adding light, as thick as the game's binder for that
+// gap (the game scales the binder with the distance it spans).
+const binderMats = new Map();
+function binderBeam(a, b) {
+  const tex = binderTexture(); if (!tex) return;
+  let mat = binderMats.get(tex);
+  if (!mat) binderMats.set(tex, mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false }));
+  const d = sub(b, a), L = len(d); if (L < 1e-3) return;
+  const u = scl(d, 1 / L);
+  let s1 = cross(u, [0, 0, 1]); if (len(s1) < 1e-3) s1 = cross(u, [1, 0, 0]);
+  s1 = nrm(s1);
+  const s2 = nrm(cross(u, s1)), w = L * 0.15;
+  for (const s of [s1, s2]) {
+    const c = [add(a, scl(s, -w)), add(b, scl(s, -w)), add(b, scl(s, w)), add(a, scl(s, w))];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(c.flat(), 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    const q = new THREE.Mesh(g, mat); q.raycast = () => {}; q.renderOrder = 8;
+    q.userData.keepMaterial = true;
+    layoutRoot.add(q);
+  }
+}
+// The binder's beam texture: the long strip one among the binder cards' textures (the 32x32 one is
+// its glow).
+function binderTexture() {
+  if (state.binderTex !== undefined) return state.binderTex;
+  let best = null;
+  for (const m of state.meshes) {
+    if (!BINDER_PARTS.has(m.part)) continue;
+    const id = state.pod.meshes.find(q => q.key === m.key)?.texture, t = state.textures && state.textures[id];
+    const img = t && t.image; if (!img) continue;
+    if (img.width > img.height && (!best || img.width * img.height > best.image.width * best.image.height)) best = t;
+  }
+  return (state.binderTex = best);
+}
+// The camera markers and the ground (also for Neva Kee, whose fused pod has no cables / binder).
+function drawPodRefs(F) {
+  // The cameras.
+  for (const o of camMarkers.children) { o.geometry.dispose(); o.material.dispose(); }
+  camMarkers.clear();
+  if (!camMarkers.parent) layoutRoot.add(camMarkers);
+  for (const [k, , color] of CAM_KINDS) {
+    const cp = camPose(k); if (!cp) continue;
+    const sz = Math.max(0.15, len(sub(cp.pos, cp.target)) * 0.05);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(sz * 0.6, sz * 1.4, 4), new THREE.MeshBasicMaterial({ color, depthTest: false }));
+    cone.position.set(...cp.pos);
+    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(...nrm(sub(cp.target, cp.pos))));
+    cone.renderOrder = 11; camMarkers.add(cone);
+    const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...cp.pos), new THREE.Vector3(...cp.target)]),
+      new THREE.LineDashedMaterial({ color, dashSize: sz * 0.5, gapSize: sz * 0.35, depthTest: false, transparent: true, opacity: 0.8 }));
+    ln.computeLineDistances(); ln.renderOrder = 10; camMarkers.add(ln);
+  }
+  // The ground (the pod's origin rides the ride height above it).
+  const Ld = state.layout, podLen = Math.max(1, len(sub([F.cockpit[12], F.cockpit[13], F.cockpit[14]], [F.engineR[12], F.engineR[13], F.engineR[14]])));
+  if (Ld.hoverStock !== null) {
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(podLen * 4, podLen * 4),
+      new THREE.MeshBasicMaterial({ color: 0x8a6a40, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+    pl.position.set(0, 0, -Ld.hoverStock); layoutRoot.add(pl);// the ground: the pod's own ride height (unchanged)
+  }
+
+}
+function drawLayout() {
+  for (const o of layoutRoot.children) { if (!o.geometry) continue; o.geometry.dispose(); if (!o.userData.keepMaterial) o.material.dispose(); }
+  layoutRoot.clear();
+  if (state.layout?.pilot === NEVA_KEE && state.layout.frames) {
+    layoutRoot.visible = true; layoutMover.visible = layoutMover.enabled = false;
+    drawPodRefs(state.layout.frames);
+    return;
+  }
+  const P = layoutPoints();
+  const show = !!P && document.getElementById('showLayout')?.checked;
+  layoutRoot.visible = show;
+  if (!show) {
+    layoutMover.visible = layoutMover.enabled = false;
+    state.meshes.forEach((m, i) => { if (CABLE_PARTS.has(m.part) || BINDER_PARTS.has(m.part)) refreshMesh(i); });
+    return;
+  }
+  const size = Math.max(0.04, camera.position.distanceTo(controls.target) * 0.006);
+  const dotAt = (p, color) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 8), new THREE.MeshBasicMaterial({ color, depthTest: false }));
+    m.position.set(...p); m.renderOrder = 11; layoutRoot.add(m);
+  };
+  const lineOf = (a, b, color) => {
+    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)]);
+    const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.8 }));
+    l.renderOrder = 10; layoutRoot.add(l);
+  };
+  // Cables as the game draws them at rest: end to end (its sway bend comes and goes in motion).
+  const F = state.layout.frames;
+  const curveOf = (a, b, engineFrame, color) => {
+    const pts = [];
+    for (let i = 0; i <= 24; i++) pts.push(new THREE.Vector3(...add(a, scl(sub(b, a), i / 24))));
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.85 }));
+    l.renderOrder = 10; layoutRoot.add(l);
+    // The cable itself, along the curve.
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, cableR, 6, false),
+      new THREE.MeshLambertMaterial({ color: 0x55595f }));
+    layoutRoot.add(tube);
+  };
+  const cableR = cableRadius();
+  // The exported cable meshes give way to the tubes (and come back when the layout is hidden).
+  state.meshes.forEach((m, i) => { if (CABLE_PARTS.has(m.part) || BINDER_PARTS.has(m.part)) refreshMesh(i); });
+  P.cables.forEach(([a, b], i) => { curveOf(a, b, F[ENGINE_FRAMES[i]], 0x60c0ff); dotAt(a, LAYOUT.cockpit.color); dotAt(b, LAYOUT.engine.color); });
+  for (const [a, b] of P.binders) { binderBeam(a, b); lineOf(a, b, LAYOUT.binder.color); dotAt(a, LAYOUT.binder.color); dotAt(b, LAYOUT.binder.color); }
+  P.extra.forEach(([a, b], i) => { curveOf(a, b, F[i === 0 ? 'engineR' : 'engineL'], 0x40e0c0); dotAt(a, LAYOUT.cockpit2.color); dotAt(b, LAYOUT.engine2.color); });
+  for (const a of P.exhaust) dotAt(a, LAYOUT.exhaust.color);
+  drawPodRefs(F);
+
+  // The stock trail meshes follow their anchor (and scale) in the preview.
+  const L = state.layout;
+  for (const side of ['R', 'L']) {
+    const M = trailMatrix(side, trailAnchor(side, L.atExport.exhaust), trailAnchor(side, L.cur.exhaust), L.exScale);
+    for (const m of state.meshes) if (TRAIL_PARTS[side].includes(m.part))
+      for (const o of [m.obj, m.overlay, m.grp]) { o.matrixAutoUpdate = false; o.matrix.copy(M); o.matrixWorldNeedsUpdate = true; }
+  }
+  const k = state.layout.moving;
+  layoutMover.visible = layoutMover.enabled = !!k;
+  if (k && !layoutDragging) layoutProxy.position.set(...layoutHandle(k));
+}
+layoutMover.addEventListener('objectChange', () => {
+  const k = state.layout?.moving; if (!k) return;
+  if (k === 'cockpitmove') {// the cockpit, dragged: its free move
+    const L = state.layout, b = L.cockpitBase || [0, 0, 0];
+    L.cockpitMove = [layoutProxy.position.x - b[0], layoutProxy.position.y - b[1], layoutProxy.position.z - b[2]].map(v => +v.toFixed(4));
+    applyGaps(); state.meshes.forEach((_, i) => refreshMesh(i));
+    const row = document.getElementById('cockpitMoveRow');
+    if (row) row.querySelectorAll('input').forEach((inp, i) => { inp.value = fmt(L.cockpitMove[i]); });
+    drawLayout(); markDirty();
+    return;
+  }
+  const v = layoutFromHandle(k, [layoutProxy.position.x, layoutProxy.position.y, layoutProxy.position.z]);
+  if (k.startsWith('own:')) {
+    const [, i, end] = k.split(':').map(Number), L = state.layout;
+    L.own[i][end === 0 ? 'c' : 'e'] = v;
+    // A mirrored pair: the left cable follows the right one.
+    if (i % 2 === 0 && L.pairMirror?.[i >> 1] && L.own[i + 1]) L.own[i + 1] = mirrorCable(L.own[i]);
+  }
+  else state.layout.cur[k] = v;
+  syncLayoutInputs(); drawLayout(); markDirty();
+});
+function layoutChanged(k) { const L = state.layout; return L.cur[k].some((v, j) => Math.abs(v - L.stock[k][j]) > 1e-4); }
+function syncLayoutInputs() {
+  for (const k of layoutKinds()) {
+    const row = document.getElementById('lay_' + k); if (!row) continue;
+    row.querySelectorAll('input').forEach((inp, j) => { if (document.activeElement !== inp) inp.value = fmt(state.layout.cur[k][j]); });
+    row.querySelector('.dot').style.opacity = LAYOUT[k].extra || layoutChanged(k) ? 1 : 0.35;
+  }
+}
+// Height offset, rear-view camera, engine gap, cockpit distance.
+function podDimsPanel(fused) {// fused: Neva Kee (one piece: only the height and the cameras)
+  const L = state.layout, box = document.createElement('div');
+  box.style.cssText = 'border-bottom:1px solid #3a4150; margin:2px 0 6px; padding-bottom:4px';
+  const changed = () => { drawLayout(); markDirty(); };
+  const row = (label, title, vals, step, onChange, onReset) => {
+    const r = document.createElement('div'); r.className = 'vec'; r.title = title;
+    r.style.gridTemplateColumns = `110px repeat(${vals.length}, minmax(0, 1fr)) auto`;
+    r.innerHTML = `<span class="dim">${label}</span>`;
+    vals.forEach((v, j) => {
+      const inp = document.createElement('input'); inp.type = 'number'; inp.step = step; inp.value = fmt(v);
+      inp.onchange = () => { onChange(j, parseFloat(inp.value)); changed(); };
+      r.appendChild(inp);
+    });
+    const b = document.createElement('button'); b.textContent = '↺'; b.title = 'Back to the game\'s value';
+    b.onclick = () => { onReset(); renderLayout(); changed(); };
+    r.appendChild(b);
+    return r;
+  };
+  box.appendChild(row('Height offset', 'Raise (+) or lower (-) the drawn pod, game units. Visual only: the pod still flies at its own ride height, ' +
+    'with the same collision and hitboxes.' + (L.hoverStock !== null ? ' The brown plane in the view is the ground at that ride height (' + fmt(L.hoverStock) + ').' : ''),
+    [L.heightOffset], '0.5', (j, v) => { if (Number.isFinite(v)) { L.heightOffset = v; applyGaps(); refreshAll(); } },
+    () => { L.heightOffset = 0; applyGaps(); refreshAll(); }));
+  for (const [k, label, what] of [['near', 'Chase camera, near', 'the near chase camera'], ['far', 'Chase camera, far', 'the far chase camera'],
+                                  ['rear', 'Looking behind (Tab)', 'the camera while you look behind with Tab']])
+    box.appendChild(row(label, `Move ${what}: further from the pod (+) and higher (+), game units, from where the game puts it; it still aims where the game aims it. Camera only.`,
+      L.cams[k], '0.5', (j, v) => { if (Number.isFinite(v)) L.cams[k][j] = v; }, () => { L.cams[k] = [0, 0]; }));
+  const cpRow = document.createElement('div'); cpRow.className = 'row';
+  cpRow.innerHTML = `<label class="small" title="A view through the chosen camera in the corner (the game's 100° view at 4:3). The coloured cones in the view mark the cameras: light blue near, blue far, orange looking behind."><input type="checkbox" ${state.camPreview?.on ? 'checked' : ''}> Camera preview</label>
+    <select>${CAM_KINDS.map(([k, label]) => `<option value="${k}" ${state.camPreview?.which === k ? 'selected' : ''}>${label}</option>`).join('')}</select>`;
+  const [cpOn, cpWhich] = [cpRow.querySelector('input'), cpRow.querySelector('select')];
+  cpOn.onchange = () => { state.camPreview = { on: cpOn.checked, which: cpWhich.value }; };
+  cpWhich.onchange = () => { state.camPreview = { on: cpOn.checked, which: cpWhich.value }; };
+  box.appendChild(cpRow);
+  {
+    // The game's zoom: the mod's Settings > FOV scale (and its window shape), as exported.
+    if (!state.view) state.view = { fov: 100, fovScale: 1, aspect: 4 / 3, fromExport: false };
+    const fr = document.createElement('div'); fr.className = 'row';
+    fr.title = 'The FOV scale set in the mod (Settings > FOV scale; below 1 = zoomed in), so the preview is zoomed like your game. ' +
+      (state.view.fromExport ? 'Taken from the export.' : 'This export is older than that setting: set it by hand, or export again with the current mod.');
+    fr.innerHTML = `<span class="small dim">Game FOV scale</span><input type="number" step="0.05" min="0.5" max="2" style="width:64px" value="${state.view.fovScale}">` +
+      `<span class="small dim">${Math.round(state.view.fov)}°, ${state.view.aspect.toFixed(2)}:1</span>`;
+    const fi = fr.querySelector('input');
+    fi.onchange = () => { const v = parseFloat(fi.value); if (v >= 0.5 && v <= 2) state.view.fovScale = v; };
+    box.appendChild(fr);
+  }
+  if (L.camStock && L.camStock.rear === null)
+    box.appendChild(Object.assign(document.createElement('div'), { className: 'dim', textContent: 'Looking behind: export the pod again with the current mod to see where that camera sits.' }));
+  if (fused) return box;
+  const gapRow = (label, title, key) => box.appendChild(row(label, title, [L[key]], '0.05',
+    (j, v) => { if (v > 0) { L[key] = v; applyGaps(); refreshAll(); } }, () => { L[key] = 1; applyGaps(); refreshAll(); }));
+  gapRow('Engine gap ×', 'Spread the engines apart (> 1) or together (< 1), sideways from the pod\'s middle. Visual only.', 'engineGap');
+  gapRow('Cockpit distance ×', 'Move the cockpit further from (> 1) or nearer to (< 1) the engines. Visual only.', 'cockpitGap');
+  {
+    const r = row('Cockpit move', 'Move the cockpit anywhere: x right, y forward, z up (pod frame, game units), or drag it with ✥ in the view. Visual only.',
+      L.cockpitMove, '0.1', (j, v) => { if (Number.isFinite(v)) { L.cockpitMove[j] = v; applyGaps(); refreshAll(); } },
+      () => { L.cockpitMove = [0, 0, 0]; applyGaps(); refreshAll(); });
+    r.id = 'cockpitMoveRow';
+    r.style.gridTemplateColumns = '78px repeat(3, minmax(34px, 1fr)) auto auto';
+    const b = document.createElement('button'); b.textContent = L.moving === 'cockpitmove' ? '✓' : '✥'; b.title = 'Drag the cockpit in the view';
+    b.onclick = () => { L.moving = L.moving === 'cockpitmove' ? null : 'cockpitmove'; renderLayout(); drawLayout(); };
+    r.appendChild(b);
+    box.appendChild(r);
+  }
+  return box;
+}
+function renderLayout() {
+  const box = document.getElementById('layout'), L = state.layout;
+  if (!state.pod) { box.className = 'dim'; box.textContent = 'Open a pod export.'; return; }
+  if (L.pilot === NEVA_KEE && L.frames) {// fused engines: no cables or binder, but the height and cameras
+    box.className = ''; box.innerHTML = '';
+    box.appendChild(podDimsPanel(true));
+    box.appendChild(Object.assign(document.createElement('div'), { className: 'dim', textContent: 'This pod has fused engines: no cables, binder or spacing to move.' }));
+    return;
+  }
+  if (L.pilot === NEVA_KEE) { box.className = 'dim'; box.textContent = 'This pod has fused engines: no cables or binder to move. Export it again with the current mod for the height and cameras.'; return; }
+  box.className = ''; box.innerHTML = '';
+  if (!L.frames) {
+    box.innerHTML = '<div class="dim">This export has no cockpit / engine frames: export the pod again with the current mod to move the cables and binder here.' +
+      (L.fromText ? ' Cable / binder lines from the opened edits are kept when saving.' : '') + '</div>';
+    return;
+  }
+  const head = document.createElement('div'); head.className = 'row';
+  head.innerHTML = `<label class="small"><input type="checkbox" id="showLayout" checked> Show cables &amp; binder</label>
+    <button id="layReset" title="Put every cable / binder end back where the game has it">Reset all</button>`;
+  box.appendChild(head);
+  if (canHaveExtraCables()) {
+    const ex = document.createElement('div'); ex.className = 'row';
+    ex.innerHTML = `<label class="small" title="A second pair of cockpit-to-engine cables (copies of the pod's cables), baked into the model by Build &amp; install"><input type="checkbox" id="layExtra" ${L.extra ? 'checked' : ''}> Extra cable pair</label>`;
+    ex.querySelector('input').onchange = e => {
+      L.extra = e.target.checked;
+      if (L.extra && !L.cur.cockpit2) Object.assign(L.cur, extraDefaults(L.cur));
+      if (!L.extra && EXTRA_KINDS.includes(L.moving)) L.moving = null;
+      renderLayout(); drawLayout(); markDirty();
+    };
+    box.appendChild(ex);
+  }
+  box.appendChild(podDimsPanel());
+  head.querySelector('#showLayout').onchange = () => { if (!head.querySelector('#showLayout').checked) L.moving = null; renderLayout(); drawLayout(); };
+  head.querySelector('#layReset').onclick = () => {
+    for (const k of BASE_KINDS) L.cur[k] = L.stock[k].slice();
+    L.exScale = [1, 1, 1];
+    Object.assign(L.cur, extraDefaults(L.cur)); L.moving = null; renderLayout(); drawLayout(); markDirty();
+  };
+  for (const k of layoutKinds()) {
+    const info = LAYOUT[k];
+    const row = document.createElement('div'); row.className = 'vec'; row.id = 'lay_' + k;
+    row.style.gridTemplateColumns = '10px 84px repeat(3, minmax(0, 1fr)) auto';
+    row.innerHTML = `<span class="dot" style="width:10px;height:10px;border-radius:50%;background:#${info.color.toString(16).padStart(6, '0')}"></span>
+      <span class="dim">${info.label}</span>`;
+    L.cur[k].forEach((v, j) => {
+      const inp = document.createElement('input'); inp.type = 'number'; inp.step = '0.05'; inp.value = fmt(v);
+      inp.style.padding = '3px 2px'; inp.style.fontSize = '12px'; inp.style.minWidth = '0';
+      inp.onchange = () => { L.cur[k][j] = parseFloat(inp.value) || 0; syncLayoutInputs(); drawLayout(); markDirty(); };
+      row.appendChild(inp);
+    });
+    const b = document.createElement('button'); b.textContent = L.moving === k ? '✓' : '✥'; b.style.padding = '2px 7px';
+    b.title = 'Drag this end in the view (the other side follows, mirrored)';
+    b.onclick = () => { L.moving = L.moving === k ? null : k; renderLayout(); drawLayout(); };
+    row.appendChild(b);
+    box.appendChild(row);
+  }
+  {
+    // The stock trails' scale, along the engine's x (width), y (length), z (height), about the anchor.
+    const row = document.createElement('div'); row.className = 'vec';
+    row.style.gridTemplateColumns = '10px 84px repeat(3, minmax(0, 1fr)) auto';
+    row.title = 'Scale the dust / exhaust trails of the engines (the long grey streaks behind them): x width, y length, z height, about where they start; both sides.';
+    row.innerHTML = `<span></span><span class="dim">Dust trail size</span>`;
+    L.exScale.forEach((v, j) => {
+      const inp = document.createElement('input'); inp.type = 'number'; inp.step = '0.1'; inp.value = fmt(v);
+      inp.style.padding = '3px 2px'; inp.style.fontSize = '12px'; inp.style.minWidth = '0';
+      inp.onchange = () => { L.exScale[j] = parseFloat(inp.value) || 0; drawLayout(); markDirty(); };
+      row.appendChild(inp);
+    });
+    const r1 = document.createElement('button'); r1.textContent = '1'; r1.style.padding = '2px 7px'; r1.title = 'Back to scale 1';
+    r1.onclick = () => { L.exScale = [1, 1, 1]; renderLayout(); drawLayout(); markDirty(); };
+    row.appendChild(r1);
+    box.appendChild(row);
+  }
+  // Each cable pair on its own: its ends, replacing the shared values above. The left
+  // cable mirrors the right one (unless the pair's Mirror is off).
+  if (!L.own) L.own = [null, null, null, null];
+  if (!L.pairMirror) L.pairMirror = [true, true];
+  const slots = cableSlots();
+  if (slots.length) {
+    const head = document.createElement('div'); head.className = 'dim'; head.style.marginTop = '6px';
+    head.textContent = 'Each cable pair (tick Own to move that pair by itself; the left cable mirrors the right):';
+    box.appendChild(head);
+  }
+  const numRow = (label, vals, step, title, onChange, extraBtn) => {
+    const row = document.createElement('div'); row.className = 'vec';
+    row.style.gridTemplateColumns = '10px 84px repeat(3, minmax(0, 1fr)) auto'; row.title = title;
+    row.innerHTML = `<span></span><span class="dim">${label}</span>`;
+    vals.forEach((v, j) => {
+      const inp = document.createElement('input'); inp.type = 'number'; inp.step = step; inp.value = fmt(v);
+      inp.style.padding = '3px 2px'; inp.style.fontSize = '12px'; inp.style.minWidth = '0';
+      inp.onchange = () => { onChange(j, parseFloat(inp.value) || 0); drawLayout(); markDirty(); };
+      row.appendChild(inp);
+    });
+    row.appendChild(extraBtn || document.createElement('span'));
+    return row;
+  };
+  const cableRows = (sec, s, own, onEdit) => {
+    for (const [end, lab] of [[0, 'Cockpit end'], [1, 'Engine end']]) {
+      const kind = `own:${s.i}:${end}`, b = document.createElement('button');
+      b.textContent = L.moving === kind ? '✓' : '✥'; b.style.padding = '2px 7px'; b.title = 'Drag this end in the view';
+      b.onclick = () => { L.moving = L.moving === kind ? null : kind; renderLayout(); drawLayout(); };
+      sec.appendChild(numRow(lab, end === 0 ? own.c : own.e, '0.05', `${s.label} cable: ${lab.toLowerCase()} (${end === 0 ? 'cockpit' : 'engine'} frame, game units)`,
+        (j, v) => { (end === 0 ? own.c : own.e)[j] = v; onEdit(); }, b));
+    }
+  };
+  for (const p of [0, 1]) {
+    const right = slots.find(s => s.i === 2 * p), left = slots.find(s => s.i === 2 * p + 1);
+    if (!right && !left) continue;
+    const own = (right && L.own[right.i]) || (left && L.own[left.i]);
+    const mirror = L.pairMirror[p] && right && left && L.own[right.i];
+    const sec = document.createElement('div'); sec.className = 'group'; sec.style.padding = '4px 6px';
+    const name = p === 0 ? 'Cables 1 + 2' : (right?.extra || left?.extra ? 'Extra cables 3 + 4' : 'Cables 3 + 4 (second pair)');
+    sec.innerHTML = `<div class="title"><span class="small">${name}</span><span>
+      ${own && right && left ? `<label class="small" title="The left cable mirrors the right one"><input type="checkbox" data-m ${mirror ? 'checked' : ''}> Mirror</label>` : ''}
+      <label class="small" title="Give this pair its own ends and turns"><input type="checkbox" data-o ${own ? 'checked' : ''}> Own</label></span></div>`;
+    sec.querySelector('[data-o]').onchange = e => {
+      for (const s of [right, left]) if (s) L.own[s.i] = e.target.checked ? { c: s.shared.c.slice(), e: s.shared.e.slice(), rot: s.shared.rot.slice() } : null;
+      if (e.target.checked && mirror) L.own[left.i] = mirrorCable(L.own[right.i]);
+      if (!e.target.checked && /^own:/.test(L.moving || '')) L.moving = null;
+      renderLayout(); drawLayout(); markDirty();
+    };
+    const mBox = sec.querySelector('[data-m]');
+    if (mBox) mBox.onchange = e => {
+      L.pairMirror[p] = e.target.checked;
+      if (e.target.checked) { L.own[left.i] = mirrorCable(L.own[right.i]); if (L.moving?.startsWith(`own:${left.i}:`)) L.moving = null; }
+      renderLayout(); drawLayout(); markDirty();
+    };
+    if (own) {
+      if (mirror) cableRows(sec, right, L.own[right.i], () => { L.own[left.i] = mirrorCable(L.own[right.i]); });
+      else for (const s of [right, left]) if (s && L.own[s.i]) {
+        sec.appendChild(Object.assign(document.createElement('div'), { className: 'dim', textContent: `${s.label}:` }));
+        cableRows(sec, s, L.own[s.i], () => {});
+      }
+    }
+    box.appendChild(sec);
+  }
+  const note = document.createElement('div'); note.className = 'dim';
+  note.textContent = 'x right, y forward, z up in the cockpit / engine frames (game units); the other side is mirrored. Applied in game from the edits file.';
+  box.appendChild(note);
+  syncLayoutInputs();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Engine effects: points on each engine (its own frame, like the mod's engineXfR / engineXfL),
+//   nozzle R|L x y z r   the mod's exhaust flame cones / glow / embers / smoke trails
+//   firespot R|L x y z   damage fire, sparks and smoke (the mod's, and the game's smoke emitters)
+//   dustspot R|L x y z   ground dust (dropped to the ground under that engine)
+// A kind left on "automatic" writes no lines (the mod keeps finding its own points).
+const FX_KINDS = {
+  nozzle:   { label: 'Flame cones (nozzles)', color: 0xffa040, radius: true,
+              tip: 'The mod\'s exhaust glow, flame cone, embers and smoke trail come out of each nozzle.' },
+  firespot: { label: 'Damage fire (mod)',     color: 0xff4030,
+              tip: 'Where the mod draws fire, sparks and smoke on a damaged engine.' },
+  gamefire: { label: 'Engine fire (overheat)', color: 0xff6a00,
+              tip: 'The game\'s own engine fire when an engine overheats and catches fire (the long flame streaks): where it comes out. The first point moves the stock fire; more points add more. Its drift: Engine fire streak below.' },
+  dustspot: { label: 'Ground dust',           color: 0xd8b878,
+              tip: 'Where the dust is kicked up, dropped to the ground under that engine (the mod\'s dust and the game\'s dust kicks).' },
+  trail:    { label: 'Extra dust trails',  color: 0xa8b4c0, additive: true, scale: true,
+              tip: 'More of the dust / exhaust trails of the engines (the long grey streaks behind them), each starting at its point, with its own size. Baked into the pod model by Build & install.' },
+};
+const trailRoot = new THREE.Group(); scene.add(trailRoot);// previews of the extra trails (shared geometry)
+const FX_SIDES = [['R', 'engineR'], ['L', 'engineL']];
+const fxRoot = new THREE.Group(); scene.add(fxRoot);
+const fxProxy = new THREE.Object3D(); scene.add(fxProxy);
+const fxMover = new TransformControls(camera, renderer.domElement);
+fxMover.setMode('translate'); fxMover.setSize(0.7);
+fxMover.attach(fxProxy); fxMover.visible = false; fxMover.enabled = false;
+scene.add(fxMover);
+let fxDragging = false;
+fxMover.addEventListener('dragging-changed', e => { fxDragging = e.value; controls.enabled = !e.value; if (e.value) moverUsed = true; });
+const fxFrame = side => state.layout?.frames?.[side === 'R' ? 'engineR' : 'engineL'];
+const fxToPod = (side, p) => xfPoint(fxFrame(side), p);
+const fxFromPod = (side, w) => xfPoint(invAffine(fxFrame(side)), w);
+fxMover.addEventListener('objectChange', () => {
+  const m = state.fx?.moving; if (!m) return;
+  const pt = state.fx.pts[m.kind][m.side][m.i]; if (!pt) return;
+  const l = fxFromPod(m.side, [fxProxy.position.x, fxProxy.position.y, fxProxy.position.z]);
+  pt[0] = l[0]; pt[1] = l[1]; pt[2] = l[2];
+  syncFxInputs(); drawFx(); markDirty();
+});
+function fxInit(json) {
+  const auto = json.fxAuto || null;
+  const copy = k => ({ R: (auto?.R?.[k] || []).map(p => p.slice()), L: (auto?.L?.[k] || []).map(p => p.slice()) });
+  state.fx = { auto, set: { trail: true }, moving: null, pts: Object.fromEntries(Object.keys(FX_KINDS).map(k => [k, copy(k)])),
+               light: { set: false, v: [0.7, 1, 1, 1] },// exhaust light: aim, reach, width, strength
+               flame: { set: false, v: [1, 1, 1] },// nozzle flame cones: width, length, height (x stock)
+               streak: { set: false, v: [1, 0, 0, 0] } };// overheat fire drift: length, turn x y z
+  // Exports from before the game fire was exported: its stock spot, 2 units behind the engine.
+  for (const side of ['R', 'L']) if (!state.fx.pts.gamefire[side].length) state.fx.pts.gamefire[side] = [[0, -2, 0, 0]];
+  if (state.fx.auto) for (const side of ['R', 'L']) if (state.fx.auto[side] && !state.fx.auto[side].gamefire) state.fx.auto[side].gamefire = [[0, -2, 0, 0]];
+}
+// The exhaust light's preview: from each nozzle, the cone's centre line down to where it lands, and
+// the patch it lights (the mod's pod_fx_gather_lights, at full throttle).
+function drawExhaustLight(F) {
+  const Fr = state.layout.frames, lt = F.light.v;
+  const mid = scl(add([Fr.engineR[12], Fr.engineR[13], Fr.engineR[14]], [Fr.engineL[12], Fr.engineL[13], Fr.engineL[14]]), 0.5);
+  const Lp = len(sub([Fr.cockpit[12], Fr.cockpit[13], Fr.cockpit[14]], mid)) || 10;// the mod's pod length
+  for (const [side] of FX_SIDES) {
+    const f = fxFrame(side), back = nrm([-f[4], -f[5], -f[6]]);
+    const dust = (F.auto?.[side]?.dustspot || [])[0];
+    const ground = dust ? fxToPod(side, dust)[2] : f[14] - 1;
+    let noz = (F.set.nozzle ? F.pts.nozzle[side] : F.auto?.[side]?.nozzle) || [];
+    for (const p of noz) {
+      const n = fxToPod(side, p), flat = nrm([back[0], back[1], 0]);
+      const target = [n[0] + flat[0] * Lp * lt[0], n[1] + flat[1] * Lp * lt[0], ground];
+      const reach = Lp * 2.8 * Math.max(lt[1], 0.05);// full-throttle range
+      const half = Math.min(0.66 * Math.max(lt[2], 0.1), 1.55);// outer cone angle
+      const d = len(sub(target, n)), spot = Math.min(d, reach) * Math.tan(half);
+      const geoL = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...n), new THREE.Vector3(...target)]);
+      const line = new THREE.Line(geoL, new THREE.LineBasicMaterial({ color: 0xff8030, depthTest: false, transparent: true, opacity: 0.8 }));
+      line.renderOrder = 10; fxRoot.add(line);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(Math.max(spot, 0.05), 32),
+        new THREE.MeshBasicMaterial({ color: 0xff7020, transparent: true, opacity: 0.25 * Math.min(Math.max(lt[3], 0), 2), depthWrite: false, side: THREE.DoubleSide }));
+      disc.position.set(target[0], target[1], ground + 0.02); disc.scale.set(1, 1.8, 1);// stretched back along the track
+      disc.rotation.z = Math.atan2(flat[0], flat[1]) * -1;
+      disc.renderOrder = 9; fxRoot.add(disc);
+    }
+  }
+}
+// The nozzle flame cones: from each nozzle, back along the engine, as wide / long as the mod draws them at
+// full throttle (radius clamped to 1.2-9% of the pod length; flame length 0.32 of it, shared out between a
+// side's nozzles), times the Width / Length factors.
+function drawNozzleFlames(F) {
+  const Fr = state.layout.frames, fl = F.flame.set ? F.flame.v : [1, 1, 1];
+  const mid = scl(add([Fr.engineR[12], Fr.engineR[13], Fr.engineR[14]], [Fr.engineL[12], Fr.engineL[13], Fr.engineL[14]]), 0.5);
+  const Lp = len(sub([Fr.cockpit[12], Fr.cockpit[13], Fr.cockpit[14]], mid)) || 10;
+  for (const [side] of FX_SIDES) {
+    const f = fxFrame(side), back = nrm([-f[4], -f[5], -f[6]]);
+    const noz = (F.set.nozzle ? F.pts.nozzle[side] : F.auto?.[side]?.nozzle) || [];
+    for (const p of noz) {
+      const r = Math.min(Math.max(p[3] || 0, Lp * 0.012), Lp * 0.09) * fl[0];
+      const flen = Lp * 0.32 / Math.sqrt(Math.max(noz.length, 1)) * fl[1] * (p[4] > 0 ? p[4] : 1);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r, flen, 20, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+      // the cone's tip (+y) points away from the nozzle: its base sits at the nozzle
+      const hgt = (p[5] > 0 ? p[5] : 1) * (fl[2] ?? 1) / fl[0], right = nrm([f[0], f[1], f[2]]), up = nrm(cross(right, back));// the oval: wide along the engine's right, `hgt` x as tall along its up
+      cone.matrixAutoUpdate = false;
+      const c = add(fxToPod(side, p), scl(back, flen / 2));
+      cone.matrix.makeBasis(new THREE.Vector3(...scl(right, p[6] > 0 ? p[6] : 1)), new THREE.Vector3(...back), new THREE.Vector3(...scl(up, hgt))).setPosition(c[0], c[1], c[2]);
+      cone.raycast = () => {}; cone.renderOrder = 8; fxRoot.add(cone);
+    }
+  }
+}
+function drawFx() {
+  for (const o of fxRoot.children) { o.geometry.dispose(); o.material.dispose(); }
+  fxRoot.clear();
+  const F = state.fx, show = F && state.layout?.frames && document.getElementById('showFx')?.checked;
+  fxRoot.visible = !!show;
+  trailRoot.clear();
+  if (!show) { fxMover.visible = fxMover.enabled = false; return; }
+  // Extra trails: the stock trail meshes again, moved from the stock anchor to each point.
+  for (const [side] of FX_SIDES) {
+    const stock = trailAnchor(side, state.layout.cur.exhaust); if (!stock) continue;
+    const from = trailAnchor(side, state.layout.atExport.exhaust);
+    for (const p of F.pts.trail[side]) {
+      const M = trailMatrix(side, from, fxToPod(side, p), [p[4] ?? 1, p[5] ?? 1, p[6] ?? 1]);
+      for (const m of state.meshes) if (TRAIL_PARTS[side].includes(m.part) && m.obj.visible) {
+        const o = new THREE.Mesh(m.obj.geometry, m.obj.material); o.raycast = () => {};
+        o.matrixAutoUpdate = false; o.matrix.copy(M); trailRoot.add(o);
+      }
+    }
+  }
+  const size = Math.max(0.04, camera.position.distanceTo(controls.target) * 0.006);
+  for (const [k, info] of Object.entries(FX_KINDS)) {
+    if (!F.set[k] && !F.showAuto) continue;
+    for (const [side] of FX_SIDES) for (const p of F.pts[k][side]) {
+      const r = info.radius ? Math.max(size, len(xfDir(fxFrame(side), [p[3], 0, 0]))) : size;
+      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8),
+        new THREE.MeshBasicMaterial({ color: info.color, depthTest: false, transparent: true, opacity: F.set[k] ? 0.9 : 0.35 }));
+      m.position.set(...fxToPod(side, p)); m.renderOrder = 11; fxRoot.add(m);
+    }
+  }
+  if (F.light.set || F.showAuto) drawExhaustLight(F);
+  if (F.flame.set || F.set.nozzle || F.showAuto) drawNozzleFlames(F);
+  // The overheat fire's drift: an arrow from each fire point along where its flames fly.
+  if (F.set.gamefire || F.streak.set || F.showAuto) {
+    const [ln, rx, ry, rz] = F.streak.set ? F.streak.v : [1, 0, 0, 0];
+    for (const [side] of FX_SIDES) {
+      const f = fxFrame(side), m = side === 'L' ? -1 : 1;
+      const dir = turnInFrame(f, nrm([-f[4], -f[5], -f[6]]), rx, ry * m, rz * m);
+      for (const p of F.pts.gamefire[side]) {
+        const a = fxToPod(side, p), b = add(a, scl(dir, 2.5 * ln));
+        const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)]);
+        const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xff6a00, depthTest: false, transparent: true, opacity: 0.9 }));
+        l.renderOrder = 10; fxRoot.add(l);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(size * 1.6, size * 5, 10), new THREE.MeshBasicMaterial({ color: 0xff6a00, depthTest: false }));
+        tip.position.set(...b); tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir));
+        tip.renderOrder = 11; fxRoot.add(tip);
+      }
+    }
+  }
+  const mv = F.moving;
+  fxMover.visible = fxMover.enabled = !!mv;
+  if (mv && !fxDragging) fxProxy.position.set(...fxToPod(mv.side, F.pts[mv.kind][mv.side][mv.i]));
+}
+function syncFxInputs() {
+  document.querySelectorAll('#fxbox [data-fx]').forEach(inp => {
+    const [k, side, i, j] = inp.dataset.fx.split(':');
+    const v = state.fx.pts[k][side][+i]?.[+j];
+    if (v !== undefined && document.activeElement !== inp) inp.value = fmt(v);
+  });
+}
+function renderFx() {
+  const box = document.getElementById('fxbox'), F = state.fx;
+  if (!state.pod) { box.className = 'dim'; box.textContent = 'Open a pod export.'; return; }
+  if (!state.layout?.frames || !F.auto) {
+    box.className = 'dim';
+    box.textContent = 'This export has no engine effect data: export the pod again with the current mod to edit the flame cones, fire and dust.' +
+      (Object.values(F.set).some(Boolean) ? ' The engine effect lines from the opened edits are kept when saving.' : '');
+    return;
+  }
+  box.className = ''; box.innerHTML = '';
+  const head = document.createElement('div'); head.className = 'row';
+  head.innerHTML = `<label class="small"><input type="checkbox" id="showFx" checked> Show points</label>
+    <label class="small" title="Also show the automatic points of the kinds left on automatic"><input type="checkbox" id="showFxAuto" ${F.showAuto ? 'checked' : ''}> Show automatic ones</label>`;
+  head.querySelector('#showFx').onchange = () => { if (!head.querySelector('#showFx').checked) F.moving = null; drawFx(); };
+  head.querySelector('#showFxAuto').onchange = e => { F.showAuto = e.target.checked; drawFx(); };
+  box.appendChild(head);
+  for (const [k, info] of Object.entries(FX_KINDS)) {
+    const sec = document.createElement('div'); sec.className = 'group';
+    const dot = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#${info.color.toString(16).padStart(6, '0')}"></span>`;
+    sec.innerHTML = `<div class="title"><span>${dot} ${info.label}</span>` + (info.additive ? '</div>' :
+      `<label class="small" title="Use your own points instead of the automatic ones"><input type="checkbox" ${F.set[k] ? 'checked' : ''}> Custom</label></div>`);
+    sec.title = info.tip;
+    if (!info.additive) sec.querySelector('input').onchange = e => {
+      F.set[k] = e.target.checked;
+      if (!F.set[k] && F.moving?.kind === k) F.moving = null;
+      renderFx(); drawFx(); markDirty();
+    };
+    if (F.set[k]) {
+      if (info.radius) {// column names for the nozzles' boxes
+        const hd = document.createElement('div'); hd.className = 'vec dim small';
+        hd.style.gridTemplateColumns = '26px repeat(7, minmax(0, 1fr)) auto auto';
+        hd.innerHTML = '<span></span>' + ['x', 'y', 'z', 'size', 'width', 'height', 'length'].map(n => `<span style="text-align:center">${n}</span>`).join('') +
+          '<span style="width:30px"></span><span style="width:30px"></span>';
+        sec.appendChild(hd);
+      }
+      for (const [side] of FX_SIDES) {
+        F.pts[k][side].forEach((p, i) => {
+          const row = document.createElement('div'); row.className = 'vec';
+          const idx = info.radius ? [0, 1, 2, 3, 6, 5, 4] : info.scale ? [0, 1, 2, 4, 5, 6] : [0, 1, 2];
+          row.style.gridTemplateColumns = `26px repeat(${idx.length}, minmax(0, 1fr)) auto auto`;
+          row.innerHTML = `<span class="dim">${side}${i + 1}</span>`;
+          if (info.scale) for (const j of [4, 5, 6]) if (p[j] === undefined) p[j] = 1;
+          if (info.radius && p[4] === undefined) p[4] = 1;
+          if (info.radius && p[5] === undefined) p[5] = 1;
+          if (info.radius && p[6] === undefined) p[6] = 1;
+          for (const j of idx) {
+            const inp = document.createElement('input'); inp.type = 'number'; inp.step = 'any';
+            inp.style.padding = '3px 2px'; inp.style.fontSize = '12px'; inp.style.minWidth = '0';
+            inp.dataset.fx = `${k}:${side}:${i}:${j}`; inp.value = fmt(p[j]);
+            inp.title = info.radius && j === 3 ? 'size (radius of the glow and flame: resizes it all)' : info.radius && j === 4 ? 'length (x stock flame length)' : info.radius && j === 5 ? 'height (vertical size x the size: 1 = round)' : info.radius && j === 6 ? 'width (horizontal size x the size: 1 = round, more = a wide oval)' : j === 3 ? 'radius' : j >= 4 ? 'scale ' + ['x (width)', 'y (length)', 'z (height)'][j - 4] : 'xyz'[j] + ' (engine frame)';
+            if (j >= 4 || (info.radius && j === 3)) inp.style.background = '#2a2f3a';
+            inp.onchange = () => { p[j] = parseFloat(inp.value) || 0; drawFx(); markDirty(); };
+            row.appendChild(inp);
+          }
+          const mv = document.createElement('button');
+          const moving = F.moving && F.moving.kind === k && F.moving.side === side && F.moving.i === i;
+          mv.textContent = moving ? '✓' : '✥'; mv.style.padding = '2px 7px'; mv.title = 'Drag this point in the view';
+          mv.onclick = () => { F.moving = moving ? null : { kind: k, side, i }; renderFx(); drawFx(); };
+          const del = document.createElement('button'); del.textContent = '✕'; del.style.padding = '2px 7px'; del.title = 'Remove this point';
+          del.onclick = () => { F.pts[k][side].splice(i, 1); F.moving = null; renderFx(); drawFx(); markDirty(); };
+          row.append(mv, del); sec.appendChild(row);
+        });
+      }
+      const tools = document.createElement('div'); tools.className = 'row';
+      tools.innerHTML = `<button data-a="addR">+ R</button><button data-a="addL">+ L</button>
+        <button data-a="mirror" title="Replace the left engine's points with the right engine's, mirrored">Mirror R → L</button>
+        <button data-a="auto" title="${info.additive ? 'Remove them all' : 'Start again from the automatic points'}">${info.additive ? 'Clear' : 'Reset'}</button>`;
+      tools.onclick = e => {
+        const a = e.target.dataset.a; if (!a) return;
+        if (a === 'addR' || a === 'addL') {
+          const side = a.slice(3), list = F.pts[k][side];
+          // Extra trails start beside the stock trail's anchor; other kinds behind the last point.
+          const anchor = k === 'trail' ? fxFromPod(side, trailAnchor(side, state.layout.cur.exhaust)) : null;
+          const from = list[list.length - 1] || anchor || F.auto?.[side]?.[k]?.[0] || [0, 0, 0, info.radius ? 10 : 0];
+          const w = fxToPod(side, from);
+          const l = fxFromPod(side, k === 'trail' ? [w[0] + (side === 'R' ? 0.4 : -0.4), w[1], w[2]] : [w[0], w[1] - 0.3, w[2]]);
+          const np = info.radius ? [l[0], l[1], l[2], from[3] ?? 0, from[4] ?? 1, from[5] ?? 1, from[6] ?? 1] : [l[0], l[1], l[2], from[3] ?? 0, from[4] ?? 1, from[5] ?? 1, from[6] ?? 1];
+          list.push(np); F.moving = { kind: k, side, i: list.length - 1 };
+        } else if (a === 'mirror') {
+          // Mirrored the way the game mirrors its own engine offsets: in the engine's frame, x
+          // negated (both engines' frames face the same way). Mirroring through the pod frame instead
+          // would copy the engines' momentary height / wobble difference from the export.
+          F.pts[k].L = F.pts[k].R.map(p => [-p[0], p[1], p[2], p[3] ?? 0, p[4] ?? 1, p[5] ?? 1, p[6] ?? 1]);
+          F.moving = null;
+        } else if (a === 'auto') {
+          for (const [side] of FX_SIDES) F.pts[k][side] = info.additive ? [] : (F.auto?.[side]?.[k] || []).map(p => p.slice());
+          F.moving = null;
+        }
+        renderFx(); drawFx(); markDirty();
+      };
+      sec.appendChild(tools);
+      if (!F.pts[k].R.length && !F.pts[k].L.length)
+        sec.appendChild(Object.assign(document.createElement('div'), { className: 'dim',
+          textContent: info.additive ? 'None yet: + R / + L adds one.' : 'No points: saved as automatic.' }));
+    }
+    box.appendChild(sec);
+  }
+  {
+    // The game's overheat fire drift: length and direction of the flame streaks.
+    const sec = document.createElement('div'); sec.className = 'group';
+    sec.title = 'The flame streaks of an overheated engine fly back from the fire points: make them longer / shorter and turn their direction (degrees about the engine\'s x, y, z; the left side mirrored).';
+    sec.innerHTML = `<div class="title"><span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff6a00"></span> Engine fire streak</span>
+      <label class="small"><input type="checkbox" ${F.streak.set ? 'checked' : ''}> Custom</label></div>`;
+    sec.querySelector('input').onchange = e => { F.streak.set = e.target.checked; renderFx(); drawFx(); markDirty(); };
+    if (F.streak.set) {
+      const rows = [['Length', 'How far the flames fly (x stock)', [0]], ['Turn', 'Degrees about x (up / down), y (around), z (left / right)', [1, 2, 3]]];
+      for (const [lab, tip, idx] of rows) {
+        const row = document.createElement('div'); row.className = 'vec';
+        row.style.gridTemplateColumns = `60px repeat(${idx.length}, minmax(0, 1fr))`; row.title = tip;
+        row.innerHTML = `<span class="dim">${lab}</span>`;
+        for (const j of idx) {
+          const inp = document.createElement('input'); inp.type = 'number'; inp.step = j === 0 ? '0.1' : '5';
+          inp.value = fmt(F.streak.v[j]); inp.style.padding = '3px 2px'; inp.style.fontSize = '12px'; inp.style.minWidth = '0';
+          inp.onchange = () => { F.streak.v[j] = j === 0 ? Math.max(0, parseFloat(inp.value) || 0) : parseFloat(inp.value) || 0; drawFx(); markDirty(); };
+          row.appendChild(inp);
+        }
+        sec.appendChild(row);
+      }
+    }
+    box.appendChild(sec);
+  }
+  {
+    // The nozzle flame cones' size.
+    const sec = document.createElement('div'); sec.className = 'group';
+    sec.title = 'The exhaust flame cones at each nozzle: make them wider (horizontal) and longer (vertical). 1 = stock. Each nozzle has its own width and length above; this scales all of them on top.';
+    sec.innerHTML = `<div class="title"><span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#ffa040"></span> Nozzle flame size</span>
+      <label class="small"><input type="checkbox" ${F.flame.set ? 'checked' : ''}> Custom</label></div>`;
+    sec.querySelector('input').onchange = e => { F.flame.set = e.target.checked; renderFx(); drawFx(); markDirty(); };
+    if (F.flame.set) {
+      [['Width', 'Horizontal size of the flame cones and glow (x stock)'], ['Length', 'Length of the flame cones (x stock)'], ['Height', 'Vertical size of the flame cones and glow (x stock)']].forEach(([lab, tip], j) => {
+        const row = document.createElement('div'); row.className = 'vec';
+        row.style.gridTemplateColumns = '60px minmax(0, 1fr)'; row.title = tip;
+        row.innerHTML = `<span class="dim">${lab}</span>`;
+        const inp = document.createElement('input'); inp.type = 'number'; inp.step = '0.1'; inp.min = '0.05';
+        inp.value = fmt(F.flame.v[j] ?? 1); inp.style.padding = '3px 2px'; inp.style.fontSize = '12px';
+        inp.onchange = () => { F.flame.v[j] = Math.max(0.05, parseFloat(inp.value) || 1); drawFx(); markDirty(); };
+        row.appendChild(inp); sec.appendChild(row);
+      });
+    }
+    box.appendChild(sec);
+  }
+  {
+    // The exhaust light: the warm spotlight each nozzle throws onto the ground (the orange streak).
+    const sec = document.createElement('div'); sec.className = 'group';
+    sec.title = 'The orange streak on the track behind the engines: a warm light each nozzle shines down and back onto the ground (brighter while boosting). It starts at the nozzles (move them above); here: where it lands and how big / bright it is.';
+    sec.innerHTML = `<div class="title"><span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff7020"></span> Exhaust light (orange floor trail)</span>
+      <label class="small"><input type="checkbox" ${F.light.set ? 'checked' : ''}> Custom</label></div>`;
+    sec.querySelector('input').onchange = e => { F.light.set = e.target.checked; renderFx(); drawFx(); markDirty(); };
+    if (F.light.set) {
+      const labels = [['Lands', 'How far behind the nozzle it lands (pod lengths; stock 0.7)'], ['Reach', 'How far it reaches (x stock)'],
+                      ['Width', 'Cone width (x stock)'], ['Bright', 'Brightness (x stock; 0 = off)']];
+      labels.forEach(([lab, tip], j) => {
+        const row = document.createElement('div'); row.className = 'vec';
+        row.style.gridTemplateColumns = '60px minmax(0, 1fr)'; row.title = tip;
+        row.innerHTML = `<span class="dim">${lab}</span>`;
+        const inp = document.createElement('input'); inp.type = 'number'; inp.step = j === 0 ? '0.05' : '0.1'; inp.min = '0';
+        inp.value = fmt(F.light.v[j]); inp.style.padding = '3px 2px'; inp.style.fontSize = '12px';
+        inp.onchange = () => { F.light.v[j] = Math.max(0, parseFloat(inp.value) || 0); drawFx(); markDirty(); };
+        row.appendChild(inp); sec.appendChild(row);
+      });
+    }
+    box.appendChild(sec);
+  }
+  const note = document.createElement('div'); note.className = 'dim';
+  note.textContent = 'Points are in each engine\'s own frame (game units). Applied in game from the edits file (Reload edits).';
+  box.appendChild(note);
+}
+
+const selMat = new THREE.MeshBasicMaterial({ color: 0xf0a030, transparent: true, opacity: 0.55, side: THREE.DoubleSide,
+  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+const grpMat = new THREE.MeshBasicMaterial({ color: 0x3fa7ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide,
+  polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h); camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view);
+resize();
+// The side panel's width: drag the line between it and the view (remembered in this browser).
+{
+  const side = document.getElementById('side'), split = document.getElementById('splitter');
+  const setW = w => { side.style.width = Math.round(Math.max(300, Math.min(w, window.innerWidth * 0.75))) + 'px'; };
+  try { const w = +localStorage.getItem('podEditorSideWidth'); if (w > 0) setW(w); } catch {}
+  let drag = null;
+  split.addEventListener('pointerdown', e => { drag = { x: e.clientX, w: side.getBoundingClientRect().width }; split.classList.add('drag'); split.setPointerCapture(e.pointerId); e.preventDefault(); });
+  split.addEventListener('pointermove', e => { if (drag) setW(drag.w + e.clientX - drag.x); });
+  const end = () => {
+    if (!drag) return; drag = null; split.classList.remove('drag');
+    try { localStorage.setItem('podEditorSideWidth', String(side.getBoundingClientRect().width)); } catch {}
+  };
+  split.addEventListener('pointerup', end); split.addEventListener('pointercancel', end);
+  split.addEventListener('dblclick', () => { side.style.width = ''; try { localStorage.removeItem('podEditorSideWidth'); } catch {} });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Loading
+function b64ToBytes(b64) {
+  const s = atob(b64); const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+
+function loadExport(json) {
+  if (json.format !== 'swr-pod-export-1') throw new Error('Not a pod export (format ' + json.format + ')');
+  for (const m of state.meshes) { m.obj.geometry.dispose(); m.overlay.geometry.dispose(); m.grp.geometry.dispose(); }
+  for (const key of [...cutPieces.keys()]) dropPieces(key);
+  podRoot.clear(); mirrors.length = 0;
+  state.pod = json; state.meshes = []; state.sel.clear(); state.groups = []; state.active = -1; state.motion = null; setTimeout(() => updatePreviewNote(), 0);
+  {
+    // Pod layout: the game's values at export time (current = maybe already edited, stock = the game's own).
+    const pick = (row, k) => row ? row.slice(LAYOUT[k].field, LAYOUT[k].field + 3) : [0, 0, 0];
+    const cur = json.visual, stock = json.visualStock || json.visual;
+    state.layout = { pilot: json.pilot ?? -1, frames: json.frames && cur ? json.frames : null, moving: null, fromText: false,
+      extra: false,
+      stock: Object.fromEntries(BASE_KINDS.map(k => [k, pick(stock, k)])),
+      cur: Object.fromEntries(BASE_KINDS.map(k => [k, pick(cur, k)])), set: {} };
+    Object.assign(state.layout.stock, extraDefaults(state.layout.stock));
+    Object.assign(state.layout.cur, extraDefaults(state.layout.cur));
+    state.layout.atExport = { exhaust: state.layout.cur.exhaust.slice() };// where the exported trail meshes sit
+    state.layout.exScale = [1, 1, 1];
+    // The whole pod, all visual only: a height offset for the drawn model (the pod's ride height --
+    // physics -- only places the ground in the view; older exports don't have it), the rear-view camera
+    // (moved while looking back: further out, higher), engine / cockpit spacing (x stock).
+    state.layout.framesStock = state.layout.frames;
+    state.layout.hoverStock = json.hover ? json.hover[1] : null;
+    // Where the game puts its cameras (pod table: chase distance behind / height above; the racer's
+    // look-behind size, exported by the current mod).
+    state.layout.camStock = { trail: stock ? stock[19] : null, height: stock ? stock[20] : null, rear: json.rearCam ?? null };
+    // How the game draws its view (exported by the current mod): the race cameras' horizontal FOV at
+    // 4:3, the mod's FOV scale (applied Hor+, keeping the 4:3 vertical view) and the window's aspect.
+    state.view = { fov: json.view?.fov ?? 100, fovScale: json.view?.fovScale ?? 1, aspect: json.view?.aspect ?? 4 / 3, fromExport: !!json.view };
+    resetPodDims();
+  }
+
+  const textures = {};
+  state.textures = textures; state.binderTex = undefined;
+  for (const [id, t] of Object.entries(json.textures || {})) {
+    const tex = new THREE.DataTexture(b64ToBytes(t.rgba), t.w, t.h, THREE.RGBAFormat);
+    tex.wrapS = t.clampS ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+    tex.wrapT = t.clampT ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+    tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter;
+    tex.colorSpace = THREE.SRGBColorSpace; tex.needsUpdate = true;
+    textures[id] = tex;
+  }
+  // Materials by how the game blends the part: the binder and the nozzle glows / discs add light;
+  // the exhaust ribbons (the grey trail streaks) are see-through smoke; everything else is solid with
+  // see-through texels cut out.
+  const matCache = {};
+  const matFor = (id, part) => {
+    const kind = BLEND_ADD_PARTS.has(part) ? 'add' : BLEND_ALPHA_PARTS.has(part) ? 'alpha' : 'solid', ck = id + '|' + kind;
+    if (matCache[ck]) return matCache[ck];
+    const tex = textures[id];
+    if (!tex) return (matCache[ck] = new THREE.MeshLambertMaterial({ color: 0x9aa3ad, side: THREE.DoubleSide }));
+    return (matCache[ck] = kind === 'add'
+      ? new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+      : kind === 'alpha'
+      ? new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, depthWrite: false })
+      : new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, alphaTest: 0.25 }));
+  };
+
+  // Exports made before the mod recorded mesh copies ("instances") hold one engine only (the
+  // other draws the same meshes mirrored): show the right side's meshes mirrored across the pod's
+  // centre line, moved onto the left engine, unless the export already has their left twin.
+  json.guessedMirrors = 0;
+  if (!json.meshes.some(m => m.instances) && json.engineR && json.engineL) {
+    const info = json.meshes.map(m => {
+      const p = m.pos, n = p.length / 3 || 1; let x = 0, y = 0, z = 0;
+      for (let i = 0; i < p.length; i += 3) { x += p[i]; y += p[i + 1]; z += p[i + 2]; }
+      return { c: [x / n, y / n, z / n], n: p.length };
+    });
+    const t = [json.engineL[0] + json.engineR[0], json.engineL[1] - json.engineR[1], json.engineL[2] - json.engineR[2]];
+    const mirror = [-1,0,0,0, 0,1,0,0, 0,0,1,0, t[0],t[1],t[2],1];
+    json.meshes.forEach((m, i) => {
+      const a = info[i]; if (a.c[0] <= 0.5) return;
+      const want = [-a.c[0] + t[0], a.c[1] + t[1], a.c[2] + t[2]];
+      const twin = info.some((b, j) => j !== i && b.n === a.n && len(sub(b.c, want)) < 0.6);
+      if (twin) return;
+      m.instances = [{ part: m.part, localToPod: mulRow(m.localToPod, mirror) }];
+      json.guessedMirrors++;
+    });
+  }
+
+  json.meshes.forEach((m, idx) => {
+    const base = new Float32Array(m.pos);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(base.slice(), 3));
+    if (m.uv && m.uv.length) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(m.uv), 2));
+    geo.computeVertexNormals();
+    const obj = new THREE.Mesh(geo, matFor(m.texture, m.part));
+    obj.userData.meshIndex = idx;
+    const overlay = new THREE.Mesh(new THREE.BufferGeometry(), selMat);
+    const grp = new THREE.Mesh(new THREE.BufferGeometry(), grpMat);
+    overlay.raycast = () => {}; grp.raycast = () => {};
+    podRoot.add(obj, overlay, grp);
+    let cx = 0, cy = 0, cz = 0; const nv = base.length / 3;
+    for (let i = 0; i < base.length; i += 3) { cx += base[i]; cy += base[i + 1]; cz += base[i + 2]; }
+    // A part the game has squashed flat this frame (an idle trail ribbon) has no inverse: no
+    // mirrored copies for it, and its spins / moves fall back to the pod frame.
+    const podToLocal = invAffine(m.localToPod);
+    // Other places the game draws this same mesh (e.g. the left engine = the right engine's meshes
+    // mirrored): pod-frame -> pod-frame matrices from this copy to each other one.
+    const instances = (podToLocal ? m.instances || [] : []).map(i => ({ part: i.part, matrix: new THREE.Matrix4().fromArray(mulRow(podToLocal, i.localToPod)) }));
+    const rec = { key: m.key, part: m.part, texId: m.texture, base, tris: base.length / 9, obj, overlay, grp, instances,
+      uv0: m.uv && m.uv.length ? new Float32Array(m.uv) : null,
+      localToPod: m.localToPod, podToLocal, visible: true, far: false, adj: null,
+      centre: [cx / nv, cy / nv, cz / nv] };
+    state.meshes.push(rec);
+    for (const o of [obj, overlay, grp]) mirrorObject(o, rec, o === obj);
+  });
+
+  // Some pods have a part parked far away (the game keeps it off to the side until it's needed):
+  // frame the camera on the meshes that sit together, and hide the stragglers by default.
+  const med = k => { const v = state.meshes.map(m => m.centre[k]).sort((a, b) => a - b); return v[v.length >> 1] || 0; };
+  const mid = [med(0), med(1), med(2)];
+  const dists = state.meshes.map(m => len(sub(m.centre, mid))).sort((a, b) => a - b);
+  // The typical distance from the middle -- but never less than the pod's own size: on a pod whose
+  // meshes mostly bunch up around the cockpit (Bullseye Navior) the median alone is tiny and the
+  // engines would count as far away. Parked parts sit thousands of units off, far past either.
+  const fr = json.frames;
+  const podSize = fr && fr.cockpit && fr.engineR ? len(sub([fr.cockpit[12], fr.cockpit[13], fr.cockpit[14]], [fr.engineR[12], fr.engineR[13], fr.engineR[14]])) : 0;
+  const spread = Math.max(dists[dists.length >> 1] || 1, (dists[Math.floor(dists.length * 0.75)] || 0) * 0.5, podSize * 0.5, 1e-3);
+  let nFar = 0;
+  for (const m of state.meshes) if (len(sub(m.centre, mid)) > spread * 15) { m.far = true; nFar++; }
+  document.getElementById('farLabel').style.display = nFar ? '' : 'none';
+  document.getElementById('farLabel').lastChild.textContent = ` Show far-away meshes (${nFar})`;
+  document.getElementById('showFar').checked = false;
+
+  const box = new THREE.Box3();
+  for (const m of state.meshes) if (!m.far) { m.obj.geometry.computeBoundingBox(); box.union(m.obj.geometry.boundingBox); }
+  if (box.isEmpty()) box.setFromObject(podRoot);
+  const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() * 0.6 || 10;
+  controls.target.copy(c);
+  camera.position.copy(c).add(new THREE.Vector3(-0.5, -1.0, 0.45).normalize().multiplyScalar(r * 2.2));
+  camera.near = r / 200; camera.far = r * 50; camera.updateProjectionMatrix();
+  grid.position.set(c.x, c.y, box.min.z);
+
+  document.getElementById('drop').style.display = 'none';
+  document.getElementById('podInfo').innerHTML =
+    `<b>${json.model}</b>: ${json.meshes.length} meshes, ${state.meshes.reduce((a, m) => a + m.tris, 0)} faces` +
+    (json.fourEngines ? ' · four engines' : '') + (nFar ? ` · ${nFar} far-away mesh${nFar > 1 ? 'es' : ''} hidden` : '') +
+    (json.guessedMirrors ? ` · left side mirrored from the right (approximate: export again with the current mod for the exact copies)` : '');
+  document.getElementById('btnOpenEdits').disabled = false;
+  buildPartsList();
+  fxInit(json);
+  renderLayout(); renderFx();
+  refreshAll(); markDirty(false);
+  historyReset();
+  prepareBase(json);
+  const carriedNote = loadCarried(json);
+  setStatus('Loaded ' + json.model + carriedNote);
+  const bw = bakedExportWarning(json);
+  if (bw) { setStatus(bw); buildReport('error', bw); }
+}
+
+function buildPartsList() {
+  const box = document.getElementById('parts'); box.innerHTML = '';
+  const parts = [...new Set(state.meshes.map(m => m.part))].sort((a, b) => a - b);
+  for (const p of parts) {
+    const n = state.meshes.filter(m => m.part === p).length;
+    const l = document.createElement('label');
+    l.innerHTML = `<input type="checkbox" checked> 0x${p.toString(16).padStart(2, '0')} ${PART_NAMES[p] || ''} <span class="dim">(${n} meshes)</span>`;
+    l.querySelector('input').onchange = e => {
+      for (const m of state.meshes) if (m.part === p) m.visible = e.target.checked;
+      refreshAll();
+    };
+    box.appendChild(l);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Display geometry: base positions + spins (animated) + hides.
+let animT = 0;
+// Ellipse cut basis: u across the axis (pod x, or y when the axis is near x), turned by the angle.
+function cutBasis(g) {
+  const a = nrm(g.axis);
+  let ref = Math.abs(a[0]) > 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let u0 = nrm(sub(ref, scl(a, dot(ref, a)))), v0 = cross(a, u0);
+  const t = (g.cut.angle || 0) * Math.PI / 180, cs = Math.cos(t), sn = Math.sin(t);
+  const u = add(scl(u0, cs), scl(v0, sn)), v = cross(a, u);
+  return { a, u, v };
+}
+// Split triangles exactly along the 48-gon inscribed in the ellipse (a prism along the axis), like
+// bake_pod_edits.py: each corner is [x, y, z, u, v, ...]; returns { inside, outside } triangle lists.
+function clipToEllipse(tris, centre, u, v, rx, ry, sides = 48) {
+  const lim = Math.cos(Math.PI / sides);
+  const ab = p => { const d = [p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]]; return [dot(d, u) / rx, dot(d, v) / ry]; };
+  const clip = (poly, dist, keepInside) => {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length], dp = dist(p), dq = dist(q);
+      const pin = (dp <= 0) === keepInside, qin = (dq <= 0) === keepInside;
+      if (pin) out.push(p);
+      if (pin !== qin) { const t = dp / (dp - dq); out.push(p.map((x, j) => x + (q[j] - x) * t)); }
+    }
+    return out;
+  };
+  const fan = (poly, out) => { for (let i = 1; i < poly.length - 1; i++) out.push([poly[0], poly[i], poly[i + 1]]); };
+  const inside = [], outside = [];
+  for (const tri of tris) {
+    let poly = tri;
+    for (let k = 0; k < sides && poly.length >= 3; k++) {
+      const th = 2 * Math.PI * (k + 0.5) / sides, cs = Math.cos(th), sn = Math.sin(th);
+      const dist = p => { const [a, b] = ab(p); return a * cs + b * sn - lim; };
+      const piece = clip(poly, dist, false);
+      if (piece.length >= 3) fan(piece, outside);
+      poly = clip(poly, dist, true);
+    }
+    if (poly.length >= 3) fan(poly, inside);
+  }
+  return { inside, outside };
+}
+
+// Preview of a cut group: its faces in a mesh are replaced by the split pieces -- the inside spins
+// with the group, the outside stays put. Cached per group + mesh until the cut changes.
+const cutPieces = new Map();// `${group id}:${mesh index}` -> { sig, inPos, outPos, inObj, outObj }
+function cutPiecesFor(g, mi) {
+  const key = g.id + ':' + mi, set = g.tris.get(mi);
+  const pre = piecePre(g, mi);
+  const sig = JSON.stringify([g.cut, g.pivot, g.axis, set ? [...set] : [], pre ? [...pre] : []]);
+  let cp = cutPieces.get(key);
+  if (cp && cp.sig === sig) return cp;
+  if (cp) dropPieces(key);
+  const m = state.meshes[mi], b = m.base, uvAttr = m.obj.geometry.getAttribute('uv');
+  const tris = [];
+  for (const t of set) {
+    const tri = [], po = (pre && pre.get(t)) || [0, 0, 0];
+    for (let k = 0; k < 3; k++) {
+      const c = t * 3 + k;
+      tri.push([b[c*3] + po[0], b[c*3+1] + po[1], b[c*3+2] + po[2], uvAttr ? uvAttr.array[c*2] : 0, uvAttr ? uvAttr.array[c*2+1] : 0]);
+    }
+    tris.push(tri);
+  }
+  const { u, v } = cutBasis(g);
+  const { inside, outside } = clipToEllipse(tris, g.pivot, u, v, g.cut.rx, g.cut.ry);
+  const make = list => {
+    const pos = new Float32Array(list.length * 9), uv = new Float32Array(list.length * 6);
+    list.forEach((tri, i) => tri.forEach((p, k) => { pos.set(p.slice(0, 3), i*9 + k*3); uv.set(p.slice(3, 5), i*6 + k*2); }));
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos.slice(), 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.computeVertexNormals(); geo.computeBoundingSphere();
+    const obj = new THREE.Mesh(geo, m.obj.material); obj.raycast = () => {};
+    podRoot.add(obj);
+    mirrorObject(obj, m, false);
+    return { pos, obj };
+  };
+  const a = make(inside), o = make(outside);
+  cp = { sig, inPos: a.pos, outPos: o.pos, inObj: a.obj, outObj: o.obj, nIn: inside.length, nOut: outside.length };
+  cutPieces.set(key, cp);
+  return cp;
+}
+function dropPieces(key) {
+  const cp = cutPieces.get(key); if (!cp) return;
+  for (const o of [cp.inObj, cp.outObj]) { unmirrorObject(o); podRoot.remove(o); o.geometry.dispose(); }
+  cutPieces.delete(key);
+}
+// Spin group pieces: faces added to a spin group as a piece get their own move (pod frame), applied
+// before the spin, so the piece turns with the group from wherever it was put. A merged piece keeps
+// its move but is no longer listed on its own. g.pieces = [{ id, name, tris, offset, merged, added }].
+function piecePre(g, mi) {// face -> its pieces' move (pod frame), or null
+  if (!g.pieces || !g.pieces.length) return null;
+  let m = null;
+  for (const pc of g.pieces) {
+    const set = pc.tris.get(mi);
+    if (!set || !set.size || !pc.offset.some(Boolean)) continue;
+    if (!m) m = new Map();
+    for (const t of set) { const c = m.get(t); m.set(t, c ? add(c, pc.offset) : pc.offset.slice()); }
+  }
+  return m;
+}
+function groupGapDelta(g) {// how far its part's move (spacing, height, motion) carried this group's pivot
+  for (const mi of g.tris.keys()) { const mx = meshXf(state.meshes[mi]); return mx ? sub(xfPoint(mx, g.pivot), g.pivot) : [0, 0, 0]; }
+  return [0, 0, 0];
+}
+function movingPiece(g) {
+  return g && g.pieces && state.movingPiece && g.pieces.includes(state.movingPiece) && !state.movingPiece.merged ? state.movingPiece : null;
+}
+// Spin about the pivot (if animating), scaled about it first, then moved by the offset.
+function spinPoints(g, arr) {
+  const off = g.offset || [0, 0, 0], sc = g.scale ?? 1;
+  const spin = document.getElementById('animate').checked && g.rpm;
+  const a = nrm(g.axis), ang = spin ? ((animT * g.rpm * spinShare() / 60) % 1) * Math.PI * 2 : 0, cs = Math.cos(ang), sn = Math.sin(ang);
+  for (let o = 0; o < arr.length; o += 3) {
+    let v = [(arr[o] - g.pivot[0]) * sc, (arr[o+1] - g.pivot[1]) * sc, (arr[o+2] - g.pivot[2]) * sc];
+    if (hasRot(g)) v = rotV(v, g.rot);
+    const d = dot(a, v), cr = cross(a, v);
+    arr[o]   = g.pivot[0] + v[0]*cs + cr[0]*sn + a[0]*d*(1-cs) + off[0];
+    arr[o+1] = g.pivot[1] + v[1]*cs + cr[1]*sn + a[1]*d*(1-cs) + off[1];
+    arr[o+2] = g.pivot[2] + v[2]*cs + cr[2]*sn + a[2]*d*(1-cs) + off[2];
+  }
+}
+function updateCutPieces(mi, shown) {
+  const live = new Set();
+  for (const g of state.groups) {
+    if (g.type !== 'spin' || !g.cut || !g.tris.get(mi)?.size) continue;
+    const cp = cutPiecesFor(g, mi); live.add(g.id + ':' + mi);
+    const attr = cp.inObj.geometry.getAttribute('position');
+    attr.array.set(cp.inPos); spinPoints(g, attr.array);
+    const mx = meshXf(state.meshes[mi]);
+    if (mx) xfArray(mx, attr.array);
+    attr.needsUpdate = true;
+    // The static rim moves with its part too.
+    const oattr = cp.outObj.geometry.getAttribute('position');
+    oattr.array.set(cp.outPos);
+    if (mx) xfArray(mx, oattr.array);
+    oattr.needsUpdate = true;
+    cp.outObj.geometry.computeBoundingSphere();
+    cp.inObj.geometry.computeVertexNormals(); cp.inObj.geometry.computeBoundingSphere();
+    cp.inObj.visible = cp.outObj.visible = shown;
+    cp.inObj.material = cp.outObj.material = state.meshes[mi].obj.material;
+  }
+  for (const key of [...cutPieces.keys()]) if (key.endsWith(':' + mi) && !live.has(key)) dropPieces(key);
+}
+// Default ellipse: 80% of the faces' extent across the axis.
+function defaultCut(g) {
+  g.cut = { rx: 1, ry: 1, angle: 0 };
+  const { u, v } = cutBasis(g); let mu = 0, mv = 0;
+  for (const [mi, set] of g.tris) {
+    const b = state.meshes[mi].base;
+    for (const t of set) for (let k = 0; k < 3; k++) {
+      const o = t * 9 + k * 3, d = sub([b[o], b[o+1], b[o+2]], g.pivot);
+      mu = Math.max(mu, Math.abs(dot(d, u))); mv = Math.max(mv, Math.abs(dot(d, v)));
+    }
+  }
+  g.cut.rx = +(Math.max(mu, 0.01) * 0.8).toFixed(3); g.cut.ry = +(Math.max(mv, 0.01) * 0.8).toFixed(3);
+}
+// Reshape groups: every corner of the mesh that sits where a selected face's corner sits moves with
+// it (scaled / stretched about the pivot, turned, then moved), so the neighbours follow.
+const vkey = (b, o) => Math.round(b[o] * 2000) + ',' + Math.round(b[o + 1] * 2000) + ',' + Math.round(b[o + 2] * 2000);
+function reshapeKeys(g, mi, set) {
+  const c = g._rk && g._rk.get(mi);
+  if (c && c.set === set && c.size === set.size) return c.keys;
+  const b = state.meshes[mi].base, keys = new Set();
+  for (const t of set) for (let k = 0; k < 3; k++) keys.add(vkey(b, t * 9 + k * 3));
+  if (!g._rk) g._rk = new Map();
+  g._rk.set(mi, { set, size: set.size, keys });
+  return keys;
+}
+function applyReshape(g, mi, set, out) {
+  const keys = reshapeKeys(g, mi, set), b = state.meshes[mi].base, off = g.offset || [0, 0, 0], sc = g.scale ?? 1;
+  for (let i = 0; i < b.length; i += 3) {
+    if (!keys.has(vkey(b, i))) continue;
+    let v = [(out[i] - g.pivot[0]) * sc, (out[i+1] - g.pivot[1]) * sc, (out[i+2] - g.pivot[2]) * sc];
+    v = stretchV(v, g.stretch);
+    if (hasRot(g)) v = rotV(v, g.rot);
+    out[i] = g.pivot[0] + v[0] + off[0]; out[i+1] = g.pivot[1] + v[1] + off[1]; out[i+2] = g.pivot[2] + v[2] + off[2];
+  }
+}
+function displayPositions(mi, out) {
+  out.set(state.meshes[mi].base);
+  const anim = document.getElementById('animate').checked;
+  const showHidden = document.getElementById('showHidden').checked;
+  for (const g of state.groups) if (g.reshape && g.type === 'spin') { const s = g.tris.get(mi); if (s && s.size) applyReshape(g, mi, s, out); }
+  for (const g of state.groups) {
+    if (g.reshape) continue;
+    let set = g.tris.get(mi); if (!set || set.size === 0) continue;
+    if (g.type === 'spin' && g.cut) {// drawn as exact split pieces (updateCutPieces)
+      for (const t of set) { const o = t * 9; for (let k = 3; k < 9; k += 3) { out[o+k] = out[o]; out[o+k+1] = out[o+1]; out[o+k+2] = out[o+2]; } }
+    } else if (g.type === 'spin') {
+      // Spin about the pivot (if animating and RPM != 0), then move by the offset.
+      const off = g.offset || [0, 0, 0];
+      const sc = g.scale ?? 1;// shrink / grow about the pivot, before spinning
+      const spin = anim && g.rpm;
+      const a = nrm(g.axis), ang = spin ? ((animT * g.rpm * spinShare() / 60) % 1) * Math.PI * 2 : 0, cs = Math.cos(ang), sn = Math.sin(ang);
+      const pre = piecePre(g, mi);
+      for (const t of set) for (let k = 0; k < 3; k++) {
+        const o = (t * 3 + k) * 3;
+        const po = pre && pre.get(t);
+        if (po) { out[o] += po[0]; out[o+1] += po[1]; out[o+2] += po[2]; }// the piece's own move first
+        let v = [(out[o] - g.pivot[0]) * sc, (out[o+1] - g.pivot[1]) * sc, (out[o+2] - g.pivot[2]) * sc];
+        if (hasRot(g)) v = rotV(v, g.rot);
+        const d = dot(a, v), cr = cross(a, v);
+        out[o]   = g.pivot[0] + v[0]*cs + cr[0]*sn + a[0]*d*(1-cs) + off[0];
+        out[o+1] = g.pivot[1] + v[1]*cs + cr[1]*sn + a[1]*d*(1-cs) + off[1];
+        out[o+2] = g.pivot[2] + v[2]*cs + cr[2]*sn + a[2]*d*(1-cs) + off[2];
+      }
+    } else if (g.type === 'hide' && !showHidden) {
+      for (const t of set) { const o = t * 9; for (let k = 3; k < 9; k += 3) { out[o+k] = out[o]; out[o+k+1] = out[o+1]; out[o+k+2] = out[o+2]; } }
+    }
+  }
+  const mx = meshXf(state.meshes[mi]);// moved with its part (spacing, height, preview motion)
+  if (mx) xfArray(mx, out);
+}
+
+function triGeometry(set, pos, geo) {
+  const arr = new Float32Array(set.size * 9); let j = 0;
+  for (const t of set) { arr.set(pos.subarray(t * 9, t * 9 + 9), j); j += 9; }
+  geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  geo.computeBoundingSphere();
+}
+
+// Mirrored copies of placed parts (group "Mirror"): the group's faces as displayed, across the pod's
+// centre plane (x -> -x, winding flipped). Drawn with the mesh's own material; not pickable.
+const ghosts = new Map();// "<group id>:<mesh>" -> THREE.Mesh
+function updateGhosts(mi, shown) {
+  const m = state.meshes[mi], pos = m.obj.geometry.getAttribute('position').array;
+  for (const g of state.groups) {
+    const key = g.id + ':' + mi, set = g.tris.get(mi);
+    let gh = ghosts.get(key);
+    if (!g.mirror || g.baked || !set || !set.size || !shown) { if (gh) gh.visible = false; continue; }
+    if (!gh) {
+      gh = new THREE.Mesh(new THREE.BufferGeometry(), m.obj.material); gh.raycast = () => {}; gh.renderOrder = m.obj.renderOrder;
+      podRoot.add(gh); ghosts.set(key, gh);
+    }
+    const arr = new Float32Array(set.size * 9); let j = 0;
+    for (const t of set) {
+      const o = t * 9;
+      for (const k of [0, 6, 3]) { arr[j++] = -pos[o + k]; arr[j++] = pos[o + k + 1]; arr[j++] = pos[o + k + 2]; }// x mirrored, corners 1 and 2 swapped
+    }
+    gh.geometry.dispose(); gh.geometry = new THREE.BufferGeometry();
+    gh.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    gh.geometry.computeVertexNormals(); gh.geometry.computeBoundingSphere();
+    gh.material = m.obj.material; gh.visible = true;
+  }
+}
+function pruneGhosts() {
+  for (const [key, gh] of [...ghosts]) {
+    const [gid, mi] = key.split(':').map(Number), g = state.groups.find(x => x.id === gid);
+    if (!g || !g.mirror || !g.tris.get(mi)) { podRoot.remove(gh); gh.geometry.dispose(); ghosts.delete(key); }
+  }
+}
+function refreshMesh(mi) {
+  const m = state.meshes[mi];
+  const posAttr = m.obj.geometry.getAttribute('position');
+  displayPositions(mi, posAttr.array);
+  posAttr.needsUpdate = true;
+  m.obj.geometry.computeVertexNormals();
+  m.obj.geometry.computeBoundingSphere();
+  const shown = m.visible && (!m.far || document.getElementById('showFar').checked) && !(CABLE_PARTS.has(m.part) && cableTubesShown()) &&
+                !(BINDER_PARTS.has(m.part) && binderBeamShown());
+  m.obj.visible = shown; m.obj.material.wireframe = document.getElementById('wire').checked;
+  updateCutPieces(mi, shown);
+  updateGhosts(mi, shown);
+  const sel = state.sel.get(mi);
+  if (sel && sel.size && shown) { triGeometry(sel, posAttr.array, m.overlay.geometry); m.overlay.visible = true; }
+  else m.overlay.visible = false;
+  const g = state.groups[state.active];
+  const gs = g && g.tris.get(mi);
+  if (gs && gs.size && shown) { triGeometry(gs, posAttr.array, m.grp.geometry); m.grp.visible = true; }
+  else m.grp.visible = false;
+}
+
+function updatePreviewNote() {
+  const note = document.getElementById('previewNote'); if (!note) return;
+  const mode = previewMode(), rec = state.motion && state.motion[mode];
+  note.textContent = mode === 'still' || rec ? '' :
+    `No ${mode === 'idle' ? 'idle' : 'top-speed'} recording: in game, Mods › Pod Editor › Record ${mode === 'idle' ? 'idle' : 'top-speed'} motion, then open the .motion.json here.`;
+}
+document.getElementById('preview').onchange = () => { updatePreviewNote(); applyGaps(); refreshAll(); };
+function animatedMeshes() {
+  const s = new Set();
+  if (!document.getElementById('animate').checked) return s;
+  for (const g of state.groups) if (g.type === 'spin' && g.rpm) for (const mi of g.tris.keys()) s.add(mi);
+  return s;
+}
+
+function refreshAll() {
+  state.meshes.forEach((_, i) => refreshMesh(i));
+  pruneGhosts();
+  updateSelInfo(); renderGroups(); updateGizmo();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Selection
+function selCount() { let n = 0; for (const s of state.sel.values()) n += s.size; return n; }
+function updateSelInfo() {
+  const n = selCount();
+  const meshes = [...state.sel.values()].filter(s => s.size).length;
+  document.getElementById('selInfo').textContent = `${n} face${n === 1 ? '' : 's'}` + (meshes > 1 ? ` in ${meshes} meshes` : '');
+  document.getElementById('btnSpin').disabled = n === 0;
+  document.getElementById('btnHide').disabled = n === 0;
+  document.getElementById('btnPlace').disabled = n === 0;
+  document.getElementById('btnReshape').disabled = n === 0;
+}
+function applySel(mi, tris, op) {
+  if (op === 'replace') state.sel.clear();
+  let s = state.sel.get(mi); if (!s) state.sel.set(mi, s = new Set());
+  for (const t of tris) op === 'remove' ? s.delete(t) : s.add(t);
+}
+const opFromEvent = e => e.shiftKey ? 'add' : (e.ctrlKey || e.metaKey) ? 'remove' : 'replace';
+
+// Faces sharing a corner position (quantised), per mesh.
+function adjacency(mi) {
+  const m = state.meshes[mi]; if (m.adj) return m.adj;
+  const q = v => Math.round(v * 2000);
+  const byVert = new Map(); const triVerts = [];
+  for (let t = 0; t < m.tris; t++) {
+    const keys = [];
+    for (let k = 0; k < 3; k++) {
+      const o = (t * 3 + k) * 3; const key = q(m.base[o]) + ',' + q(m.base[o+1]) + ',' + q(m.base[o+2]);
+      keys.push(key); (byVert.get(key) || byVert.set(key, []).get(key)).push(t);
+    }
+    triVerts.push(keys);
+  }
+  m.adj = { byVert, triVerts };
+  return m.adj;
+}
+function connected(mi, start) {
+  const { byVert, triVerts } = adjacency(mi);
+  const seen = new Set([start]); const stack = [start];
+  while (stack.length) { const t = stack.pop(); for (const k of triVerts[t]) for (const n of byVert.get(k)) if (!seen.has(n)) { seen.add(n); stack.push(n); } }
+  return seen;
+}
+function grow() {
+  for (const [mi, s] of state.sel) {
+    const { byVert, triVerts } = adjacency(mi); const more = [];
+    for (const t of s) for (const k of triVerts[t]) for (const n of byVert.get(k)) more.push(n);
+    for (const t of more) s.add(t);
+  }
+  refreshAll();
+}
+
+const raycaster = new THREE.Raycaster();
+function pick(clientX, clientY) {
+  const r = renderer.domElement.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const targets = state.meshes.filter(m => m.obj.visible).map(m => m.obj);
+  for (const mr of mirrors) if (mr.pickable && mr.src.visible) targets.push(mr.obj);// the mirrored copies pick the same faces
+  const hit = raycaster.intersectObjects(targets, false)[0];
+  return hit ? { mi: hit.object.userData.meshIndex, tri: hit.faceIndex } : null;
+}
+
+function boxSelect(x0, y0, x1, y1, op) {
+  const r = renderer.domElement.getBoundingClientRect();
+  const [ax, bx] = [Math.min(x0, x1) - r.left, Math.max(x0, x1) - r.left];
+  const [ay, by] = [Math.min(y0, y1) - r.top, Math.max(y0, y1) - r.top];
+  const frontOnly = document.getElementById('frontOnly').checked;
+  if (op === 'replace') state.sel.clear();
+  const v = new THREE.Vector3(), camPos = camera.position;
+  state.meshes.forEach((m, mi) => {
+    if (!m.obj.visible) return;
+    const pos = m.obj.geometry.getAttribute('position').array; const hits = new Set();
+    // This copy and every mirrored copy: a face counts if any of its copies is in the box.
+    for (const mat of [null, ...m.instances.map(i => i.matrix)]) {
+      const cam = mat ? camPos.clone().applyMatrix4(mat.clone().invert()) : camPos;
+      for (let t = 0; t < m.tris; t++) {
+        if (hits.has(t)) continue;
+        const o = t * 9;
+        const c = [(pos[o]+pos[o+3]+pos[o+6])/3, (pos[o+1]+pos[o+4]+pos[o+7])/3, (pos[o+2]+pos[o+5]+pos[o+8])/3];
+        if (frontOnly) {
+          const n = cross(sub([pos[o+3],pos[o+4],pos[o+5]], [pos[o],pos[o+1],pos[o+2]]), sub([pos[o+6],pos[o+7],pos[o+8]], [pos[o],pos[o+1],pos[o+2]]));
+          if (Math.abs(dot(nrm(n), nrm(sub([cam.x, cam.y, cam.z], c)))) < 0.05) continue;
+        }
+        v.set(c[0], c[1], c[2]);
+        if (mat) v.applyMatrix4(mat);
+        v.project(camera);
+        if (v.z > 1) continue;
+        const sx = (v.x + 1) / 2 * r.width, sy = (1 - v.y) / 2 * r.height;
+        if (sx >= ax && sx <= bx && sy >= ay && sy <= by) hits.add(t);
+      }
+    }
+    if (hits.size) applySel(mi, [...hits], op === 'replace' ? 'add' : op);
+  });
+  refreshAll();
+}
+
+// Pointer handling: click picks (no drag); Box mode: left-drag draws the rectangle.
+const boxEl = document.getElementById('box');
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  down = { x: e.clientX, y: e.clientY, e };
+  if (state.mode === 'box') renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!down || state.mode !== 'box') return;
+  const r = view.getBoundingClientRect();
+  boxEl.style.display = 'block';
+  boxEl.style.left = Math.min(down.x, e.clientX) - r.left + 'px'; boxEl.style.top = Math.min(down.y, e.clientY) - r.top + 'px';
+  boxEl.style.width = Math.abs(e.clientX - down.x) + 'px'; boxEl.style.height = Math.abs(e.clientY - down.y) + 'px';
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || e.button !== 0 || !state.pod) { down = null; return; }
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+  const op = opFromEvent(down.e);
+  if (moverUsed || mover.axis || layoutMover.axis || fxMover.axis) { moverUsed = false; down = null; return; }// that click was on a move gizmo
+  if (state.mode === 'box') {
+    boxEl.style.display = 'none';
+    if (moved > 4) boxSelect(down.x, down.y, e.clientX, e.clientY, op);
+  } else if (moved < 4) {
+    const h = pick(e.clientX, e.clientY);
+    if (h) {
+      let tris = [h.tri];
+      if (state.mode === 'connected') tris = connected(h.mi, h.tri);
+      else if (state.mode === 'mesh') tris = [...Array(state.meshes[h.mi].tris).keys()];
+      applySel(h.mi, tris, op);
+      const m = state.meshes[h.mi];
+      setStatus(`mesh ${m.key} · part 0x${m.part.toString(16)} ${PART_NAMES[m.part] || ''} · face ${h.tri}`);
+    } else if (op === 'replace') state.sel.clear();
+    refreshAll();
+  }
+  down = null;
+});
+document.getElementById('modeSeg').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  state.mode = b.dataset.mode;
+  for (const x of document.querySelectorAll('#modeSeg button')) x.classList.toggle('on', x === b);
+  controls.mouseButtons.LEFT = state.mode === 'box' ? null : THREE.MOUSE.ROTATE;
+  controls.mouseButtons.RIGHT = state.mode === 'box' ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
+  document.getElementById('hint').textContent = state.mode === 'box'
+    ? 'Left-drag box · Right-drag rotate · Wheel zoom' : 'Left-drag rotate · Right-drag pan · Wheel zoom';
+};
+document.getElementById('btnGrow').onclick = grow;
+document.getElementById('btnClear').onclick = () => { state.sel.clear(); refreshAll(); };
+
+// ---------------------------------------------------------------------------------------------
+// Groups
+function selectionStats(trisMap) {
+  // Centre of the selected corners, area-weighted face normal (pod frame, base geometry).
+  let c = [0,0,0], n = 0, nn = [0,0,0];
+  for (const [mi, s] of trisMap) {
+    const b = state.meshes[mi].base;
+    for (const t of s) {
+      const o = t * 9; const p0 = [b[o],b[o+1],b[o+2]], p1 = [b[o+3],b[o+4],b[o+5]], p2 = [b[o+6],b[o+7],b[o+8]];
+      c = add(c, add(p0, add(p1, p2))); n += 3;
+      let fn = cross(sub(p1, p0), sub(p2, p0));
+      if (len(nn) > 0 && dot(fn, nn) < 0) fn = scl(fn, -1);// double-sided meshes wind both ways
+      nn = add(nn, fn);
+    }
+  }
+  return { centre: n ? scl(c, 1 / n) : [0,0,0], normal: nrm(nn) };
+}
+function cloneSel() { const m = new Map(); for (const [k, s] of state.sel) if (s.size) m.set(k, new Set(s)); return m; }
+function newGroup(type) {
+  const tris = cloneSel(); if (!tris.size) return;
+  const st = selectionStats(tris);
+  const reshape = type === 'reshape', placed = type === 'place' || reshape; if (placed) type = 'spin';// a placed part is a spin group that doesn't spin
+  state.groups.push({ id: state.nextId++, type, name: (reshape ? 'Reshape ' : placed ? 'Place ' : type === 'spin' ? 'Spin ' : 'Hide ') + (state.groups.length + 1), tris,
+    pivot: st.centre, axis: st.normal, rpm: placed ? 0 : 240, offset: [0, 0, 0], scale: 1, rot: [0, 0, 0], mirror: false,
+    reshape, stretch: [1, 1, 1] });
+  if (placed) state.gizmoMode = 'translate';
+  state.active = state.groups.length - 1;
+  state.sel.clear();
+  refreshAll(); markDirty();
+}
+document.getElementById('btnSpin').onclick = () => newGroup('spin');
+document.getElementById('btnHide').onclick = () => newGroup('hide');
+document.getElementById('btnPlace').onclick = () => newGroup('place');
+document.getElementById('btnReshape').onclick = () => newGroup('reshape');
+
+function vecRow(label, v, onChange) {
+  const row = document.createElement('div'); row.className = 'vec';
+  row.innerHTML = `<span class="dim">${label}</span>`;
+  v.forEach((x, i) => {
+    const inp = document.createElement('input'); inp.type = 'number'; inp.step = '0.01'; inp.value = fmt(x);
+    inp.onchange = () => { v[i] = parseFloat(inp.value) || 0; onChange(); };
+    row.appendChild(inp);
+  });
+  return row;
+}
+function renderGroups() {
+  const box = document.getElementById('groups'); box.innerHTML = '';
+  if (!state.groups.length) { box.innerHTML = '<div class="dim">Select faces (e.g. an intake turbine with Connected), then split them into a group.</div>'; return; }
+  state.groups.forEach((g, gi) => {
+    const el = document.createElement('div'); el.className = 'group' + (gi === state.active ? ' active' : '');
+    const nt = [...g.tris.values()].reduce((a, s) => a + s.size, 0);
+    el.innerHTML = `<div class="title"><span><span class="tag ${g.reshape ? 'reshape' : g.type === 'spin' && !g.rpm && !g.baked ? 'place' : g.type}">${g.reshape ? 'reshape' : g.type === 'spin' && !g.rpm && !g.baked ? 'place' : g.type}</span> <input type="text" value="${g.name.replace(/"/g, '&quot;')}"></span>
+      <span class="dim">${nt} faces</span></div>`;
+    el.querySelector('input').onchange = e => { g.name = e.target.value; markDirty(); };
+    el.onclick = e => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') return; state.active = gi; refreshAll(); };
+    if (gi === state.active && g.baked) {
+      const info = document.createElement('div'); info.className = 'dim small';
+      info.textContent = `Already in the model (${fmt(Math.abs(g.rpm))} RPM): it spins in game and stays when the pod is built again. Read-only here.`;
+      el.appendChild(info);
+    } else if (gi === state.active) {
+      if (g.type === 'spin') {
+        el.appendChild(vecRow('Pivot', g.pivot, () => { for (const mi of g.tris.keys()) refreshMesh(mi); updateGizmo(); markDirty(); }));
+        if (!g.reshape) el.appendChild(vecRow('Axis', g.axis, () => { updateGizmo(); markDirty(); }));
+        if (!g.offset) g.offset = [0, 0, 0];
+        const offRow = vecRow('Offset', g.offset, () => { for (const mi of g.tris.keys()) refreshMesh(mi); updateGizmo(); markDirty(); });
+        offRow.id = 'offsetRow';
+        offRow.title = 'Move the part (pod frame: x right, y forward, z up) before it spins. Or drag the arrows in the view.';
+        el.appendChild(offRow);
+        if (!g.rot) g.rot = [0, 0, 0];
+        const rotRow = vecRow('Rotate °', g.rot, () => { for (const mi of g.tris.keys()) refreshMesh(mi); updateGizmo(); markDirty(); });
+        rotRow.id = 'rotRow';
+        rotRow.title = 'Turn the part about its pivot (degrees about the pod\'s x, y, z), before it spins. Or use the Rotate handle.';
+        el.appendChild(rotRow);
+        if (g.reshape) {
+          if (!g.stretch) g.stretch = [1, 1, 1];
+          const stRow = vecRow('Stretch ×', g.stretch, () => { for (const mi of g.tris.keys()) refreshMesh(mi); markDirty(); });
+          stRow.title = 'Scale the selected corners along the pod\'s x, y, z about the pivot (1 = unchanged; 0 flattens that axis onto the pivot).';
+          el.appendChild(stRow);
+          const note = document.createElement('div'); note.className = 'dim small';
+          note.textContent = 'Reshape bends the model itself: neighbouring faces that share the selected corners follow them. Made when you Build (not in game edit files).';
+          el.appendChild(note);
+        }
+        const mr = document.createElement('div'); mr.className = 'row';
+        mr.innerHTML = `<button data-m="translate" class="${(state.gizmoMode || 'translate') === 'translate' ? 'on' : ''}" title="Drag handle: move">Move</button>
+          <button data-m="rotate" class="${state.gizmoMode === 'rotate' ? 'on' : ''}" title="Drag handle: rotate about the pivot">Rotate</button>
+          ${g.reshape ? '' : `<label class="small" title="Also place a mirrored copy of the part across the pod's centre plane (x -> -x). Needs RPM 0."><input type="checkbox" ${g.mirror ? 'checked' : ''}> Mirror copy</label>`}
+          <button data-m="reset" title="Put the part back where it was">Reset</button>`;
+        mr.onclick = e => {
+          const a = e.target.dataset.m;
+          if (a === 'translate' || a === 'rotate') { state.gizmoMode = a; renderGroups(); updateGizmo(); }
+          if (a === 'reset') { g.offset = [0, 0, 0]; g.rot = [0, 0, 0]; if (g.reshape) { g.stretch = [1, 1, 1]; g.scale = 1; } refreshAll(); markDirty(); }
+        };
+        if (!g.reshape) mr.querySelector('input').onchange = e => { g.mirror = e.target.checked; refreshAll(); markDirty(); };
+        el.appendChild(mr);
+        const r = document.createElement('div'); r.className = 'row';
+        r.innerHTML = `<label class="small" style="width:52px">RPM</label><input type="number" step="10" value="${g.rpm}">
+          <button title="Flip spin direction">⇄</button><button data-r="off" title="Put the part back where it was">Reset move</button>`;
+        const rs = document.createElement('div'); rs.className = 'row';
+        rs.innerHTML = `<label class="small" style="width:52px">Scale</label>
+          <input type="range" min="0.3" max="1.5" step="0.01" value="${g.scale ?? 1}" style="flex:1">
+          <input type="number" min="0.05" max="5" step="0.01" value="${fmt(g.scale ?? 1)}">`;
+        rs.title = 'Shrink or grow the part about its pivot (e.g. so a spinning intake face fits inside its frame).';
+        const [sRange, sNum] = rs.querySelectorAll('input');
+        const setScale = v => {
+          g.scale = Math.min(5, Math.max(0.05, v || 1)); sRange.value = g.scale; sNum.value = fmt(g.scale);
+          for (const mi of g.tris.keys()) refreshMesh(mi); markDirty();
+        };
+        sRange.oninput = () => setScale(parseFloat(sRange.value));
+        sNum.onchange = () => setScale(parseFloat(sNum.value));
+        r.querySelector('input').onchange = e => { g.rpm = parseFloat(e.target.value) || 0; markDirty(); };
+        r.querySelector('button').onclick = () => { g.rpm = -g.rpm; renderGroups(); markDirty(); };
+        r.querySelector('[data-r=off]').onclick = () => { g.offset = [0, 0, 0]; refreshAll(); markDirty(); };
+        if (!g.reshape) el.appendChild(r);
+        el.appendChild(rs);
+        const rc = document.createElement('div'); rc.className = 'row';
+        rc.innerHTML = `<label class="small" title="Split the faces along an ellipse around the pivot: only the inside spins, the rim stays put. Applied when baking (bake_pod_edits.py); plain in-game edit files spin the whole faces."><input type="checkbox" ${g.cut ? 'checked' : ''}> Cut to ellipse</label>`;
+        if (!g.reshape) el.appendChild(rc);
+        if (g.cut && !g.reshape) {
+          const rr = document.createElement('div'); rr.className = 'vec';
+          rr.innerHTML = `<span class="dim" title="Radii across the axis (pod units) and the ellipse's turn about the axis (degrees)">A / B / °</span>`;
+          for (const k of ['rx', 'ry', 'angle']) {
+            const inp = document.createElement('input'); inp.type = 'number'; inp.step = k === 'angle' ? '5' : '0.1'; inp.value = fmt(g.cut[k]);
+            inp.onchange = () => { const x = parseFloat(inp.value) || 0; g.cut[k] = k === 'angle' ? x : Math.max(0.01, x); for (const mi of g.tris.keys()) refreshMesh(mi); updateGizmo(); markDirty(); };
+            rr.appendChild(inp);
+          }
+          el.appendChild(rr);
+        }
+        rc.querySelector('input').onchange = e => {
+          if (e.target.checked) defaultCut(g); else g.cut = null;
+          refreshAll(); markDirty();
+        };
+        const r2 = document.createElement('div'); r2.className = 'row';
+        if (g.reshape) r2.style.display = 'none';
+        r2.innerHTML = `<button data-a="centre">Pivot = centre</button><button data-a="normal">Axis = face normal</button>
+          <button data-a="fwd">Axis = forward</button>`;
+        r2.onclick = e => {
+          const a = e.target.dataset.a; if (!a) return;
+          const st = selectionStats(g.tris);
+          if (a === 'centre') g.pivot = st.centre;
+          if (a === 'normal') g.axis = st.normal;
+          if (a === 'fwd') g.axis = [0, 1, 0];
+          refreshAll(); markDirty();
+        };
+        el.appendChild(r2);
+        if (!g.reshape) el.appendChild(piecesPanel(g));
+      }
+      const r3 = document.createElement('div'); r3.className = 'row';
+      r3.innerHTML = `<button data-a="sel">Select its faces</button><button data-a="addsel">Add selection</button>
+        <button data-a="del" class="danger">Delete</button>`;
+      r3.onclick = e => {
+        const a = e.target.dataset.a; if (!a) return;
+        if (a === 'sel') state.sel = new Map([...g.tris].map(([k, s]) => [k, new Set(s)]));
+        if (a === 'addsel') { for (const [k, s] of state.sel) { let t = g.tris.get(k); if (!t) g.tris.set(k, t = new Set()); for (const x of s) t.add(x); } state.sel.clear(); markDirty(); }
+        if (a === 'del') { state.groups.splice(gi, 1); state.active = Math.min(state.active, state.groups.length - 1); markDirty(); }
+        refreshAll();
+      };
+      el.appendChild(r3);
+    }
+    box.appendChild(el);
+  });
+}
+// The active spin group's pieces: add the selection as a piece, move it on its own (handle or
+// x / y / z), select its faces, merge it into the group where it is, or delete it.
+function piecesPanel(g) {
+  if (!g.pieces) g.pieces = [];
+  const box = document.createElement('div');
+  box.style.cssText = 'border-top:1px solid #3a4150; margin-top:4px; padding-top:4px';
+  const head = document.createElement('div'); head.className = 'row';
+  head.innerHTML = `<span class="dim" style="flex:1">Pieces</span>
+    <button data-p="add" ${selCount() ? '' : 'disabled'} title="Add the selected faces to this spin group as a piece you can move on its own; it spins with the group from wherever you put it. Merge it when it sits right.">Add selection as piece</button>`;
+  head.querySelector('[data-p=add]').onclick = () => {
+    const taken = new Set();
+    for (const pc of g.pieces) for (const [mi, set] of pc.tris) for (const t of set) taken.add(mi + ':' + t);
+    const tris = new Map(), added = new Map();
+    for (const [mi, set] of state.sel) for (const t of set) {
+      if (taken.has(mi + ':' + t)) continue;// already a piece
+      if (!tris.has(mi)) tris.set(mi, new Set());
+      tris.get(mi).add(t);
+      let gt = g.tris.get(mi); if (!gt) g.tris.set(mi, gt = new Set());
+      if (!gt.has(t)) { gt.add(t); if (!added.has(mi)) added.set(mi, new Set()); added.get(mi).add(t); }
+    }
+    if (!tris.size) return;
+    const pc = { id: state.nextId++, name: 'Piece ' + (g.pieces.length + 1), tris, offset: [0, 0, 0], merged: false, added };
+    g.pieces.push(pc);
+    state.movingPiece = pc;
+    state.sel.clear();
+    refreshAll(); markDirty();
+  };
+  box.appendChild(head);
+  for (const pc of g.pieces) {
+    if (pc.merged) continue;
+    const n = [...pc.tris.values()].reduce((a, x) => a + x.size, 0);
+    const moving = state.movingPiece === pc;
+    const title = document.createElement('div'); title.className = 'row';
+    title.innerHTML = `<span class="small" style="flex:1">${pc.name} <span class="dim">(${n} faces)</span></span>
+      <button data-p="move" title="Move this piece with the handle in the view (the group's own move: click it again)">${moving ? '✓' : '✥'}</button>
+      <button data-p="sel" title="Select this piece's faces">Select</button>
+      <button data-p="merge" title="Join it to the group where it is now: it keeps this move and spins with the rest">Merge</button>
+      <button data-p="del" class="danger" title="Remove the piece (and the faces it added to the group)">✕</button>`;
+    title.onclick = e => {
+      const a = e.target.dataset.p; if (!a) return;
+      if (a === 'move') state.movingPiece = moving ? null : pc;
+      if (a === 'sel') state.sel = new Map([...pc.tris].map(([k, x]) => [k, new Set(x)]));
+      if (a === 'merge') { pc.merged = true; if (moving) state.movingPiece = null; markDirty(); }
+      if (a === 'del') {
+        g.pieces.splice(g.pieces.indexOf(pc), 1);
+        for (const [mi, set] of pc.added || []) { const gt = g.tris.get(mi); if (gt) for (const t of set) gt.delete(t); if (gt && !gt.size) g.tris.delete(mi); }
+        if (moving) state.movingPiece = null;
+        markDirty();
+      }
+      refreshAll();
+    };
+    box.appendChild(title);
+    const row = vecRow('Move', pc.offset, () => { for (const mi of pc.tris.keys()) refreshMesh(mi); updateGizmo(); markDirty(); });
+    row.id = 'pieceRow' + pc.id;
+    row.title = 'This piece\'s own move (pod frame: x right, y forward, z up), before it spins with the group.';
+    box.appendChild(row);
+  }
+  const merged = g.pieces.filter(pc => pc.merged);
+  if (merged.length) {
+    const r = document.createElement('div'); r.className = 'row';
+    r.innerHTML = `<span class="dim" style="flex:1">${merged.length} merged piece${merged.length > 1 ? 's' : ''} keep${merged.length > 1 ? '' : 's'} its move</span>
+      <button title="Make the merged pieces separate again">Unmerge</button>`;
+    r.querySelector('button').onclick = () => { for (const pc of merged) pc.merged = false; refreshAll(); markDirty(); };
+    box.appendChild(r);
+  }
+  return box;
+}
+function syncOffsetInputs(g) {
+  const row = document.getElementById('offsetRow'); if (!row) return;
+  row.querySelectorAll('input').forEach((inp, i) => { inp.value = fmt(g.offset[i]); });
+}
+function updateGizmo() {
+  const g = state.groups[state.active];
+  gizmo.visible = !!(g && g.type === 'spin');
+  mover.visible = mover.enabled = gizmo.visible;
+  const rotating = gizmo.visible && state.gizmoMode === 'rotate' && !movingPiece(g);
+  mover.setMode(rotating ? 'rotate' : 'translate'); mover.setSpace(rotating ? 'local' : 'world');
+  if (rotating && !moverDragging) moveProxy.rotation.set(...(g.rot || [0, 0, 0]).map(v => v * Math.PI / 180), 'XYZ');
+  else if (!rotating) moveProxy.rotation.set(0, 0, 0);
+  cutLine.visible = !!(gizmo.visible && g.cut);
+  const gd = g ? groupGapDelta(g) : [0, 0, 0];
+  if (cutLine.visible) {
+    const { u, v } = cutBasis(g), pts = [];
+    for (let i = 0; i < 64; i++) {
+      const t = i / 64 * Math.PI * 2;
+      pts.push(...add(add(g.pivot, gd), add(scl(u, Math.cos(t) * g.cut.rx), scl(v, Math.sin(t) * g.cut.ry))));
+    }
+    cutLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    cutLine.geometry.computeBoundingSphere();
+  }
+  if (!gizmo.visible) return;
+  const off = add(g.offset || [0, 0, 0], gd);// (the pod's offsets moved the part too)
+  const p = new THREE.Vector3(g.pivot[0] + off[0], g.pivot[1] + off[1], g.pivot[2] + off[2]), a = new THREE.Vector3(...nrm(g.axis));
+  const pc = movingPiece(g);
+  if (!moverDragging) {
+    if (pc) { const c = selectionStats(pc.tris).centre; moveProxy.position.set(c[0] + pc.offset[0] + off[0], c[1] + pc.offset[1] + off[1], c[2] + pc.offset[2] + off[2]); }
+    else moveProxy.position.copy(p);
+  }
+  const L = Math.max(0.6, camera.position.distanceTo(controls.target) * 0.08);
+  pivotDot.position.copy(p);
+  axisArrow.position.copy(p); axisArrow.setDirection(a); axisArrow.setLength(L, L * 0.25, L * 0.15);
+  pivotDot.scale.setScalar(L * 0.1);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Edits file
+// ---- face signatures: edits find their faces by shape, not by number ---------------------------------
+// A face's number depends on the exact model file it was made from, and so does a mesh's file offset
+// (a baked or edited copy of the pod shifts both). So the edits file also carries each edited face's
+// shape: a hash of its corner positions in the mesh's own frame, and a hash of the whole mesh. On
+// load, edits whose numbers don't fit this export are matched up by those hashes instead.
+const hx8 = n => (n >>> 0).toString(16).padStart(8, '0');
+function faceHash(base, t) {
+  const o = t * 9, q = v => Math.round(v * 100) | 0, vs = [];
+  for (let k = 0; k < 3; k++) vs.push([q(base[o + 3 * k]), q(base[o + 3 * k + 1]), q(base[o + 3 * k + 2])]);
+  vs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);// corner order doesn't matter
+  let h = 2166136261 >>> 0;
+  for (const v of vs) for (const c of v) h = Math.imul(h ^ c, 16777619) >>> 0;
+  h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13;
+  return h >>> 0;
+}
+function sigOf(mi) {
+  const m = state.meshes[mi];
+  if (m.sig) return m.sig;
+  const faces = new Array(m.tris);
+  for (let t = 0; t < m.tris; t++) faces[t] = faceHash(m.base, t);
+  let h = (2166136261 ^ m.tris) >>> 0;
+  for (const f of faces.slice().sort((a, b) => a - b)) h = Math.imul(h ^ f, 16777619) >>> 0;
+  return m.sig = { faces, mesh: hx8(h) };
+}
+// The export's own copies of the pod's base models (the mod puts them in the export): Build bakes
+// against exactly these, and their fingerprints go into the edits and the built models' stamps.
+function prepareBase(json) {
+  state.baseBlock = null; state.baseFps = null; state.baseFpBad = new Set(); state.stockFps = {};
+  if (!json.baseModels || !window.PodBake) return;
+  const dec = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), models = {}, fps = {};
+  try {
+    for (const [id, b] of Object.entries(json.baseModels)) {
+      const mask = dec(b.mask), data = dec(b.data), fp = window.PodBake.fingerprint(mask, data);
+      models[id] = { mask, data }; fps[id] = fp;
+      // The game's own base model for this id (the export may carry a baked model as loaded): what
+      // built models are stamped with, so the mod checks them against the game's base model.
+      state.stockFps[id] = b.stockFp || fp;
+      if (b.fp && b.fp !== fp) { state.baseFpBad.add(String(id)); console.warn(`model ${id}: the export's fingerprint ${b.fp} differs from the one computed here (${fp})`); }
+    }
+    state.baseBlock = window.PodBake.blockFromBase(models); state.baseFps = fps;
+  } catch (err) { console.warn('could not read the export\'s base models', err); }
+}
+// What the export's model data carries (an export of a baked pod, e.g. from an older .bin): the
+// spinning parts already in the models -- shown spinning, read-only (they stay in the model when it is
+// built again) -- and the in-game edits the model carries (cables, binder, effects, cameras, hides:
+// loaded here to edit; its spinning / trail nodes are kept as they are for the next Build, since those
+// parts are already in the model). Returns a note for the status line.
+function loadCarried(json) {
+  state.bakedGroups = []; state.carry = { spinNodes: [], trailNodes: [] };
+  const PB = window.PodBake;
+  if (!state.baseBlock || !PB) return '';
+  const ids = Object.keys(json.baseModels || {}).map(Number);
+  let carried = null;
+  for (const id of ids) {
+    const t = PB.embeddedText(PB.readBlockEntry(state.baseBlock, id)[1]);
+    const text = t || (json.edits && json.edits[id]);// an older .bin carries none: the export has what drives it
+    if (!text) continue;
+    let doc;
+    try { doc = PB.editsFromFileText(text, state.pod.model); } catch (err) { console.warn(`model ${id}: unreadable carried edits`, err); continue; }
+    carried = carried ? mergeEdits(carried, doc) : doc;
+  }
+  const byKey = new Map(state.meshes.map((m, i) => [m.key.toLowerCase(), i]));
+  for (const id of ids) for (const sp of PB.bakedSpins(state.baseBlock, id, carried)) {
+    const tris = new Map(); let ref = null;
+    for (const off of sp.meshes) {
+      const mi = byKey.get(`${id}:${off.toString(16)}`); if (mi === undefined) continue;
+      tris.set(mi, new Set(Array.from({ length: state.meshes[mi].tris }, (_, t) => t)));
+      if (!ref && state.meshes[mi].localToPod) ref = state.meshes[mi];
+    }
+    if (!tris.size || !ref) continue;
+    // The axis goes through the node's pivot, in the frame its meshes are drawn in.
+    state.bakedGroups.push({ id: state.nextId++, type: 'spin', baked: true, name: `Spinning part ${state.bakedGroups.length + 1} (in the model)`,
+      tris, pivot: xfPoint(ref.localToPod, sp.pivot), axis: nrm(xfDir(ref.localToPod, sp.axis)), rpm: sp.rpm * meshSense(ref),
+      offset: [0, 0, 0], scale: 1, cut: null });
+  }
+  if (carried) {
+    state.carry = { spinNodes: carried.spinNodes || [], trailNodes: carried.trailNodes || [] };
+    const keep = { ...carried };
+    delete keep.spinNodes; delete keep.trailNodes;
+    loadEdits(keep);
+  } else {
+    state.groups = [...state.bakedGroups]; state.active = -1; refreshAll();
+  }
+  historyReset();
+  const n = state.bakedGroups.length;
+  return (carried ? ' · it carries its own edits (loaded)' : '') + (n ? ` · ${n} spinning part${n > 1 ? 's' : ''} already in the model (shown, read-only)` : '');
+}
+// Two edits documents as one (a pod's two models can each carry some).
+function mergeEdits(a, b) {
+  const out = { ...b, ...a };
+  for (const k of ['groups', 'spinNodes', 'trailNodes']) if (a[k] || b[k]) out[k] = [...(a[k] || []), ...(b[k] || [])];
+  return out;
+}
+// The carried nodes for the next Build: a node moved by however much this Build grew the head of its
+// model (the bake inserts at the header, moving everything after it).
+function carriedNodes(baked) {
+  const shift = new Map((baked ? baked.models : []).map(r => [r.modelId, r.keyShift || 0]));
+  const moved = n => {
+    const [mid, off] = String(n.node).split(':'), sh = shift.get(+mid) || 0;
+    return sh && off !== undefined ? { ...n, node: `${mid}:${(parseInt(off, 16) + sh).toString(16)}` } : n;
+  };
+  const c = state.carry || {};
+  return { spinNodes: (c.spinNodes || []).map(moved), trailNodes: (c.trailNodes || []).map(moved) };
+}
+// The in-game edits Build writes (pod_edits/<Pod>.json, also carried in the model): the full edits
+// without the editor's own parts, the hide / spin lines' meshes where they are in the built models,
+// and the nodes the mod drives.
+function runtimeEdits(block, baked) {
+  const PB = window.PodBake, full = buildEdits();
+  const exportKeys = state.meshes.map(m => m.key);
+  const keys = (full.groups || []).flatMap(g => g.lines.map(l => l.mesh.toLowerCase()));
+  const resolved = PB.resolveKeys(block, keys, exportKeys);
+  const doc = PB.newEdits(full.model);
+  doc.rpmSense = 'mesh';
+  const byModel = new Map((baked ? baked.models : []).map(r => [r.modelId, r]));
+  const groups = [];
+  for (const g of full.groups || []) {
+    if (g.type === 'spin' && baked) continue;// baked into the models
+    const lines = [];
+    for (const ln of g.lines) {
+      const r = resolved.get(ln.mesh.toLowerCase());
+      if (!r) { lines.push(ln); continue; }// not in this game data: left as it was
+      const bm = byModel.get(r.model);
+      let off = r.off, faces = ln.faces;
+      if (bm && g.type === 'hide') {
+        // A mesh the bake split (spinning faces moved out): its remaining faces were renumbered.
+        const remap = bm.triRemap[r.off];
+        let tris = PB.faceSet(ln.faces);
+        if (remap) tris = new Set([...tris].map(i => remap[i]).filter(i => i !== undefined && i >= 0));
+        if (!tris.size) continue;
+        off += bm.keyShift; faces = PB.faceList(tris);
+      }
+      lines.push({ ...ln, mesh: `${r.model}:${off.toString(16)}`, faces });
+    }
+    if (lines.length) groups.push({ name: g.name, type: g.type, lines });
+  }
+  if (groups.length) doc.groups = groups;
+  if (full.layout) doc.layout = full.layout;
+  if (full.pod) doc.pod = full.pod;
+  if (full.effects) {
+    const e = { ...full.effects };
+    delete e.trails;// baked into the model (the trailNodes place them)
+    if (Object.keys(e).length) doc.effects = e;
+  }
+  // Spinning parts baked into an alt model (the game runs no animations there: the mod turns them) and
+  // extra trails (the mod places them), plus the ones the model already carried.
+  const nodes = carriedNodes(baked), spinNodes = [], trailNodes = [];
+  for (const r of baked ? baked.models : []) {
+    for (const tn of r.trailNodes || [])
+      trailNodes.push({ node: `${r.modelId}:${tn.node.toString(16)}`, side: tn.side, pos: tn.pos.map(num), scale: (tn.scale || [1, 1, 1]).map(num) });
+    for (const sn of r.spinNodes || [])
+      spinNodes.push({ node: `${r.modelId}:${sn.node.toString(16)}`, rpm: num(sn.rpm), axis: sn.axis.map(num) });
+  }
+  spinNodes.push(...nodes.spinNodes); trailNodes.push(...nodes.trailNodes);
+  if (spinNodes.length) doc.spinNodes = spinNodes;
+  if (trailNodes.length) doc.trailNodes = trailNodes;
+  return doc;
+}
+const hasRuntimeEdits = doc => Object.keys(doc).some(k => !['format', 'version', 'model', 'rpmSense'].includes(k));
+
+// ---- the edits document (see bake.js, "edits documents") ----------------------------------------
+const num = v => Math.round(v * 1e4) / 1e4;// numbers as the edits keep them (4 decimals)
+const num6 = v => +(+v).toFixed(6);
+const editsText = doc => JSON.stringify(doc, null, 2) + '\n';
+// A group's faces' shapes on one mesh, to find them again in another version of the model.
+function signatureOf(m, mi, set) {
+  const sig = sigOf(mi), faces = {};
+  for (const f of [...set].filter(f => f < m.tris).sort((a, b) => a - b)) faces[f] = hx8(sig.faces[f]);
+  return { mesh: m.key, meshHash: sig.mesh, faces };
+}
+function buildEdits() {
+  const p = state.pod, PB = window.PodBake, doc = PB.newEdits(p.model);
+  doc.rpmSense = 'mesh';
+  if (state.baseFps && Object.keys(state.baseFps).length) doc.baseModels = { ...state.baseFps };
+  const groups = [];
+  for (const g of state.groups) {
+    if (g.baked) continue;// already in the model
+    const gr = { name: g.name, type: g.type, lines: [], signatures: [] };
+    for (const [mi, set] of g.tris) {
+      if (!set.size) continue;
+      const m = state.meshes[mi];
+      if (g.type === 'spin' && !m.podToLocal) continue;
+      if (g.type === 'spin') {
+        // Pivot / axis / moves in the mesh's own frame so they follow the part in game. The rpm turns
+        // about the axis in that frame: a mirrored mesh frame turns the other way in the pod, so its
+        // rpm is negated (what spins one way here spins the same way in game).
+        const pv = xfPoint(m.podToLocal, g.pivot), ax = nrm(xfDir(m.podToLocal, g.axis));
+        const off = g.offset || [0, 0, 0], ofl = xfDir(m.podToLocal, off), sc = g.scale ?? 1;
+        const head = { mesh: m.key, rpm: num(g.rpm * meshSense(m)), pivot: pv.map(num), axis: ax.map(num) };
+        const extra = {};
+        if (off[0] || off[1] || off[2] || sc !== 1) { extra.offset = ofl.map(num); if (sc !== 1) extra.scale = num(sc); }
+        // Placement: the rotation (the editor's degrees, and the bake's mesh-frame row matrix), the
+        // stretch of a reshape and the mirrored copy (mesh-frame linear part + move).
+        const placed = hasRot(g) || g.mirror || (g.reshape && hasStretch(g));
+        if (placed) {
+          const E = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+          const toLoc = v => xfDir(m.podToLocal, v), toPod = v => xfDir(m.localToPod, v);
+          extra.rot = (g.rot || [0, 0, 0]).map(num6);
+          extra.rotm = E.flatMap(e => toLoc(rotV(stretchV(toPod(e), g.reshape ? g.stretch : null), g.rot || [0, 0, 0]))).map(num6);
+          if (g.reshape && hasStretch(g)) extra.stretch = g.stretch.map(num6);
+          if (g.mirror) {
+            const tp = [m.localToPod[12], m.localToPod[13], m.localToPod[14]];
+            extra.mirror = { linear: E.flatMap(e => { const q = toPod(e); return toLoc([-q[0], q[1], q[2]]); }).map(num6),
+                             move: toLoc([-2 * tp[0], 0, 0]).map(num6) };
+          }
+        }
+        if (placed || g.cut) { extra.offset = ofl.map(num); extra.scale = num(sc); }
+        if (g.cut) {
+          const { u, v } = cutBasis(g);
+          const ul = xfDir(m.podToLocal, u), vl = xfDir(m.podToLocal, v);
+          extra.ellipse = { u: nrm(ul).map(num), rx: num(g.cut.rx * len(ul)), ry: num(g.cut.ry * len(vl)) };
+        }
+        if (g.reshape) extra.reshape = true;
+        // Faces of a piece: their own line with the full offset / scale, and the piece's move
+        // ("merged" pieces are moved into the part; others are listed on their own), mesh frame.
+        const rest = new Set(set);
+        for (const pc of g.pieces || []) {
+          const ps = pc.tris.get(mi); if (!ps) continue;
+          const mine = [...ps].filter(t => rest.has(t)); if (!mine.length) continue;
+          if (pc.merged && !pc.offset.some(Boolean)) continue;// merged and not moved: plain faces
+          mine.forEach(t => rest.delete(t));
+          gr.lines.push({ ...head, faces: window.PodBake.faceList(mine), ...extra, offset: ofl.map(num), scale: num(sc),
+                          piece: { merged: !!pc.merged, move: xfDir(m.podToLocal, pc.offset).map(num) } });
+        }
+        if (rest.size) gr.lines.push({ ...head, faces: window.PodBake.faceList(rest), ...extra });
+      } else gr.lines.push({ mesh: m.key, faces: window.PodBake.faceList(set) });
+      gr.signatures.push(signatureOf(m, mi, set));
+    }
+    groups.push(gr);
+  }
+  if (groups.length) doc.groups = groups;
+  layoutEdits(doc);
+  fxEdits(doc);
+  return doc;
+}
+// The cable / binder ends moved away from the game's values, the pod's own sizes and cameras.
+const LAYOUT_NAMES = { cockpit: 'cableCockpit', engine: 'cableEngine', binder: 'binder', exhaust: 'exhaust' };
+function layoutEdits(doc) {
+  const S = state.layout; if (!S) return;
+  const L = {};
+  for (const k of BASE_KINDS) if (S.frames ? layoutChanged(k) : S.set[k]) L[LAYOUT_NAMES[k]] = S.cur[k].map(num);
+  if (S.exScale && S.exScale.some(v => Math.abs(v - 1) > 1e-4)) L.exhaustScale = S.exScale.map(num);
+  const own = [];
+  (S.own || []).forEach((o, i) => { if (o) own.push({ cable: i + 1, cockpit: o.c.map(num), engine: o.e.map(num) }); });
+  if (own.length) L.ownCables = own;
+  if (S.extra) L.extraCables = { cockpit: S.cur.cockpit2.map(num), engine: S.cur.engine2.map(num) };
+  if (Object.keys(L).length) doc.layout = L;
+  if (podDimsChanged()) {
+    const P = {};
+    if (S.heightOffset) P.height = num(S.heightOffset);
+    if (S.cams.near.some(Boolean)) P.chaseCamNear = S.cams.near.map(num);
+    if (S.cams.far.some(Boolean)) P.chaseCamFar = S.cams.far.map(num);
+    if (S.cams.rear.some(Boolean)) P.rearCam = S.cams.rear.map(num);
+    if (S.engineGap !== 1) P.engineGap = num(S.engineGap);
+    if (S.cockpitGap !== 1) P.cockpitGap = num(S.cockpitGap);
+    if (S.cockpitMove.some(Boolean)) P.cockpitMove = S.cockpitMove.map(num);
+    if (Object.keys(P).length) doc.pod = P;
+  }
+}
+// The engine effects set to custom points / values.
+const FX_NAMES = { nozzle: 'nozzles', firespot: 'fireSpots', dustspot: 'dustSpots', gamefire: 'gameFire', trail: 'trails' };
+function fxEdits(doc) {
+  const F = state.fx; if (!F) return;
+  const E = {};
+  for (const k of Object.keys(FX_KINDS)) {
+    if (!F.set[k]) continue;
+    const out = { R: [], L: [] };
+    for (const [side] of FX_SIDES)
+      for (const p of F.pts[k][side]) {
+        const pos = p.slice(0, 3).map(num);
+        out[side].push(FX_KINDS[k].radius ? { pos, size: num(p[3] ?? 0), length: num(p[4] ?? 1), height: num(p[5] ?? 1), width: num(p[6] ?? 1) }
+                       : FX_KINDS[k].scale ? { pos, scale: [p[4] ?? 1, p[5] ?? 1, p[6] ?? 1].map(num) } : { pos });
+      }
+    if (out.R.length || out.L.length) E[FX_NAMES[k]] = out;
+  }
+  if (F.light.set) { const v = F.light.v.map(num); E.exhaustLight = { aim: v[0], reach: v[1], width: v[2], strength: v[3] }; }
+  if (F.flame.set) { const v = F.flame.v.map(num); E.nozzleFlame = { width: v[0], length: v[1], height: v[2] ?? 1 }; }
+  if (F.streak.set) { const v = F.streak.v.map(num); E.gameFireStreak = { length: v[0], turn: v.slice(1, 4) }; }
+  if (Object.keys(E).length) doc.effects = E;
+}
+// Edits are loaded from a document (or the text of an edits file: JSON, or the older text format).
+function loadEdits(input) {
+  if (!state.pod) throw new Error('Open a pod export first');
+  const PB = window.PodBake;
+  const doc = typeof input === 'string' ? PB.editsFromFileText(input, state.pod.model) : input;
+  const byKey = new Map(state.meshes.map((m, i) => [m.key.toLowerCase(), i]));
+  // Older edits: spin rpm in the pod's frame (now in each mesh's own frame).
+  const rpmFix = doc.rpmSense === 'mesh';
+  const docGroups = (doc.groups || []).filter(g => g && (g.type === 'spin' || g.type === 'hide'));
+  // Older edits use plain keys (in-memory offsets); a current export uses "<model>:<file offset>",
+  // a few bytes off per model (alignment). Match each old key to the export's meshes through the
+  // per-model shift that explains the most of the file's old keys.
+  {
+    const oldKeys = [...new Set(docGroups.flatMap(g => (g.lines || []).map(l => String(l.mesh).toLowerCase())).filter(k => !k.includes(':')))];
+    const byOff = new Map();// file offset -> [mesh index] (a pod's two models can share offsets)
+    state.meshes.forEach((m, i) => {
+      const c = m.key.indexOf(':'); if (c < 0) return;
+      const off = parseInt(m.key.slice(c + 1), 16);
+      if (!byOff.has(off)) byOff.set(off, []);
+      byOff.get(off).push({ i, model: m.key.slice(0, c) });
+    });
+    const support = new Map(), cands = k => {
+      const out = [];
+      for (let sh = -16; sh <= 32; sh += 4) for (const h of byOff.get(parseInt(k, 16) - sh) || []) out.push({ ...h, sh, id: h.model + '/' + sh });
+      return out;
+    };
+    for (const k of oldKeys) for (const c of cands(k)) support.set(c.id, (support.get(c.id) || 0) + 1);
+    for (const k of oldKeys) {
+      if (byKey.has(k)) continue;
+      const best = cands(k).sort((a, b) => support.get(b.id) - support.get(a.id))[0];
+      if (best) byKey.set(k, best.i);
+    }
+  }
+  state.groups = [...(state.bakedGroups || [])];// the model's own spinning parts stay
+  state.layout.cur = Object.fromEntries(BASE_KINDS.map(k => [k, state.layout.stock[k].slice()]));
+  Object.assign(state.layout.cur, extraDefaults(state.layout.cur));
+  state.layout.set = {}; state.layout.moving = null; state.layout.extra = false;
+  state.layout.exScale = [1, 1, 1];
+  state.layout.stiff = null;
+  resetPodDims();
+  state.layout.cableOut = [0, 0];
+  state.layout.cableRot = [0, 0, 0, 0, 0, 0];
+  state.layout.own = [null, null, null, null];
+  state.layout.pairMirror = [true, true];
+  fxInit(state.pod);
+  let missing = 0, rematched = 0, droppedFaces = 0;
+  // Face signatures and base model stamps the edits were saved with.
+  const sigs = new Map(), fileBase = new Map(Object.entries(doc.baseModels || {}));
+  docGroups.forEach((g, gi) => {
+    for (const s of g.signatures || []) {
+      const faces = new Map(Object.entries(s.faces || {}).map(([i, h]) => [+i, h]));
+      const k = gi + '|' + String(s.mesh).toLowerCase(), old = sigs.get(k);
+      if (old) for (const [i, h] of faces) old.faces.set(i, h); else sigs.set(k, { mesh: s.meshHash, faces });
+    }
+  });
+  const keyOff = k => parseInt(k.slice(k.indexOf(':') + 1), 16);
+  // The faces of one spin / hide line in this export: where its numbers say if they fit (each face's
+  // shape agrees with the signature), else wherever that shape is -- the mesh with the same shape (or,
+  // failing that, the one holding most of the faces) and its faces by their shapes.
+  const resolveLine = (gi, key, faces) => {
+    key = key.toLowerCase();
+    const mi0 = byKey.get(key), sig = sigs.get(gi + '|' + key);
+    if (!sig) return mi0 === undefined ? null : { mi: mi0, faces };
+    if (mi0 !== undefined) {
+      const fh = sigOf(mi0).faces;
+      if ([...faces].every(f => f < fh.length && hx8(fh[f]) === sig.faces.get(f))) return { mi: mi0, faces };
+    }
+    let cand = state.meshes.map((_, i) => i).filter(i => sigOf(i).mesh === sig.mesh);
+    if (!cand.length) {
+      const want = new Set(sig.faces.values());
+      let best = -1, bestN = 0;
+      state.meshes.forEach((_, i) => { let n = 0; for (const h of sigOf(i).faces) if (want.has(hx8(h))) n++; if (n > bestN) { bestN = n; best = i; } });
+      if (best >= 0 && bestN >= Math.max(1, Math.ceil(0.6 * sig.faces.size))) cand = [best];
+    }
+    if (!cand.length) return null;
+    const model = key.split(':')[0], same = cand.filter(i => state.meshes[i].key.split(':')[0] === model);
+    const pool = (same.length ? same : cand).sort((a, b) => Math.abs(keyOff(state.meshes[a].key) - keyOff(key)) - Math.abs(keyOff(state.meshes[b].key) - keyOff(key)));
+    const mi = pool[0], byHash = new Map();
+    sigOf(mi).faces.forEach((h, i) => { const k = hx8(h); if (!byHash.has(k)) byHash.set(k, []); byHash.get(k).push(i); });
+    const used = new Set(), out = new Set();
+    let drop = 0;
+    for (const f of [...faces].sort((a, b) => a - b)) {
+      const idx = (byHash.get(sig.faces.get(f)) || []).find(i => !used.has(i));
+      if (idx === undefined) drop++; else { used.add(idx); out.add(idx); }
+    }
+    if (!out.size) return null;
+    rematched++; droppedFaces += drop;
+    return { mi, faces: out };
+  };
+  const v3 = v => Array.isArray(v) && v.length >= 3 && v.slice(0, 3).every(Number.isFinite);
+  // The cable / binder ends, the pod's sizes and cameras.
+  const L = doc.layout || {};
+  for (const k of BASE_KINDS) {
+    const v = L[LAYOUT_NAMES[k]];
+    if (v3(v)) { state.layout.cur[k] = v.slice(0, 3); state.layout.set[k] = true; state.layout.fromText = true; }
+  }
+  if (v3(L.exhaustScale)) state.layout.exScale = L.exhaustScale.slice(0, 3);
+  for (const o of L.ownCables || []) {
+    const i = (o.cable | 0) - 1; if (i < 0 || i > 3) continue;
+    state.layout.own[i] = { c: v3(o.cockpit) ? o.cockpit.slice(0, 3) : [0, 0, 0], e: v3(o.engine) ? o.engine.slice(0, 3) : [0, 0, 0], rot: [0, 0, 0, 0, 0, 0] };
+  }
+  if (L.extraCables) {
+    state.layout.extra = true; state.layout.fromText = true;
+    if (v3(L.extraCables.cockpit)) state.layout.cur.cockpit2 = L.extraCables.cockpit.slice(0, 3);
+    if (v3(L.extraCables.engine)) state.layout.cur.engine2 = L.extraCables.engine.slice(0, 3);
+  }
+  const P = doc.pod || {}, two = v => Array.isArray(v) && v.length >= 2 && v.slice(0, 2).every(Number.isFinite);
+  if (Number.isFinite(P.height)) state.layout.heightOffset = P.height;
+  if (two(P.chaseCamNear)) state.layout.cams.near = P.chaseCamNear.slice(0, 2);
+  if (two(P.chaseCamFar)) state.layout.cams.far = P.chaseCamFar.slice(0, 2);
+  if (two(P.rearCam)) state.layout.cams.rear = P.rearCam.slice(0, 2);
+  if (v3(P.cockpitMove)) state.layout.cockpitMove = P.cockpitMove.slice(0, 3);
+  if (P.engineGap > 0) state.layout.engineGap = P.engineGap;
+  if (P.cockpitGap > 0) state.layout.cockpitGap = P.cockpitGap;
+  applyGaps();
+  // The engine effects.
+  const E = doc.effects || {}, F = state.fx;
+  if (E.nozzleFlame) F.flame = { set: true, v: [E.nozzleFlame.width ?? 1, E.nozzleFlame.length ?? 1, E.nozzleFlame.height ?? 1] };
+  if (E.gameFireStreak) F.streak = { set: true, v: [E.gameFireStreak.length ?? 1, ...((E.gameFireStreak.turn || [0, 0, 0]).slice(0, 3))] };
+  if (E.exhaustLight) F.light = { set: true, v: ['aim', 'reach', 'width', 'strength'].map(k => E.exhaustLight[k] ?? 1) };
+  for (const k of Object.keys(FX_KINDS)) {
+    const pts = E[FX_NAMES[k]];
+    if (!pts) continue;
+    F.set[k] = true; F.pts[k] = { R: [], L: [] };
+    for (const [side] of FX_SIDES)
+      for (const p of pts[side] || []) {
+        if (!v3(p.pos)) continue;
+        const [x, y, z] = p.pos, pos1 = v => (v > 0 ? v : 1);
+        F.pts[k][side].push(FX_KINDS[k].radius ? [x, y, z, p.size ?? 0, pos1(p.length), pos1(p.height), pos1(p.width)]
+                            : FX_KINDS[k].scale ? [x, y, z, 0, ...((p.scale || [1, 1, 1]).slice(0, 3))] : [x, y, z, 0]);
+      }
+  }
+  // The spin / hide groups.
+  docGroups.forEach((dg, gi) => {
+    const name = dg.name;
+    for (const ln of dg.lines || []) {
+      const r = resolveLine(gi, String(ln.mesh || ''), PB.faceSet(ln.faces));
+      if (!r) { missing++; continue; }
+      const mi = r.mi, m = state.meshes[mi], faces = r.faces;
+      if (dg.type === 'hide') {
+        let g = state.groups.find(g => g.type === 'hide' && g.name === name);
+        if (!g) state.groups.push(g = { id: state.nextId++, type: 'hide', name: name || 'Hide ' + (state.groups.length + 1), tris: new Map(), pivot: [0, 0, 0], axis: [0, 0, 1], rpm: 0 });
+        const cur = g.tris.get(mi);
+        if (cur) for (const x of faces) cur.add(x); else g.tris.set(mi, new Set(faces));
+        continue;
+      }
+      if (!m.localToPod || !v3(ln.pivot) || !v3(ln.axis)) { missing++; continue; }
+      const rotTok = v3(ln.rot) ? ln.rot.slice(0, 3) : [0, 0, 0];
+      const stretchTok = v3(ln.stretch) ? ln.stretch.slice(0, 3) : [1, 1, 1];
+      const reshapeTok = !!ln.reshape, mirrorTok = !!ln.mirror;
+      const pieceTok = ln.piece && v3(ln.piece.move) ? { merged: !!ln.piece.merged, offset: xfDir(m.localToPod, ln.piece.move) } : null;
+      const pv = xfPoint(m.localToPod, ln.pivot), ax = nrm(xfDir(m.localToPod, ln.axis));
+      const off = v3(ln.offset) ? xfDir(m.localToPod, ln.offset) : [0, 0, 0];
+      const sc = Number.isFinite(ln.scale) ? ln.scale : 1;
+      let cut = null;
+      if (ln.ellipse && v3(ln.ellipse.u)) {
+        const up = xfDir(m.localToPod, ln.ellipse.u), k = len(up) || 1;// mesh-frame radii -> pod units
+        cut = { rx: ln.ellipse.rx * k, ry: ln.ellipse.ry * k, angle: 0, u: nrm(up) };
+      }
+      // Lines written from one group share pivot / axis / rpm / offset: merge them back.
+      // The file's rpm is in the mesh's frame; the editor's in the pod's.
+      const rpm = rpmFix ? +ln.rpm * meshSense(m) : +ln.rpm;
+      let g = state.groups.find(g => g.type === 'spin' && g.name === name && g.rpm === rpm && len(sub(g.pivot, pv)) < 1e-3 &&
+                                     len(sub(g.offset || [0, 0, 0], off)) < 1e-3 && (g.scale ?? 1) === sc &&
+                                     !!g.mirror === mirrorTok && len(sub(g.rot || [0, 0, 0], rotTok)) < 1e-3 && !!g.reshape === reshapeTok &&
+                                     len(sub(g.stretch || [1, 1, 1], stretchTok)) < 1e-3 &&
+                                     !g.cut === !cut && (!cut || (Math.abs(g.cut.rx - cut.rx) < 1e-3 && Math.abs(g.cut.ry - cut.ry) < 1e-3)));
+      if (!g) {
+        state.groups.push(g = { id: state.nextId++, type: 'spin', name: name || 'Spin ' + (state.groups.length + 1), tris: new Map(), pivot: pv, axis: ax, rpm, offset: off, scale: sc, cut: null, rot: rotTok, mirror: mirrorTok, reshape: reshapeTok, stretch: stretchTok });
+        if (cut) {
+          // Recover the angle of the saved u direction against this axis's default basis.
+          g.cut = { rx: cut.rx, ry: cut.ry, angle: 0 };
+          const { u, v } = cutBasis(g);
+          g.cut.angle = +(Math.atan2(dot(cut.u, v), dot(cut.u, u)) * 180 / Math.PI).toFixed(2);
+        }
+      }
+      const cur = g.tris.get(mi);
+      if (cur) for (const x of faces) cur.add(x); else g.tris.set(mi, new Set(faces));
+      if (pieceTok) {
+        if (!g.pieces) g.pieces = [];
+        let pc = g.pieces.find(q => q.merged === pieceTok.merged && len(sub(q.offset, pieceTok.offset)) < 1e-3);
+        if (!pc) g.pieces.push(pc = { id: state.nextId++, name: 'Piece ' + (g.pieces.length + 1), tris: new Map(), offset: pieceTok.offset.map(v => +v.toFixed(4)), merged: pieceTok.merged, added: new Map() });
+        if (!pc.tris.has(mi)) pc.tris.set(mi, new Set());
+        if (!pc.added.has(mi)) pc.added.set(mi, new Set());
+        for (const x of faces) { pc.tris.get(mi).add(x); pc.added.get(mi).add(x); }
+      }
+    }
+  });
+  state.active = state.groups.length ? 0 : -1;
+  // A pair saved with mirrored values stays mirrored; one that isn't, isn't.
+  for (const p of [0, 1]) {
+    const r = state.layout.own[2 * p], l = state.layout.own[2 * p + 1];
+    if (r && l) {
+      const m = mirrorCable(r), same = (a, b) => a.every((v, j) => Math.abs(v - b[j]) < 1e-3);
+      state.layout.pairMirror[p] = same(m.c, l.c) && same(m.e, l.e) && same(m.rot, l.rot);
+    }
+  }
+  renderLayout(); drawLayout(); renderFx(); drawFx();
+  refreshAll(); markDirty(false);
+  // What was different between these edits and this export, said plainly.
+  const diffBase = [...fileBase].filter(([id, fp]) => state.baseFps && state.baseFps[id] && state.baseFps[id] !== fp).map(([id]) => id);
+  setStatus(`Loaded edits: ${state.groups.length} groups` +
+    (rematched ? ` · ${rematched} line${rematched > 1 ? 's' : ''} matched up by shape (the faces are numbered differently in this export)` : '') +
+    (droppedFaces ? ` · ${droppedFaces} face${droppedFaces > 1 ? 's' : ''} had no match` : '') +
+    (missing ? ` · ${missing} line${missing > 1 ? 's' : ''} could not be placed: no mesh of that shape in this export, so it is another version of this pod than the edits were made on` : '') +
+    (diffBase.length && (missing || rematched) ? ` (model ${diffBase.join(', ')} differs)` : ''));
+}
+
+let dirty = false;
+function markDirty(v = true) {
+  dirty = v;
+  if (v) historySchedule();
+  document.getElementById('btnSave').disabled = !state.pod;
+  document.getElementById('btnCopy').disabled = !state.pod;
+  document.getElementById('btnBuild').disabled = !state.pod;
+}
+// ---- undo / redo: snapshots of the edits (the same text Save writes), taken once a change settles
+// (a drag or a typed value), and loaded back with loadEdits.
+const editHistory = { list: [], at: -1, timer: 0, muted: false, max: 200 };
+const anyDragging = () => moverDragging || layoutDragging || fxDragging;
+function historyButtons() {
+  document.getElementById('btnUndo').disabled = !(editHistory.at > 0 || editHistory.timer);
+  document.getElementById('btnRedo').disabled = !(editHistory.at < editHistory.list.length - 1);
+}
+function historyReset() {
+  clearTimeout(editHistory.timer); editHistory.timer = 0;
+  editHistory.list = state.pod ? [editsText(buildEdits())] : []; editHistory.at = editHistory.list.length - 1;
+  historyButtons();
+}
+function historyCommit() {
+  clearTimeout(editHistory.timer); editHistory.timer = 0;
+  if (!state.pod || editHistory.at < 0) return;
+  const text = editsText(buildEdits());
+  if (text !== editHistory.list[editHistory.at]) {
+    editHistory.list.length = editHistory.at + 1;// a new change drops the redo steps
+    editHistory.list.push(text);
+    if (editHistory.list.length > editHistory.max) editHistory.list.shift();
+    editHistory.at = editHistory.list.length - 1;
+  }
+  historyButtons();
+}
+function historySchedule() {
+  if (editHistory.muted || editHistory.at < 0) return;
+  clearTimeout(editHistory.timer);
+  const tick = () => { if (anyDragging()) editHistory.timer = setTimeout(tick, 150); else historyCommit(); };
+  editHistory.timer = setTimeout(tick, 250);
+  historyButtons();
+}
+function historyGo(step) {
+  if (!state.pod || anyDragging()) return;
+  if (editHistory.timer) historyCommit();// a change still settling counts as a step first
+  const to = editHistory.at + step;
+  if (to < 0 || to >= editHistory.list.length) return;
+  const active = state.active;
+  editHistory.muted = true;
+  try {
+    loadEdits(editHistory.list[to]);
+    editHistory.at = to;
+    if (active >= 0 && active < state.groups.length) state.active = active;
+    refreshAll();
+    markDirty(true);
+  } finally { editHistory.muted = false; }
+  historyButtons();
+  setStatus(`${step < 0 ? 'Undo' : 'Redo'} (${editHistory.at} of ${editHistory.list.length - 1})`);
+}
+document.getElementById('btnUndo').onclick = () => historyGo(-1);
+document.getElementById('btnRedo').onclick = () => historyGo(1);
+window.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k !== 'z' && k !== 'y') return;
+  // A text / number box keeps its own undo while it is being typed in.
+  const t = e.target;
+  if (t && (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'range'].includes(t.type)) || t.isContentEditable)) return;
+  e.preventDefault();
+  historyGo(k === 'y' || e.shiftKey ? 1 : -1);
+});
+document.getElementById('btnSave').onclick = () => {
+  const blob = new Blob([editsText(buildEdits())], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = state.pod.model + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  dirty = false; setStatus('Saved ' + state.pod.model + '.json: copy it to <game>/assets/pod_edits/');
+};
+document.getElementById('btnCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(editsText(buildEdits())); setStatus('Edits copied to the clipboard'); }
+  catch { setStatus('Clipboard not available; use Save'); }
+};
+addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+// Build & install: bake the spin groups (bake.js) and write them, with the in-game edits, into the
+// game folder (File System Access API; the folder handle is remembered). Without that API (e.g.
+// Firefox) it asks for data/lev01/out_modelblock.bin and downloads the two files instead.
+const idb = (mode, fn) => new Promise((res, rej) => {
+  const rq = indexedDB.open('pod-editor', 1);
+  rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+  rq.onerror = () => rej(rq.error);
+  rq.onsuccess = () => { const tx = rq.result.transaction('kv', mode), r = fn(tx.objectStore('kv')); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); };
+});
+async function savedGameDir() { try { return await idb('readonly', s => s.get('workspace')); } catch { return null; } }
+async function subDir(dir, path, create) { for (const p of path) dir = await dir.getDirectoryHandle(p, { create }); return dir; }
+// Where the model block is and where the outputs go: the mod's workspace (<game>/SWEP1R Pod Editor:
+// out_modelblock.bin at the top, replacement_models\, pod_edits\) or a game folder outside
+// Program Files (data\lev01\out_modelblock.bin, assets\...). Browsers refuse Program Files.
+async function folderLayout(dir) {
+  try { return { block: await dir.getFileHandle('out_modelblock.bin'), out: [], kind: 'workspace' }; } catch { /* not the workspace */ }
+  try { return { block: await (await subDir(dir, ['data', 'lev01'], false)).getFileHandle('out_modelblock.bin'), out: ['assets'], kind: 'game' }; } catch { /* nor the game */ }
+  return null;
+}
+async function gameDirHandle(forcePick) {
+  let dir = forcePick ? null : await savedGameDir();
+  if (dir && (await dir.queryPermission({ mode: 'readwrite' })) !== 'granted' &&
+      (await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') dir = null;
+  let layout = dir && await folderLayout(dir);
+  if (!layout) {
+    buildReport('info', 'Pick the folder SWEP1R Pod Editor in the game folder (the mod makes it when the game starts). Browsers refuse folders in Program Files: then open the editor from the game (Mods › Pod Editor › “Open editor”).');
+    dir = await showDirectoryPicker({ id: 'swr-pod-workspace', mode: 'readwrite' });
+    layout = await folderLayout(dir);
+    if (!layout) throw new Error(`"${dir.name}" is not the pod editor folder (<game>\\SWEP1R Pod Editor, made by the mod when the game starts: update the mod and start the game once).`);
+    try { await idb('readwrite', s => s.put(dir, 'workspace')); } catch { /* not remembered */ }
+  }
+  document.getElementById('gameDir').textContent = 'Folder: ' + dir.name;
+  return { dir, layout };
+}
+async function writeFile(dir, path, data) {
+  const d = await subDir(dir, path.slice(0, -1), true);
+  const w = await (await d.getFileHandle(path[path.length - 1], { create: true })).createWritable();
+  await w.write(data); await w.close();
+}
+
+// Served by the mod (Mods › Pod Editor › “Open editor”): Build & install sends the files to the game,
+// which writes them into its SWEP1R Pod Editor folder (browsers refuse Program Files, where Steam puts it).
+const servedByMod = location.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(location.hostname);
+async function modApi(path, opts = {}) {
+  let r;
+  try { r = await fetch('/api/' + path, { ...opts, cache: 'no-store', headers: { 'X-Pod-Editor': '1', ...(opts.headers || {}) } }); }
+  catch { throw new Error('the game isn’t answering: start it (with the mod), then Build & install again.'); }
+  if (!r.ok) throw new Error(`the game refused ${path.split('?')[0]} (${r.status}): ${await r.text()}`);
+  return r;
+}
+async function modStatus() { return (await modApi('status')).json(); }
+
+function download(name, data) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+// The build's outcome, in a box under the button (the status line is easy to miss).
+function buildReport(kind, text, details) {
+  const box = document.getElementById('buildResult');
+  const colors = { ok: ['#1f3a26', '#9fdc8c'], error: ['#45262a', '#f0a0a0'], info: ['#23303f', '#9cc6f0'] }[kind];
+  box.style.display = ''; box.style.background = colors[0]; box.style.color = colors[1];
+  box.textContent = text + (details && details.length ? '\n\n' + details.join('\n') : '');
+  setStatus(text);
+}
+// An export made while this pod's baked models were loaded in game: its meshes are at the baked
+// models' offsets, which the stock models Build reads don't have.
+function bakedExportWarning(json) {
+  if (!json) return null;
+  const ids = new Set(json.meshes.map(m => String(m.key).split(':')[0]));
+  // Exports from the current mod carry the models as loaded (stockFp next to them): a baked pod's
+  // export then builds on top of its baked model (e.g. an older .bin put back over a newer one).
+  const carriesLoaded = id => !!(json.baseModels && json.baseModels[id] && json.baseModels[id].stockFp);
+  const baked = (json.baked || []).filter(id => ids.has(String(id)) && !carriesLoaded(id));
+  const blockOk = json.bakedBlock && [...ids].every(id => !json.baseModels || !json.baseModels[id] || carriesLoaded(id));
+  if (!baked.length && (!json.bakedBlock || blockOk)) {
+    // Older mods didn't record baked models: the export's own base models say if its meshes fit.
+    if (state.baseBlock && window.PodBake) {
+      const keys = json.meshes.map(m => String(m.key)), miss = window.PodBake.exportMismatch(state.baseBlock, keys);
+      if (miss.length > Math.max(2, keys.length * 0.2))
+        return `${miss.length} of this export's ${keys.length} meshes (e.g. ${miss[0]}) are not in the model data it came with: it was made while a baked or edited version of this pod was loaded in game, so Build can’t use it. Remove that pod's replacement_models/<id>.bin in the game folder's SWEP1R Pod Editor (and Restore original if you wrote models into out_modelblock.bin), restart the game, export the pod again, then open your edits on the new export.`;
+    }
+    return null;
+  }
+  return 'This export was made while ' + (baked.length ? 'this pod’s baked model' + (baked.length > 1 ? 's (' : ' (') + baked.join(', ') + ')' : 'baked models written into out_modelblock.bin') +
+    (baked.length === 1 ? ' was' : ' were') + ' loaded in game, so Build can’t use it. Delete ' + (baked.length ? baked.map(id => 'replacement_models/' + id + '.bin').join(', ') + ' in the game folder’s SWEP1R Pod Editor' : 'them with Mods › Pod Editor › Restore original') +
+    ', restart the game, export the pod again, then open your edits (the .json in pod_edits/source) on the new export.';
+}
+async function buildAndInstall(e) {
+  if (!bakePod) { buildReport('error', 'Build needs bake.js next to pod_editor.html (tools/pod_editor/bake.js).'); return; }
+  { const bw = bakedExportWarning(state.pod); if (bw) { buildReport('error', bw); return; } }
+  const btn = document.getElementById('btnBuild'); btn.disabled = true;
+  try {
+    const fsApi = typeof showDirectoryPicker === 'function';
+    let dir = null, mod = null, block, out = [];
+    // The export carries its own copy of the pod's base models: bake against those (they are what
+    // the export was made from). Older exports don't: read the model block from the folder.
+    const embedded = !!state.baseBlock;
+    if (servedByMod) {
+      mod = await modStatus();
+      document.getElementById('gameDir').textContent = 'Game folder: ' + mod.workspace;
+      if (embedded) block = state.baseBlock;
+      else {
+        buildReport('info', 'Reading the game models…');
+        block = new Uint8Array(await (await modApi('modelblock')).arrayBuffer());
+      }
+    } else if (fsApi) {
+      const picked = await gameDirHandle(e && e.shiftKey);
+      dir = picked.dir; out = picked.layout.out;
+      if (embedded) block = state.baseBlock;
+      else {
+        buildReport('info', 'Reading the game models…');
+        block = new Uint8Array(await (await picked.layout.block.getFile()).arrayBuffer());
+      }
+    } else if (embedded) block = state.baseBlock;
+    else {
+      buildReport('info', 'Pick out_modelblock.bin (<game>\\SWEP1R Pod Editor, or the game\'s data\\lev01).');
+      const inp = document.getElementById('fileBlock');
+      const file = await new Promise(res => { inp.onchange = () => res(inp.files[0]); inp.click(); });
+      inp.value = ''; if (!file) throw new Error('no model file picked');
+      block = new Uint8Array(await file.arrayBuffer());
+    }
+    const full = buildEdits(), model = state.pod.model;
+    const hasSpins = state.groups.some(g => g.type === 'spin' && !g.baked && [...g.tris.values()].some(s => s.size));
+    const extraCables = !!(state.layout && state.layout.extra) ||
+      !!(state.fx && (state.fx.pts.trail.R.length || state.fx.pts.trail.L.length));// extra cables or trails
+    let baked = null, note = '';
+    buildReport('info', 'Building…');
+    if (hasSpins || extraCables) baked = bakePod(block, full, state.meshes.map(m => m.key));
+    else {
+      const { ids } = window.PodBake.podModels(block, state.meshes.map(m => m.key));
+      note = `No spin groups or extra cables, so there is no model to bake.` +
+             (ids.length ? ` If replacement_models/ holds ${ids.map(i => i + '.bin').join(' or ')} from an earlier bake of this pod, delete it.` : '');
+    }
+    const runtime = runtimeEdits(block, baked), runtimeJson = editsText(runtime);
+    // The pod's edits also go into its model (the alt model, named like the edits file), so the .bin
+    // carries them: a .bin passed to another player brings its cables, binder, exhaust, effects and
+    // cameras with it, and they survive "Write into out_modelblock.bin". The model is written even
+    // when nothing was baked into it this time (a copy of it, carrying the edits).
+    {
+      const PB = window.PodBake, idx = PB.podIndex(block);
+      const ids = [...new Set(state.meshes.map(m => +m.key.split(':')[0]).filter(Number.isFinite))];
+      const carrier = ids.find(id => idx.get(id)?.tag === 'MAlt') ?? ids.find(id => idx.get(id)?.tag === 'Podd');
+      const hasEdits = hasRuntimeEdits(runtime);
+      if (carrier !== undefined && hasEdits) {
+        if (!baked) baked = { models: [], log: [] };
+        let r = baked.models.find(x => x.modelId === carrier);
+        if (!r) {
+          baked.models.push(r = { modelId: carrier, bytes: PB.rawmFromBlock(block, carrier), baseFp: PB.fingerprint(...PB.readBlockEntry(block, carrier)) });
+          note = (note ? note + ' ' : '') + `Model ${carrier} is written as it is, carrying the edits.`;
+        }
+        r.bytes = PB.rawmWithEdits(r.bytes, JSON.stringify(runtime));
+        baked.log.push(`model ${carrier} carries the in-game edits (${JSON.stringify(runtime).length} characters)`);
+      }
+    }
+    const stampOf = r => (state.stockFps && state.stockFps[r.modelId]) || r.baseFp;
+    const written = [];
+    const put = mod
+      ? async (path, data) => { await modApi('file?path=' + encodeURIComponent(path.join('/')), { method: 'PUT', body: data }); written.push(path.join('/')); }
+      : async (path, data) => { await writeFile(dir, [...out, ...path], data); written.push([...out, ...path].join('/')); };
+    if (dir || mod) {
+      for (const r of baked ? baked.models : []) {
+        await put(['replacement_models', r.modelId + '.bin'], r.bytes);
+        // The stamp: which base model this was built from (the mod ignores the model on a game whose
+        // base model for that id is a different one). Left out if the export's own fingerprint
+        // disagrees with the one computed here (then the mod's check can't be trusted).
+        if (!state.baseFpBad.has(String(r.modelId))) await put(['replacement_models', r.modelId + '.hash'], stampOf(r) + '\n');
+      }
+      await put(['pod_edits', 'source', model + '.json'], editsText(full));
+      await put(['pod_edits', model + '.json'], runtimeJson);
+    } else {
+      for (const r of baked ? baked.models : []) {
+        download(r.modelId + '.bin', r.bytes);
+        if (!state.baseFpBad.has(String(r.modelId))) download(r.modelId + '.hash', stampOf(r) + '\n');
+      }
+      download(model + '.json', runtimeJson);
+    }
+    if (mod) await modApi('reload', { method: 'POST' });
+    dirty = false;
+    const head = mod ? `Installed in the game (${mod.workspace}):\n  ${written.join('\n  ')}` :
+      dir ? `Installed in ${dir.name}:\n  ${written.join('\n  ')}` :
+      'Downloaded: put the .bin and .hash in <game>\\SWEP1R Pod Editor\\replacement_models and the .json in its pod_edits folder.';
+    const next = mod ? (baked ? '\nThe game reloaded the edits; restart the race to load the new model.' : '\nThe game reloaded the edits.')
+                     : (baked ? '\nIn game: Mods › Pod Editor › “Reload edits”, then restart the race to load the new model.'
+                              : '\nIn game: Mods › Pod Editor › “Reload edits”.');
+    buildReport('ok', head + next + (note ? '\n' + note : ''), baked ? baked.log : []);
+  } catch (err) {
+    if (err.name === 'AbortError') buildReport('info', 'Build cancelled.');
+    else { buildReport('error', 'Build failed: ' + err.message); console.error(err); }
+  } finally { btn.disabled = !state.pod; }
+}
+document.getElementById('btnBuild').onclick = buildAndInstall;
+if (servedByMod)
+  modStatus().then(s => { document.getElementById('gameDir').textContent = 'Game folder: ' + s.workspace; })
+             .catch(() => { document.getElementById('gameDir').textContent = 'The game isn’t running: start it to Build & install.'; });
+else {
+  document.getElementById('btnBuild').title += ' (Shift-click: pick a different folder)';
+  savedGameDir().then(d => { if (d) document.getElementById('gameDir').textContent = 'Game folder: ' + d.name; });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Files
+function setStatus(s) { document.getElementById('status').textContent = s; }
+async function openFile(file) {
+  try {
+    const text = await file.text();
+    if (file.name.toLowerCase().endsWith('.txt')) { loadEdits(text); historyReset(); return; }// the older edits format
+    const json = JSON.parse(text);
+    if (json.format === window.PodBake.EDITS_FORMAT) { loadEdits(window.PodBake.parseEditsJson(text)); historyReset(); return; }
+    if (json.format === 'swr-pod-motion-1') {
+      // Recorded motion for the Idle / Top speed preview (made in game: Mods > Pod Editor).
+      if (!state.pod) { setStatus('Open the pod export first, then its motion files.'); return; }
+      if (json.model && state.pod.model && json.model !== state.pod.model) { setStatus(`${file.name} is for ${json.model}, not ${state.pod.model}.`); return; }
+      if (!state.motion) state.motion = {};
+      state.motion[json.kind] = json;
+      updatePreviewNote();
+      const nScroll = json.scroll ? Object.keys(json.scroll).length : 0, nMoving = json.meshes ? Object.keys(json.meshes).length : 0;
+      setStatus(`Loaded the ${json.kind === 'idle' ? 'idle' : 'top-speed'} motion (${Object.values(json.parts)[0].length} frames` +
+                (nMoving ? `, ${nMoving} moving mesh${nMoving > 1 ? 'es' : ''}` : '') +
+                (nScroll ? `, ${nScroll} scrolling texture${nScroll > 1 ? 's' : ''}` : '') + ').');
+      return;
+    }
+    loadExport(json);
+  } catch (err) { setStatus('Could not open ' + file.name + ': ' + err.message); console.error(err); }
+}
+document.getElementById('btnOpen').onclick = () => document.getElementById('fileExport').click();
+document.getElementById('btnOpenEdits').onclick = () => document.getElementById('fileEdits').click();
+document.getElementById('fileExport').onchange = async e => {
+  // The export first, then any motion files picked with it.
+  const files = [...e.target.files].sort((a, b) => a.name.includes('.motion.') - b.name.includes('.motion.'));
+  for (const f of files) await openFile(f);
+  e.target.value = '';
+};
+document.getElementById('fileEdits').onchange = e => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
+const drop = document.getElementById('drop');
+view.addEventListener('dragover', e => { e.preventDefault(); drop.style.display = 'flex'; drop.classList.add('over'); });
+view.addEventListener('dragleave', () => { drop.classList.remove('over'); if (state.pod) drop.style.display = 'none'; });
+view.addEventListener('drop', async e => {
+  e.preventDefault(); drop.classList.remove('over'); if (state.pod) drop.style.display = 'none';
+  const files = [...e.dataTransfer.files].sort((a, b) => (a.name.endsWith('.json') ? -1 : 1) - (b.name.endsWith('.json') ? -1 : 1));
+  for (const f of files) await openFile(f);
+});
+for (const id of ['wire', 'showHidden', 'animate', 'showFar']) document.getElementById(id).onchange = refreshAll;
+
+// ---------------------------------------------------------------------------------------------
+// Scrolling textures (binder beam, exhaust dust, flames ...): the rates the mod measured in game (the
+// motion recordings' "scroll": texture widths / heights per second, in the game's texture-offset sense,
+// so the UV moves the other way). Moving UVs need the texture to wrap.
+function scrollRates() {
+  if (!document.getElementById('animate').checked || !state.motion) return null;
+  const mode = previewMode();
+  const rec = mode === 'still' ? (state.motion.idle || state.motion.top) : state.motion[mode];
+  return rec && rec.scroll && Object.keys(rec.scroll).length ? rec.scroll : null;
+}
+let scrollDirty = new Set();
+function updateScroll() {
+  const rates = scrollRates();
+  if (!rates && !scrollDirty.size) return;
+  const now = new Set();
+  state.meshes.forEach((m, mi) => {
+    const r = rates && rates[m.key];
+    if (!m.uv0) return;
+    const attr = m.obj.geometry.getAttribute('uv'); if (!attr) return;
+    if (!r) { if (scrollDirty.has(mi)) { attr.array.set(m.uv0); attr.needsUpdate = true; } return; }
+    const tex = m.obj.material && m.obj.material.map;
+    if (tex && tex.wrapS !== THREE.RepeatWrapping) { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true; }
+    const du = -r[0] * animT, dv = -r[1] * animT, a = attr.array, b = m.uv0;
+    for (let i = 0; i < a.length; i += 2) { a[i] = b[i] + du; a[i + 1] = b[i + 1] + dv; }
+    attr.needsUpdate = true; now.add(mi);
+  });
+  scrollDirty = now;
+}
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  animT += clock.getDelta();
+  updateScroll();
+  if (motionActive() && state.layout && state.layout.framesStock) {
+    applyGaps();// the parts' preview motion
+    state.meshes.forEach((_, i) => refreshMesh(i));
+  } else for (const mi of animatedMeshes()) refreshMesh(mi);
+  controls.update();
+  syncMirrors();
+  updateGizmo();
+  if (state.layout && state.layout.frames && layoutRoot.visible !== false) drawLayout();
+  if (state.fx && fxRoot.visible !== false) drawFx();
+  renderer.render(scene, camera);
+  renderCamPreview();
+});
+// The camera preview: the chosen camera's view in the bottom-right corner (the markers hidden).
+const camPreviewFrame = document.createElement('div');
+camPreviewFrame.style.cssText = 'position:absolute; right:10px; bottom:10px; border:2px solid #5a6475; border-radius:4px; pointer-events:none; display:none; color:#cdd3de; font:11px sans-serif';
+view.appendChild(camPreviewFrame);
+function renderCamPreview() {
+  const cp = state.camPreview, pose = cp && cp.on && state.layout && camPose(cp.which);
+  if (!pose) { camPreviewFrame.style.display = 'none'; return; }
+  // The game's view: its horizontal FOV is for 4:3; the renderer keeps that 4:3 vertical view on any
+  // window shape (Hor+) and divides it by the FOV scale setting (< 1 = zoomed in).
+  const gv = state.view || { fov: 100, fovScale: 1, aspect: 4 / 3 };
+  const aspect = gv.aspect > 0.5 && gv.aspect < 5 ? gv.aspect : 4 / 3;
+  const vfov = 2 * Math.atan(Math.tan(gv.fov * Math.PI / 360) / (4 / 3) * (gv.fovScale || 1)) * 180 / Math.PI;
+  if (previewCam.fov !== vfov || previewCam.aspect !== aspect) { previewCam.fov = vfov; previewCam.aspect = aspect; previewCam.updateProjectionMatrix(); }
+  const W = view.clientWidth, H = view.clientHeight, w = Math.round(Math.min(W * 0.34, 420)), h = Math.round(w / aspect);
+  previewCam.position.set(...pose.pos);
+  previewCam.lookAt(...pose.target);
+  const hidden = [camMarkers, gizmo, mover, layoutMover, fxMover, cutLine].filter(o => o && o.visible);
+  for (const o of hidden) o.visible = false;
+  renderer.setScissorTest(true);
+  renderer.setViewport(W - w - 12, 12, w, h);
+  renderer.setScissor(W - w - 12, 12, w, h);
+  renderer.render(scene, previewCam);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, W, H);
+  for (const o of hidden) o.visible = true;
+  camPreviewFrame.style.display = 'block';
+  camPreviewFrame.style.width = w + 'px'; camPreviewFrame.style.height = h + 'px';
+  camPreviewFrame.textContent = ' ' + CAM_KINDS.find(c => c[0] === cp.which)[1];
+}
+window.podEditor = { state, loadExport, loadEdits, buildEdits, editsText, camera, controls, cutPieces, layoutPoints, runtimeEdits, bakePod, fxToPod };
+</script>
+</body>
+</html>

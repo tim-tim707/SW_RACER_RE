@@ -92,7 +92,22 @@ if (NOT USE_RELEASE_HOOK)
     target_compile_definitions(dinput_hook PRIVATE ENABLE_GLFW_INPUT_HANDLING=0)
     target_compile_definitions(dinput_hook PRIVATE ENABLE_GAMEPAD_NAV=1)
     target_compile_definitions(dinput_hook PRIVATE ENABLE_XINPUT_RUMBLE=1)
-    target_link_libraries(dinput_hook PRIVATE swe1r_functions swe1r_globals swr_memsafety imgui kernel32  Dwmapi dxguid detours ddraw opengl32 glad glfw fastgltf bcrypt)
+    # The pod editor page, embedded so the mod's local server can hand it to the browser (see
+    # game_deltas/pod_editor_server.h).
+    set(EMBEDDED_POD_EDITOR_HEADER ${CMAKE_CURRENT_BINARY_DIR}/generated/embedded_pod_editor.h)
+    set(POD_EDITOR_FILES ${CMAKE_SOURCE_DIR}/tools/pod_editor/pod_editor.html ${CMAKE_SOURCE_DIR}/tools/pod_editor/bake.js)
+    add_custom_command(
+        OUTPUT ${EMBEDDED_POD_EDITOR_HEADER}
+        COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/generate_embedded_files.py
+                ${EMBEDDED_POD_EDITOR_HEADER} embedded_pod_editor ${POD_EDITOR_FILES}
+        DEPENDS ${POD_EDITOR_FILES} ${CMAKE_CURRENT_SOURCE_DIR}/generate_embedded_files.py
+        COMMENT "Embedding the pod editor page into dinput_hook"
+        VERBATIM
+    )
+    add_custom_target(generate_embedded_pod_editor ALL DEPENDS ${EMBEDDED_POD_EDITOR_HEADER})
+    add_dependencies(dinput_hook generate_embedded_pod_editor)
+    # ws2_32: the pod editor's local server; shell32: its "Open editor" button (ShellExecuteW).
+    target_link_libraries(dinput_hook PRIVATE swe1r_functions swe1r_globals swr_memsafety imgui kernel32  Dwmapi dxguid detours ddraw opengl32 glad glfw fastgltf bcrypt ws2_32 shell32)
     target_link_options(dinput_hook PRIVATE "-Wl,--kill-at")
 
     if (GAME_DIR)
