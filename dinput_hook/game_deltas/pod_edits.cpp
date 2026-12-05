@@ -190,9 +190,15 @@ namespace {
         for (const std::filesystem::path& d: {std::filesystem::path(kDir), pod_workspace() / L"pod_edits"}) {
             if (d.empty() || !std::filesystem::is_directory(d, ec))
                 continue;
-            for (const auto& e: std::filesystem::directory_iterator(d, ec))
-                if (e.is_regular_file() && e.path().extension() == ".json")
-                    files[e.path().stem().string()] = e.path();
+            // .json edits, and .txt ones in the older text format (a .json of the same name wins).
+            for (const auto& e: std::filesystem::directory_iterator(d, ec)) {
+                if (!e.is_regular_file())
+                    continue;
+                const std::filesystem::path ext = e.path().extension();
+                const std::string stem = e.path().stem().string();
+                if (ext == ".json" || (ext == ".txt" && (files.count(stem) == 0 || files[stem].extension() != ".json")))
+                    files[stem] = e.path();
+            }
         }
         std::set<int> from_file;
         for (const auto& [stem, path]: files) {
@@ -322,7 +328,273 @@ namespace {
         }
     }
 
+    // ---- reading the older text format: one command per line ("cable cockpit x y z", "hide <mesh>
+    // <ranges>", ...). Still in models whose edits went into out_modelblock.bin before the JSON switch
+    // (and in .txt edit files): those pods would lose their cables, binder and effects otherwise.
+    bool parse_ranges(const std::string& s, std::vector<PodEditRange>& out) {
+        std::stringstream ss(s);
+        std::string part;
+        while (std::getline(ss, part, ',')) {
+            if (part.empty())
+                continue;
+            unsigned a = 0, b = 0;
+            const int n = sscanf(part.c_str(), "%u-%u", &a, &b);
+            if (n == 1)
+                b = a;
+            else if (n != 2 || b < a)
+                return false;
+            out.push_back({a, b - a + 1});
+        }
+        return !out.empty();
+    }
+
+    void load_edits_text(const std::string& text, const std::string& path, int file_model) {
+        std::istringstream f(text);
+        // Layout lines (cables / binder) belong to the pod the file is named after.
+        ModelEdits dummy;
+        ModelEdits& m = file_model >= 0 ? g_models[file_model] : dummy;
+        int n_lines = 0;
+        std::string line;
+        int lineno = 0, bad = 0;
+        while (std::getline(f, line)) {
+            lineno++;
+            const size_t hash = line.find('#');
+            if (hash != std::string::npos)
+                line.resize(hash);
+            std::istringstream in(line);
+            std::string cmd;
+            if (!(in >> cmd))
+                continue;
+            if (cmd == "spin") {
+                std::string mesh, ranges;
+                PodEditSpin sp{};
+                if (in >> mesh >> sp.rpm >> sp.pivot[0] >> sp.pivot[1] >> sp.pivot[2] >> sp.axis[0] >> sp.axis[1] >>
+                        sp.axis[2] >> ranges &&
+                    parse_ranges(ranges, sp.tris)) {
+                    float o[3];
+                    if (in >> o[0] >> o[1] >> o[2]) {// optional move, then optional scale
+                        sp.offset[0] = o[0], sp.offset[1] = o[1], sp.offset[2] = o[2];
+                        float sc;
+                        if (in >> sc && sc > 0.0f)
+                            sp.scale = sc;
+                    }
+                    if (PodMeshEdit* e = mesh_entry(mesh, file_model)) {
+                        e->spins.push_back(std::move(sp));
+                        n_lines++;
+                        continue;
+                    }
+                }
+            } else if (cmd == "spinnode") {
+                std::string key;
+                ModelEdits::SpinNodeLine sl{};
+                int model;
+                if (in >> key && json_node_key(key, model, sl.off) && in >> sl.rpm >> sl.axis[0] >> sl.axis[1] >> sl.axis[2]) {
+                    const float l = std::sqrt(sl.axis[0] * sl.axis[0] + sl.axis[1] * sl.axis[1] + sl.axis[2] * sl.axis[2]);
+                    if (l > 1e-6f) {
+                        for (float& a: sl.axis)
+                            a /= l;
+                        ModelEdits& me = g_models[model];
+                        me.spin_nodes.push_back(sl);
+                        me.found = true;
+                        n_lines++;
+                        continue;
+                    }
+                }
+            } else if (((cmd.size() == 6 && cmd.compare(0, 5, "cable") == 0) ||
+                        (cmd.size() == 9 && cmd.compare(0, 8, "owncable") == 0)) &&
+                       cmd.back() >= '1' && cmd.back() <= '4' &&
+                       !(cmd == "cable2" && (line.find(" cockpit") != std::string::npos ||
+                                             line.find(" engine") != std::string::npos))) {
+                // ("cable2 cockpit / engine" is the extra pair's line, handled below.)
+                const int idx = cmd.back() - '1';
+                std::string what;
+                float v[3];
+                if (in >> what && (what == "cockpit" || what == "engine") && in >> v[0] >> v[1] >> v[2]) {
+                    const int end = what == "cockpit" ? 0 : 1;
+                    m.cable_end_set[idx][end] = true;
+                    for (int j = 0; j < 3; j++)
+                        m.cable_end[idx][end][j] = v[j];
+                    m.found = true;
+                    continue;
+                }
+                if (what == "rot")// the removed stiff cables' end turns (older files): ignored
+                    continue;
+            } else if (cmd == "cablerot" || cmd == "cableout" || cmd == "cablestiff") {
+                continue;// the removed stiff cables' settings (older files): ignored
+            } else if (cmd == "gamefirestreak") {
+                float v[4];
+                if (in >> v[0] >> v[1] >> v[2] >> v[3]) {
+                    m.found = true;
+                    m.gamefire_streak_set = true;
+                    for (int j = 0; j < 4; j++)
+                        m.gamefire_streak[j] = v[j];
+                    continue;
+                }
+            } else if (cmd == "nozzle" || cmd == "firespot" || cmd == "dustspot" || cmd == "gamefire") {
+                const int kind = cmd == "nozzle" ? 0 : cmd == "firespot" ? 1 : cmd == "dustspot" ? 2 : 3;
+                std::string side;
+                std::array<float, 4> v{};
+                if (in >> side >> v[0] >> v[1] >> v[2] && (side == "R" || side == "L") && (kind != 0 || in >> v[3])) {
+                    m.fx_set[kind] = true;
+                    m.found = true;
+                    m.fx[kind][side == "R" ? 0 : 1].push_back(v);
+                    if (kind == 0) {// nozzle: optional flame length / height / width factors after the radius
+                        float l = 1.0f, h = 1.0f, w = 1.0f;
+                        if (!(in >> l) || !(l > 0.0f))
+                            l = 1.0f;
+                        if (!(in >> h) || !(h > 0.0f))
+                            h = 1.0f;
+                        if (!(in >> w) || !(w > 0.0f))
+                            w = 1.0f;
+                        m.nozzle_len[side == "R" ? 0 : 1].push_back(l);
+                        m.nozzle_hgt[side == "R" ? 0 : 1].push_back(h);
+                        m.nozzle_wid[side == "R" ? 0 : 1].push_back(w);
+                    }
+                    continue;
+                }
+            } else if (cmd == "cables") {// "cables extra": a bake option, nothing to do here
+                std::string what;
+                if (in >> what && what == "extra")
+                    continue;
+            } else if (cmd == "cable2") {
+                std::string which;
+                float v[3];
+                if (in >> which >> v[0] >> v[1] >> v[2] && (which == "cockpit" || which == "engine")) {
+                    const int k = which == "cockpit" ? 0 : 1;
+                    m.cable2_set[k] = true;
+                    m.found = true;
+                    for (int j = 0; j < 3; j++)
+                        m.cable2[k][j] = v[j];
+                    continue;
+                }
+            } else if (cmd == "trail") {// an extra trail for the bake; its node comes as "trailnode"
+                continue;
+            } else if (cmd == "nozzleflame") {
+                float v[3] = {1.0f, 1.0f, 1.0f};
+                if (in >> v[0] >> v[1]) {
+                    if (!(in >> v[2]))// optional (older files: width and length only)
+                        v[2] = 1.0f;
+                    m.found = true;
+                    m.nozzle_flame_set = true;
+                    for (int j = 0; j < 3; j++)
+                        m.nozzle_flame[j] = v[j] > 0.0f ? v[j] : 1.0f;
+                    continue;
+                }
+            } else if (cmd == "exhaustlight") {
+                float v[4];
+                if (in >> v[0] >> v[1] >> v[2] >> v[3]) {
+                    m.exhaust_light_set = true;
+                    m.found = true;
+                    for (int j = 0; j < 4; j++)
+                        m.exhaust_light[j] = v[j];
+                    continue;
+                }
+            } else if (cmd == "rearcam" || cmd == "chasecam") {
+                int which = 2;
+                if (cmd == "chasecam") {
+                    std::string mode;
+                    in >> mode;
+                    which = mode == "near" ? 0 : mode == "far" ? 1 : -1;
+                }
+                float v[2];
+                if (which >= 0 && in >> v[0] >> v[1]) {
+                    m.cam_set[which] = true;
+                    m.cam[which][0] = v[0], m.cam[which][1] = v[1];
+                    m.found = true;
+                    continue;
+                }
+            } else if (cmd == "cockpitmove") {
+                float v[3];
+                if (in >> v[0] >> v[1] >> v[2]) {
+                    m.cockpit_move_set = true;
+                    for (int j = 0; j < 3; j++)
+                        m.cockpit_move[j] = v[j];
+                    m.found = true;
+                    continue;
+                }
+            } else if (cmd == "enginegap" || cmd == "cockpitgap") {
+                float k;
+                if (in >> k && k > 0.0f) {
+                    if (cmd == "enginegap")
+                        m.engine_gap_set = true, m.engine_gap = k;
+                    else
+                        m.cockpit_gap_set = true, m.cockpit_gap = k;
+                    m.found = true;
+                    continue;
+                }
+            } else if (cmd == "podheight") {
+                float h;
+                if (in >> h) {
+                    m.height_set = true;
+                    m.height = h;
+                    m.found = true;
+                    continue;
+                }
+            } else if (cmd == "facesig" || cmd == "basemodel") {
+                continue;// the pod editor's face signatures / base model stamps: for the editor only
+            } else if (cmd == "exhaustscale") {
+                float v[3];
+                if (in >> v[0] >> v[1] >> v[2]) {
+                    m.exhaust_scale_set = true;
+                    m.found = true;
+                    for (int j = 0; j < 3; j++)
+                        m.exhaust_scale[j] = v[j];
+                    continue;
+                }
+            } else if (cmd == "trailnode") {
+                std::string key, side;
+                ModelEdits::TrailNodeLine tl{};
+                int model;
+                if (in >> key && json_node_key(key, model, tl.off) && in >> side >> tl.pos[0] >> tl.pos[1] >> tl.pos[2] &&
+                    (side == "R" || side == "L")) {
+                    if (!(in >> tl.scale[0] >> tl.scale[1] >> tl.scale[2]))
+                        tl.scale[0] = tl.scale[1] = tl.scale[2] = 1.0f;// optional
+                    tl.side = side == "R" ? 0 : 1;
+                    ModelEdits& me = g_models[model];
+                    me.trail_nodes.push_back(tl);
+                    me.found = true;
+                    n_lines++;
+                    continue;
+                }
+            } else if (cmd == "cable" || cmd == "binder" || cmd == "exhaust") {
+                std::string which = cmd;
+                if (cmd == "cable")
+                    in >> which;
+                const int k = which == "cockpit" ? 0 : which == "engine" ? 1 : which == "binder" ? 2 : which == "exhaust" ? 3 : -1;
+                float v[3];
+                if (k >= 0 && (cmd == "cable") == (k < 2) && in >> v[0] >> v[1] >> v[2]) {
+                    m.layout_set[k] = true;
+                    m.found = true;
+                    for (int j = 0; j < 3; j++)
+                        m.layout[k][j] = v[j];
+                    continue;
+                }
+            } else if (cmd == "hide") {
+                std::string mesh, ranges;
+                std::vector<PodEditRange> r;
+                if (in >> mesh >> ranges && parse_ranges(ranges, r)) {
+                    if (PodMeshEdit* e = mesh_entry(mesh, file_model)) {
+                        e->hidden.insert(e->hidden.end(), r.begin(), r.end());
+                        n_lines++;
+                        continue;
+                    }
+                }
+            }
+            bad++;
+            fprintf(hook_log, "[PodEdits] %s line %d not understood\n", path.c_str(), lineno);
+        }
+        fprintf(hook_log, "[PodEdits] loaded %s (older text format: %d mesh / node edits, %d not understood)\n",
+                path.c_str(), n_lines, bad);
+        fflush(hook_log);
+    }
+
     void load_edits(const std::string& text, const std::string& path, int file_model) {
+        // A JSON document starts with '{'; anything else is the older text format.
+        const size_t first = text.find_first_not_of(" \t\r\n\xEF\xBB\xBF");
+        if (first == std::string::npos || text[first] != '{') {
+            load_edits_text(text, path, file_model);
+            return;
+        }
         simdjson::dom::parser parser;
         element root_el;
         object root;
