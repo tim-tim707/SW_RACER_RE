@@ -414,6 +414,25 @@ std::string pod_editor_server_url() {
     return port ? "http://127.0.0.1:" + std::to_string(port) + "/" : std::string();
 }
 
+std::filesystem::path pod_editor_dll_dir() {
+    HMODULE self = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            (LPCWSTR) &pod_editor_dll_dir, &self))
+        return {};
+    std::wstring path(MAX_PATH, L'\0');
+    for (;;) {
+        const DWORD n = GetModuleFileNameW(self, path.data(), (DWORD) path.size());
+        if (n == 0)
+            return {};
+        if (n < path.size()) {
+            path.resize(n);
+            break;
+        }
+        path.resize(path.size() * 2);// a longer path than MAX_PATH
+    }
+    return std::filesystem::path(path).parent_path();
+}
+
 void pod_editor_server_open() {
     const std::string url = pod_editor_server_url();
     if (!url.empty())

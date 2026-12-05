@@ -3,7 +3,7 @@
 // The pod editor's local server. Browsers won't let a page write into Program Files (where Steam
 // puts the game), so the mod serves tools/pod_editor/pod_editor.html itself, on 127.0.0.1 only, and
 // the page's "Build & install" sends the built files back to it; the mod writes them into the
-// workspace (pod_workspace(), <game>/pod_editor by default) and reloads the edits.
+// workspace (pod_workspace(), "SWEP1R Pod Editor" next to dinput.dll by default) and reloads the edits.
 //
 //   GET  /                     the editor (pod_editor.html and bake.js, embedded in the dll)
 //   GET  /api/status           {"workspace": "<path>"}
@@ -18,7 +18,11 @@
 //
 // [pod_edits] server=0 in SW_RACER_RE.ini turns it off; server_port picks the port (27150).
 //
+#include <filesystem>
 #include <string>
+
+// The folder dinput.dll was loaded from (the game folder), or empty if Windows can't say.
+std::filesystem::path pod_editor_dll_dir();
 
 void pod_editor_server_start();
 // The editor's address, or "" when the server isn't running.

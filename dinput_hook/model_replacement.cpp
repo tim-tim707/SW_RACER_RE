@@ -33,7 +33,7 @@ static const char *saved_modelblock_path = nullptr;
 static std::string temp_block_path_storage;// keeps the swapped-in path alive
 
 // The folders holding replacement models: the game's, then the pod editor's workspace
-// (<game>/pod_editor/replacement_models, written by its Build & install), which wins.
+// (<game>/SWEP1R Pod Editor/replacement_models, written by its Build & install), which wins.
 static std::vector<fs::path> replacement_dirs() {
     std::vector<fs::path> dirs = {"./assets/replacement_models/"};
     if (!pod_workspace().empty())

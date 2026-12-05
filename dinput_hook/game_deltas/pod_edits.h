@@ -95,7 +95,7 @@ const std::vector<float>* pod_edits_nozzle_heights(int pilot, int side);
 const std::vector<float>* pod_edits_nozzle_widths(int pilot, int side);
 #endif
 
-// The pod editor's workspace: the game folder's pod_editor, or the [pod_edits] workspace path in
+// The pod editor's workspace: "SWEP1R Pod Editor" next to dinput.dll (the game folder), or the [pod_edits] workspace path in
 // SW_RACER_RE.ini. The editor's Build & install sends its files to the mod (pod_editor_server.h,
 // as browsers won't write into Program Files), which writes them here, and the mod reads from it:
 //   out_modelblock.bin      copy of the game's data/lev01/out_modelblock.bin (input of the bake)

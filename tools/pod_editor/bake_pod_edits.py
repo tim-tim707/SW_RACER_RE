@@ -39,7 +39,7 @@ engine pair, so the mod places them at the right / left engines from the edits f
 layout.extraCables ends (swrRace_delta.cpp).
 
 Usage:
-    uv run bake_pod_edits.py <game folder | game folder/pod_editor> <edits .json> [--export <pod .json>]
+    uv run bake_pod_edits.py <game folder | game folder/SWEP1R Pod Editor> <edits .json> [--export <pod .json>]
                              [--out <folder>] [--dry-run]
 Writes <model id>.bin for each model the edits touch (a pod is drawn from two models, its "alt" model
 and its pod model) to --out, or the folder's replacement_models (assets\replacement_models for a game

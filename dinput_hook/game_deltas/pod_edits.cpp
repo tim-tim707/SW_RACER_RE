@@ -52,13 +52,17 @@ const std::filesystem::path& pod_workspace() {
     if (done)
         return dir;
     done = true;
-    // [pod_edits] workspace in SW_RACER_RE.ini, else the game folder's pod_editor. A path that isn't
-    // there yet is made. The editor writes into it through the mod's server (pod_editor_server.h).
+    // [pod_edits] workspace in SW_RACER_RE.ini, else "SWEP1R Pod Editor" in the folder dinput.dll was
+    // loaded from (the game folder). A path that isn't there yet is made. The editor writes into it
+    // through the mod's server (pod_editor_server.h).
     const std::string configured = config::get_string("pod_edits", "workspace", "");
     std::error_code ec;
-    const std::filesystem::path d = configured.empty() ? std::filesystem::absolute(L"pod_editor", ec)
-                                                       : std::filesystem::u8path(configured);
-    if (ec || d.empty())
+    std::filesystem::path d;
+    if (!configured.empty())
+        d = std::filesystem::u8path(configured);
+    else if (const std::filesystem::path dll_dir = pod_editor_dll_dir(); !dll_dir.empty())
+        d = dll_dir / L"SWEP1R Pod Editor";
+    if (d.empty())
         return dir;
     for (const wchar_t* sub: {L"replacement_models", L"pod_edits", L"export"})
         std::filesystem::create_directories(d / sub, ec);

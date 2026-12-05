@@ -25,7 +25,7 @@
   5. "Build & install": open the editor from the game (Mods › Pod Editor › "Open editor", served by
      the mod at http://127.0.0.1:27150/); the build goes to the game, which writes the baked model
      (replacement_models/<id>.bin, the spin groups) and the in-game edits (pod_edits/<Pod>.json:
-     hides, cables, binder) into <game>/pod_editor and reloads them. Restart the race to load the
+     hides, cables, binder) into <game>/SWEP1R Pod Editor and reloads them. Restart the race to load the
      new model. Opened as a file instead, it asks for a folder (Chrome / Edge; not Program Files) or
      downloads the files.
      Or "Save edits" to download the .json (source of everything; bake it with bake_pod_edits.py).
@@ -152,7 +152,7 @@
 
     <h2>Save</h2>
     <div class="row">
-      <button class="primary" id="btnBuild" disabled title="Bake the spin groups into the game's model format and install it, with the in-game edits, into the game (its pod_editor folder)">Build &amp; install…</button>
+      <button class="primary" id="btnBuild" disabled title="Bake the spin groups into the game's model format and install it, with the in-game edits, into the game (its SWEP1R Pod Editor folder)">Build &amp; install…</button>
       <span class="dim" id="gameDir"></span>
     </div>
     <div id="buildResult" style="display:none; border-radius:6px; padding:6px 8px; margin:4px 0; font-size:12px; white-space:pre-wrap"></div>
@@ -165,7 +165,7 @@
     <input type="file" id="fileBlock" accept=".bin" hidden>
     <div class="dim">Build &amp; install sends the build to the running game (open this page from the game:
       Mods › Pod Editor › “Open editor”), which writes <code>replacement_models/&lt;id&gt;.bin</code> and
-      <code>pod_edits/&lt;Pod&gt;.json</code> into the game folder's <b>pod_editor</b> (the full edits go to
+      <code>pod_edits/&lt;Pod&gt;.json</code> into the folder <b>SWEP1R Pod Editor</b> next to the mod's dinput.dll (the full edits go to
       <code>pod_edits/source/</code>) and reloads the edits. The mod uses them before the game folder's assets.
       Restart the race for a new model.</div>
   </div>
@@ -2791,7 +2791,7 @@ const idb = (mode, fn) => new Promise((res, rej) => {
 });
 async function savedGameDir() { try { return await idb('readonly', s => s.get('workspace')); } catch { return null; } }
 async function subDir(dir, path, create) { for (const p of path) dir = await dir.getDirectoryHandle(p, { create }); return dir; }
-// Where the model block is and where the outputs go: the mod's workspace (<game>/pod_editor:
+// Where the model block is and where the outputs go: the mod's workspace (<game>/SWEP1R Pod Editor:
 // out_modelblock.bin at the top, replacement_models\, pod_edits\) or a game folder outside
 // Program Files (data\lev01\out_modelblock.bin, assets\...). Browsers refuse Program Files.
 async function folderLayout(dir) {
@@ -2805,10 +2805,10 @@ async function gameDirHandle(forcePick) {
       (await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') dir = null;
   let layout = dir && await folderLayout(dir);
   if (!layout) {
-    buildReport('info', 'Pick the game folder\'s pod_editor (the mod makes it when the game starts). Browsers refuse folders in Program Files: then open the editor from the game (Mods › Pod Editor › “Open editor”).');
+    buildReport('info', 'Pick the folder SWEP1R Pod Editor in the game folder (the mod makes it when the game starts). Browsers refuse folders in Program Files: then open the editor from the game (Mods › Pod Editor › “Open editor”).');
     dir = await showDirectoryPicker({ id: 'swr-pod-workspace', mode: 'readwrite' });
     layout = await folderLayout(dir);
-    if (!layout) throw new Error(`"${dir.name}" is not the pod editor folder (<game>\\pod_editor, made by the mod when the game starts: update the mod and start the game once).`);
+    if (!layout) throw new Error(`"${dir.name}" is not the pod editor folder (<game>\\SWEP1R Pod Editor, made by the mod when the game starts: update the mod and start the game once).`);
     try { await idb('readwrite', s => s.put(dir, 'workspace')); } catch { /* not remembered */ }
   }
   document.getElementById('gameDir').textContent = 'Folder: ' + dir.name;
@@ -2821,7 +2821,7 @@ async function writeFile(dir, path, data) {
 }
 
 // Served by the mod (Mods › Pod Editor › “Open editor”): Build & install sends the files to the game,
-// which writes them into its pod_editor folder (browsers refuse Program Files, where Steam puts it).
+// which writes them into its SWEP1R Pod Editor folder (browsers refuse Program Files, where Steam puts it).
 const servedByMod = location.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(location.hostname);
 async function modApi(path, opts = {}) {
   let r;
@@ -2859,12 +2859,12 @@ function bakedExportWarning(json) {
     if (state.baseBlock && window.PodBake) {
       const keys = json.meshes.map(m => String(m.key)), miss = window.PodBake.exportMismatch(state.baseBlock, keys);
       if (miss.length > Math.max(2, keys.length * 0.2))
-        return `${miss.length} of this export's ${keys.length} meshes (e.g. ${miss[0]}) are not in the model data it came with: it was made while a baked or edited version of this pod was loaded in game, so Build can’t use it. Remove that pod's replacement_models/<id>.bin in the game folder's pod_editor (and Restore original if you wrote models into out_modelblock.bin), restart the game, export the pod again, then open your edits on the new export.`;
+        return `${miss.length} of this export's ${keys.length} meshes (e.g. ${miss[0]}) are not in the model data it came with: it was made while a baked or edited version of this pod was loaded in game, so Build can’t use it. Remove that pod's replacement_models/<id>.bin in the game folder's SWEP1R Pod Editor (and Restore original if you wrote models into out_modelblock.bin), restart the game, export the pod again, then open your edits on the new export.`;
     }
     return null;
   }
   return 'This export was made while ' + (baked.length ? 'this pod’s baked model' + (baked.length > 1 ? 's (' : ' (') + baked.join(', ') + ')' : 'baked models written into out_modelblock.bin') +
-    (baked.length === 1 ? ' was' : ' were') + ' loaded in game, so Build can’t use it. Delete ' + (baked.length ? baked.map(id => 'replacement_models/' + id + '.bin').join(', ') + ' in the game folder’s pod_editor' : 'them with Mods › Pod Editor › Restore original') +
+    (baked.length === 1 ? ' was' : ' were') + ' loaded in game, so Build can’t use it. Delete ' + (baked.length ? baked.map(id => 'replacement_models/' + id + '.bin').join(', ') + ' in the game folder’s SWEP1R Pod Editor' : 'them with Mods › Pod Editor › Restore original') +
     ', restart the game, export the pod again, then open your edits (the .json in pod_edits/source) on the new export.';
 }
 async function buildAndInstall(e) {
@@ -2895,7 +2895,7 @@ async function buildAndInstall(e) {
       }
     } else if (embedded) block = state.baseBlock;
     else {
-      buildReport('info', 'Pick out_modelblock.bin (<game>\\pod_editor, or the game\'s data\\lev01).');
+      buildReport('info', 'Pick out_modelblock.bin (<game>\\SWEP1R Pod Editor, or the game\'s data\\lev01).');
       const inp = document.getElementById('fileBlock');
       const file = await new Promise(res => { inp.onchange = () => res(inp.files[0]); inp.click(); });
       inp.value = ''; if (!file) throw new Error('no model file picked');
@@ -2960,7 +2960,7 @@ async function buildAndInstall(e) {
     dirty = false;
     const head = mod ? `Installed in the game (${mod.workspace}):\n  ${written.join('\n  ')}` :
       dir ? `Installed in ${dir.name}:\n  ${written.join('\n  ')}` :
-      'Downloaded: put the .bin and .hash in <game>\\pod_editor\\replacement_models and the .json in its pod_edits folder.';
+      'Downloaded: put the .bin and .hash in <game>\\SWEP1R Pod Editor\\replacement_models and the .json in its pod_edits folder.';
     const next = mod ? (baked ? '\nThe game reloaded the edits; restart the race to load the new model.' : '\nThe game reloaded the edits.')
                      : (baked ? '\nIn game: Mods › Pod Editor › “Reload edits”, then restart the race to load the new model.'
                               : '\nIn game: Mods › Pod Editor › “Reload edits”.');
