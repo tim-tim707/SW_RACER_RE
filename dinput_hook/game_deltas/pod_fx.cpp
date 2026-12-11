@@ -77,7 +77,13 @@ namespace {
         float turbulence = 1.0f;
         bool ground_bounce = true;
         float size = 1.0f;
+        float smoke_size = 1.0f;// exhaust trail + damage smoke, on top of `size`
+        float dust_size = 1.0f; // ground dust, on top of `size`
+        // Dust lies flat on the ground like the game's own dust kick: a jet-wash streak that
+        // stretches back and spreads outward the further it drifts, fading as it goes.
+        bool dust_flat = true;
         float smoke_opacity = 1.0f;        // smoke + smoke trail density
+        float trail_opacity = 1.0f;        // exhaust smoke trail only, on top of smoke_opacity
         float flame_opacity = 1.0f;        // flame transparency (exhaust + damage fire)
         float exhaust_light = 1.0f;        // directional exhaust light (beam + ground pool)
         float binder_light = 1.0f;         // energy binder glow + omni light
@@ -126,7 +132,7 @@ namespace {
         Kind kind;
         bool active;
     };
-    constexpr int kMaxParticles = 8192;
+    constexpr int kMaxParticles = 32768;
     Particle g_parts[kMaxParticles];
     int g_next = 0;
 
@@ -487,6 +493,13 @@ namespace {
         p.life = 0.9f + 1.3f * frand();
         p.size = L * (0.06f + 0.05f * frand());
         p.shade = 0.85f + 0.3f * frand();// brightness variation
+        if (s.dust_flat) {               // along the ground, thrown out sideways instead of up
+            p.ground_z = pos.z;
+            p.pos.z = pos.z;
+            p.vel.z = 0.0f;
+            const rdVector3 side = {frand_sym(), frand_sym(), 0.0f};
+            p.vel = add(p.vel, mul(side, L * 0.6f));
+        }
     }
 
     // Exhaust smoke trail: a jet blown backward out of the nozzle.
@@ -495,6 +508,7 @@ namespace {
     // it streams backward as a jet. Air drag then bleeds both off, so further back it is left
     // hanging in the air the pod has passed through, swelling and rising slowly -- a cone that
     // widens behind each nozzle. `overheat` (0..1) darkens it.
+    constexpr float kTrailSize = 0.5f;// exhaust smoke puff radius at spawn, world units (all pods)
     void spawn_trail(rdVector3 pos, rdVector3 pod_vel, rdVector3 dir, float L, float radius,
                      float overheat, float throttle) {
         Particle &p = alloc();
@@ -502,12 +516,15 @@ namespace {
         p.pos = pos;
         p.carrier = pod_vel;
         p.unit = L;
-        const rdVector3 jet_dir = norm(add(dir, mul(rand_vec(), 0.12f)));// ~7 deg cone
+        const rdVector3 jet_dir =
+            norm(add(dir, mul(rand_vec(), 0.05f)));// ~3 deg cone: a tight stream
         const float jet =
             L * (5.0f + 9.0f * clampf(throttle, 0.0f, 1.6f)) * (0.8f + 0.4f * frand());
         p.vel = add(mul(pod_vel, 0.9f), mul(jet_dir, jet));
-        p.life = 1.4f + 1.4f * frand();
-        p.size = std::max(radius * 1.3f, L * 0.04f) * (0.8f + 0.4f * frand());
+        p.life = 1.1f + 1.0f * frand();
+        // One size for every pod, whatever its nozzles.
+        (void) radius;
+        p.size = kTrailSize * (0.85f + 0.3f * frand());
         p.shade = overheat;
     }
 
@@ -628,7 +645,10 @@ namespace {
                 fx.acc[i][0] += dt * s.sparks * 70.0f * std::pow(shown, 1.5f);
                 fx.acc[i][1] +=
                     dt * s.flames * 55.0f * flame_t * (0.6f + 0.8f * frand());// uneven bursts
-                fx.acc[i][2] += dt * s.smoke * moving * (8.0f + 30.0f * shown);
+                // Damage smoke keeps rising from the engine while stopped, thinly, and pours out
+                // faster the faster the pod goes.
+                fx.acc[i][2] += dt * s.smoke * (0.2f + 0.8f * clampf(speed, 0.0f, 1.0f)) *
+                                (8.0f + 30.0f * shown);
                 // The pod editor's fire spots (this side's engine frame), when set, replace the spots
                 // on the engine bodies.
                 const auto *edited = edited_points(r, 1, left ? 1 : 0);
@@ -659,7 +679,8 @@ namespace {
                 const int side = left ? 1 : 0;
                 for (; fx.acc[i][2] >= 1.0f; fx.acc[i][2] -= 1.0f) {
                     const float shade = clampf(0.25f + 0.75f * flame_t, 0.0f, 1.0f);
-                    if (!noz[side].empty() && frand() < 0.5f) {
+                    if (!noz[side].empty() &&
+                        frand() < 0.5f * moving) {// nozzles only pour it out when moving
                         const auto &n =
                             noz[side][(size_t) (frand() * noz[side].size()) % noz[side].size()];
                         spawn_smoke(add(n.first, mul(e_fwd, -L * 0.08f)), fx.vel, mul(e_fwd, -1.0f),
@@ -686,7 +707,8 @@ namespace {
                 }
             if (!dust_edited)
                 dust_pts.push_back(fx.ground_pos);
-            fx.dust_acc += dt * s.dust_amount * (8.0f + 50.0f * clampf(speed, 0.0f, 1.0f));
+            fx.dust_acc +=
+                dt * s.dust_amount * (2.0f + 56.0f * clampf(speed, 0.0f, 1.0f));// thin when slow
             for (; fx.dust_acc >= 1.0f && !dust_pts.empty(); fx.dust_acc -= 1.0f)
                 spawn_dust(dust_pts[(size_t) (frand() * dust_pts.size()) % dust_pts.size()], fx.vel,
                            mul(norm(add(v3(r->engineXfR.vB), v3(r->engineXfL.vB))), -1.0f), L);
@@ -763,7 +785,7 @@ namespace {
                 // rather than clumps, however fast the pod goes.
                 if (s.air_trails > 0.0f) {
                     fx.trail_acc[side] += dt * s.air_trails * moving * (local ? 1.0f : 0.4f) *
-                                          (6.0f + 55.0f * clampf(speed, 0.0f, 1.0f)) *
+                                          (40.0f + 1400.0f * clampf(speed, 0.0f, 1.0f)) *
                                           (float) points.size() * spread;
                     const rdVector3 step = mul(fx.vel, dt);// how far the pod moved this frame
                     for (; fx.trail_acc[side] >= 1.0f; fx.trail_acc[side] -= 1.0f) {
@@ -818,8 +840,8 @@ namespace {
                 break;
             case kTrail:
                 drag = 2.0f;
-                lift = 0.6f * L;
-                turb = 1.2f * L;
+                lift = 0.3f * L;
+                turb = 0.4f * L;
                 break;
             case kExFire:
                 drag = 4.0f;
@@ -842,6 +864,10 @@ namespace {
             p.vel = add(p.vel, mul(sw, turb * s.turbulence * dt));
         }
         p.pos = add(p.pos, mul(p.vel, dt));
+        if (p.kind == kDust && s.dust_flat && !std::isnan(p.ground_z)) {// stays flat on the ground
+            p.pos.z = p.ground_z;
+            p.vel.z = 0.0f;
+        }
         // Sparks and debris skip off the ground instead of falling through it.
         if ((p.kind == kSpark || p.kind == kDebris) && !std::isnan(p.ground_z) &&
             p.pos.z < p.ground_z && p.vel.z < 0.0f) {
@@ -1104,7 +1130,7 @@ namespace {
             clear();
         }
     };
-    Batch g_alpha, g_add, g_add_soft, g_chips;
+    Batch g_alpha, g_add, g_add_soft, g_chips, g_haze;
     // The exhaust glows with soft depth: sz = the sprite's distance from the camera, rhw = its fade
     // range. Hidden where the scene is in front of it (the engine around a nozzle set inside it),
     // fading out over `range` where something is just behind it, instead of a hard cut.
@@ -1430,7 +1456,8 @@ void main() {
                     break;
                 }
                 case kSmoke: {
-                    half = clampf(half * (1.0f + 3.5f * f), 2.0f, 360.0f);// spreads as it rises
+                    half = clampf(half * s.smoke_size * (1.0f + 3.5f * f), 2.0f,
+                                  360.0f);// spreads as it rises
                     // Thick and opaque near the engine, thinning as it spreads; black smoke is
                     // denser than the grey.
                     // Grey wisps 20% lighter than they were; the black burning smoke unchanged.
@@ -1445,15 +1472,68 @@ void main() {
                 case kTrail: {
                     // Exhaust smoke trail: grey puffs that swell and thin out behind the pod,
                     // turning dark and heavier as the engines overheat (p.shade).
-                    half = clampf(half * (1.0f + 4.0f * f), 1.5f, 300.0f);
-                    const float a = (f < 0.06f ? f / 0.06f : 1.0f) * std::pow(1.0f - f, 1.2f) *
-                                    0.65f * (1.0f + 0.4f * p.shade) * s.smoke_opacity;
-                    const float g = 0.55f - 0.47f * p.shade;
-                    g_alpha.sprite(hx, hy, half, argb(a, g, g, g * 1.04f), wz);
+                    // Many faint, plain soft puffs that overlap into one smooth haze, widening into
+                    // a broad plume behind the engine (no texture detail to read as separate puffs).
+                    // Swells quickly at first so neighbouring puffs merge into one stream.
+                    half = clampf(half * s.smoke_size * (1.0f + 2.0f * std::sqrt(f) + 3.0f * f),
+                                  1.5f, 400.0f);
+                    const float a = (f < 0.04f ? f / 0.04f : 1.0f) * std::pow(1.0f - f, 1.3f) *
+                                    0.09f * (1.0f + 0.6f * p.shade) * s.smoke_opacity *
+                                    s.trail_opacity;
+                    const float g = 0.72f - 0.62f * p.shade;
+                    g_haze.sprite(hx, hy, half, argb(clampf(a, 0.0f, 1.0f), g, g, g * 1.03f), wz);
                     break;
                 }
                 case kDust: {
-                    half = clampf(half * (1.0f + 4.0f * f), 2.0f, 400.0f);
+                    if (s.dust_flat && !std::isnan(p.ground_z)) {
+                        // A flat patch on the ground, long along its drift and widening outward as it
+                        // goes, fading the further it gets from the engine.
+                        rdVector3 fw = {p.vel.x - p.carrier.x * 0.25f,
+                                        p.vel.y - p.carrier.y * 0.25f, 0.0f};
+                        if (len(fw) < 1e-3f)
+                            fw = {p.carrier.x, p.carrier.y, 0.0f};
+                        fw = len(fw) > 1e-3f ? norm(fw) : rdVector3{1.0f, 0.0f, 0.0f};
+                        const rdVector3 sd = {-fw.y, fw.x, 0.0f};
+                        const float sz = p.size * s.size * s.dust_size;
+                        const float hl = sz * (1.5f + 4.0f * f), hw = sz * (0.7f + 2.5f * f);
+                        // Like the stock dust kick: a sheet that leaves the ground near the engine and
+                        // tilts up and outward as it trails back, so the pair forms a rising V. Each
+                        // sheet leans out to one side (fixed per particle).
+                        const float o =
+                            ((((uintptr_t) &p >> 4) * 2654435761u) >> 16) & 1u ? 1.0f : -1.0f;
+                        const float rise = sz * (0.5f + 3.0f * f);
+                        const rdVector3 c = {p.pos.x, p.pos.y, p.pos.z + p.unit * 0.02f};
+                        auto at =
+                            [&](float along,
+                                float
+                                    across) {// along: +1 front .. -1 back; across: -1 in .. +1 out
+                                const float back = 0.5f * (1.0f - along),
+                                            out = 0.5f * (1.0f + across);
+                                rdVector3 q =
+                                    add(c, add(mul(fw, along * hl), mul(sd, o * across * hw)));
+                                q.z += rise * back * (0.35f + 0.65f * out);
+                                return q;
+                            };
+                        const rdVector3 w[4] = {at(1, -1), at(1, 1), at(-1, 1), at(-1, -1)};
+                        float pts[4][2], wzc = 1e30f;
+                        bool ok = true;
+                        for (int k = 0; k < 4 && ok; k++) {
+                            float zz, vv;
+                            ok = project(w[k], &pts[k][0], &pts[k][1], &zz, &vv);
+                            wzc = std::min(wzc, zz);
+                        }
+                        if (!ok)
+                            break;
+                        const float a =
+                            (f < 0.1f ? f / 0.1f : 1.0f) * std::pow(1.0f - f, 1.4f) * 0.38f;
+                        const float uvs[4][2] = {{1, 0}, {1, 1}, {0, 1}, {0, 0}};
+                        const D3DCOLOR col =
+                            argb(a, s.dust_color[0] * p.shade, s.dust_color[1] * p.shade,
+                                 s.dust_color[2] * p.shade);
+                        g_alpha.quad(pts, uvs, col, col, wzc);
+                        break;
+                    }
+                    half = clampf(half * s.dust_size * (1.0f + 4.0f * f), 2.0f, 400.0f);
                     const float a = (f < 0.12f ? f / 0.12f : 1.0f) * (1.0f - f) * 0.38f;
                     g_alpha.sprite(hx, hy, half,
                                    argb(a, s.dust_color[0] * p.shade, s.dust_color[1] * p.shade,
@@ -1582,6 +1662,7 @@ void main() {
         }
 
         g_chips.flush(chip_texture(), false);
+        g_haze.flush(soft_texture(), false);
         g_alpha.flush(puff_texture(), false);
         g_add_soft.flush(soft_texture(), true);
         g_add.flush(soft_texture(), true);
@@ -1624,7 +1705,11 @@ void main() {
         f("turbulence", s.turbulence, 0.0f, 4.0f);
         b("ground_bounce", s.ground_bounce);
         f("size", s.size, 0.2f, 4.0f);
+        f("smoke_size", s.smoke_size, 0.2f, 4.0f);
+        f("dust_size", s.dust_size, 0.2f, 4.0f);
+        b("dust_flat", s.dust_flat);
         f("smoke_opacity", s.smoke_opacity, 0.0f, 2.0f);
+        f("trail_opacity", s.trail_opacity, 0.0f, 4.0f);
         f("flame_opacity", s.flame_opacity, 0.0f, 2.0f);
         f("exhaust_light", s.exhaust_light, 0.0f, 3.0f);
         f("binder_light", s.binder_light, 0.0f, 3.0f);
@@ -1662,7 +1747,11 @@ void main() {
         f("turbulence", s.turbulence);
         b("ground_bounce", s.ground_bounce);
         f("size", s.size);
+        f("smoke_size", s.smoke_size);
+        f("dust_size", s.dust_size);
+        b("dust_flat", s.dust_flat);
         f("smoke_opacity", s.smoke_opacity);
+        f("trail_opacity", s.trail_opacity);
         f("flame_opacity", s.flame_opacity);
         f("exhaust_light", s.exhaust_light);
         f("binder_light", s.binder_light);
@@ -1689,8 +1778,14 @@ void main() {
         ImGui::BeginDisabled(!s.enabled);
         check("Apply to AI pods too", &s.ai_pods, nullptr);
         slider("Overall size", &s.size, 0.2f, 3.0f, "%.2fx", "Scales every effect.");
+        slider("Smoke size", &s.smoke_size, 0.2f, 3.0f, "%.2fx",
+               "Scales the exhaust trail and damage smoke (on top of Overall size).");
+        slider("Dust size", &s.dust_size, 0.2f, 3.0f, "%.2fx",
+               "Scales the ground dust (on top of Overall size).");
         slider("Smoke density", &s.smoke_opacity, 0.0f, 2.0f, "%.2fx",
                "How thick the engine smoke and smoke trails are.");
+        slider("Smoke trail opacity", &s.trail_opacity, 0.0f, 4.0f, "%.2fx",
+               "Opacity of the exhaust smoke trail only.");
         slider("Flame opacity", &s.flame_opacity, 0.0f, 2.0f, "%.2fx",
                "Lower = more see-through flames.");
 
@@ -1729,6 +1824,9 @@ void main() {
         check("Replace stock dust", &s.hide_stock_dust,
               "Hide the game's own dust-kick models so only the particle dust shows.");
         slider("Dust amount", &s.dust_amount, 0.0f, 4.0f, "%.2fx", "Dust amount.");
+        check("Flat jet wash", &s.dust_flat,
+              "Dust lies flat on the ground like the game's own dust kick-up, stretching\n"
+              "back and spreading outward as it drifts away, fading as it goes.");
         changed |= ImGui::ColorEdit3("Dust colour", s.dust_color, ImGuiColorEditFlags_NoInputs);
         ImGui::EndDisabled();
 
