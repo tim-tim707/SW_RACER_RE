@@ -60,7 +60,7 @@ namespace {
         bool swap_sides = false;
         // dust
         bool dust = true;
-        bool hide_stock_dust = true;// particle dust replaces the stock dust-kick models
+        bool hide_stock_dust = false;// particle dust replaces the stock dust-kick models
         float dust_amount = 1.0f;
         float air_trails = 1.0f;// exhaust air/vapour trail amount
         float dust_color[3] = {0.78f, 0.66f, 0.50f};
@@ -77,17 +77,21 @@ namespace {
         float turbulence = 1.0f;
         bool ground_bounce = true;
         float size = 1.0f;
-        float smoke_size = 1.0f;// exhaust trail + damage smoke, on top of `size`
+        float smoke_size = 2.0f;// exhaust trail + damage smoke, on top of `size`
         float dust_size = 1.0f; // ground dust, on top of `size`
         // Dust lies flat on the ground like the game's own dust kick: a jet-wash streak that
         // stretches back and spreads outward the further it drifts, fading as it goes.
         bool dust_flat = true;
         float smoke_opacity = 1.0f;        // smoke + smoke trail density
-        float trail_opacity = 1.0f;        // exhaust smoke trail only, on top of smoke_opacity
+        float trail_opacity = 0.7f;        // exhaust smoke trail only, on top of smoke_opacity
         float flame_opacity = 1.0f;        // flame transparency (exhaust + damage fire)
         float exhaust_light = 1.0f;        // directional exhaust light (beam + ground pool)
         float binder_light = 1.0f;         // energy binder glow + omni light
         bool hide_stock_binder_glow = true;// drop the game's binder glow card (texture #1411)
+        // Effects fade out with distance and far-off pods stop emitting, ending at this fraction
+        // of the track's fog distance (past it the game culls the world, so smoke would show
+        // through where the scenery is gone).
+        float fx_range = 0.6f;
     };
     Settings s;
     const Settings kDefaults;
@@ -132,13 +136,30 @@ namespace {
         Kind kind;
         bool active;
     };
-    constexpr int kMaxParticles = 32768;
+    constexpr int kMaxParticles = 65536;
     Particle g_parts[kMaxParticles];
     int g_next = 0;
+    float g_trail_budget = 1.0f;// smoke trail emission scale, eased down when the pool runs full
+
+    float g_lod = 1.0f; // emission scale of the pod being ticked (0 = too far away to emit)
+    float g_fade = 1.0f;// alpha scale of the particle being drawn (distance fade)
+
+    // Distance at which effects are gone: a fraction of the track's fog end (view depth).
+    float fx_far() {
+        const float fog = (fogEnd > 100.0f && fogEnd < 1.0e6f) ? fogEnd : 3000.0f;
+        return std::max(50.0f, fog * s.fx_range);
+    }
 
     Particle &alloc() {
-        Particle &p = g_parts[g_next];
-        g_next = (g_next + 1) % kMaxParticles;// oldest recycled when full
+        // Take the next free slot a short way ahead; only when there is none, recycle the one at
+        // the cursor (the oldest spawned), so a busy pool trims trails instead of cutting holes.
+        int i = g_next;
+        for (int k = 0; k < 64 && g_parts[i].active; k++)
+            i = (i + 1) % kMaxParticles;
+        if (g_parts[i].active)
+            i = g_next;
+        g_next = (i + 1) % kMaxParticles;
+        Particle &p = g_parts[i];
         p = Particle{};
         p.active = true;
         p.ground_z = NAN;
@@ -647,7 +668,7 @@ namespace {
                     dt * s.flames * 55.0f * flame_t * (0.6f + 0.8f * frand());// uneven bursts
                 // Damage smoke keeps rising from the engine while stopped, thinly, and pours out
                 // faster the faster the pod goes.
-                fx.acc[i][2] += dt * s.smoke * (0.2f + 0.8f * clampf(speed, 0.0f, 1.0f)) *
+                fx.acc[i][2] += dt * s.smoke * g_lod * (0.2f + 0.8f * clampf(speed, 0.0f, 1.0f)) *
                                 (8.0f + 30.0f * shown);
                 // The pod editor's fire spots (this side's engine frame), when set, replace the spots
                 // on the engine bodies.
@@ -707,8 +728,8 @@ namespace {
                 }
             if (!dust_edited)
                 dust_pts.push_back(fx.ground_pos);
-            fx.dust_acc +=
-                dt * s.dust_amount * (2.0f + 56.0f * clampf(speed, 0.0f, 1.0f));// thin when slow
+            fx.dust_acc += dt * s.dust_amount * g_lod *
+                           (2.0f + 56.0f * clampf(speed, 0.0f, 1.0f));// thin when slow
             for (; fx.dust_acc >= 1.0f && !dust_pts.empty(); fx.dust_acc -= 1.0f)
                 spawn_dust(dust_pts[(size_t) (frand() * dust_pts.size()) % dust_pts.size()], fx.vel,
                            mul(norm(add(v3(r->engineXfR.vB), v3(r->engineXfL.vB))), -1.0f), L);
@@ -785,6 +806,7 @@ namespace {
                 // rather than clumps, however fast the pod goes.
                 if (s.air_trails > 0.0f) {
                     fx.trail_acc[side] += dt * s.air_trails * moving * (local ? 1.0f : 0.4f) *
+                                          g_trail_budget * g_lod *
                                           (40.0f + 1400.0f * clampf(speed, 0.0f, 1.0f)) *
                                           (float) points.size() * spread;
                     const rdVector3 step = mul(fx.vel, dt);// how far the pod moved this frame
@@ -881,6 +903,7 @@ namespace {
 
     void tick(float dt, bool spawn) {
         g_time += dt;
+        int active = 0;
         for (Particle &p: g_parts) {
             if (!p.active)
                 continue;
@@ -890,7 +913,15 @@ namespace {
                 continue;
             }
             simulate(p, dt);
+            active++;
         }
+        // Keep the pool under ~80% full by thinning smoke trails (the bulk of it) when crowded,
+        // so no pod's trail gets recycled out from under it.
+        const float load = (float) active / (float) kMaxParticles;
+        if (load > 0.8f)
+            g_trail_budget = std::max(0.2f, g_trail_budget * (1.0f - 2.0f * dt));
+        else if (load < 0.7f)
+            g_trail_budget = std::min(1.0f, g_trail_budget * (1.0f + 1.0f * dt));
         g_exhaust.clear();
         g_markers.clear();
         // Commit the nozzles the renderer reported since the last tick. Sources, best first in Auto:
@@ -926,14 +957,33 @@ namespace {
         if (!spawn || !s.enabled)
             return;
         const int n = swrEvent_GetEventCount(kEventTest);
+        // Local players' pods: the cameras are on them, so distance from the nearest one decides
+        // how much a pod emits (full up close, nothing past the fade distance).
+        rdVector3 locals[4];
+        int n_local = 0;
+        for (int i = 0; i < n && n_local < 4; i++) {
+            const swrRace *r = (const swrRace *) swrEvent_GetItem(kEventTest, i);
+            if (r != nullptr && (r->flags0 & swrObjTest_FLAG0_LOCAL) != 0)
+                locals[n_local++] = v3(r->transform.vD);
+        }
+        const float far_d = fx_far();
         for (int i = 0; i < n; i++) {
             swrRace *r = (swrRace *) swrEvent_GetItem(kEventTest, i);
             if (r == nullptr || r->partNodes == nullptr)// far-LOD pods have no engine parts
                 continue;
-            if (!s.ai_pods && (r->flags0 & swrObjTest_FLAG0_LOCAL) == 0)
+            const bool is_local = (r->flags0 & swrObjTest_FLAG0_LOCAL) != 0;
+            if (!s.ai_pods && !is_local)
                 continue;
+            g_lod = 1.0f;
+            if (!is_local && n_local > 0) {
+                float d = 1.0e30f;
+                for (int k = 0; k < n_local; k++)
+                    d = std::min(d, len(sub(v3(r->transform.vD), locals[k])));
+                g_lod = clampf((far_d - d) / (0.35f * far_d), 0.0f, 1.0f);
+            }
             tick_pod(r, g_pods[r], dt);
         }
+        g_lod = 1.0f;
     }
 
     // ---- drawing ---------------------------------------------------------------------------
@@ -1263,7 +1313,7 @@ void main() {
 
     D3DCOLOR argb(float a, float r, float g, float b) {
         auto c = [](float x) { return (uint32_t) (clampf(x, 0.0f, 1.0f) * 255.0f + 0.5f); };
-        return (c(a) << 24) | (c(r) << 16) | (c(g) << 8) | c(b);
+        return (c(a * g_fade) << 24) | (c(r) << 16) | (c(g) << 8) | c(b);
     }
 
     namespace {
@@ -1390,11 +1440,16 @@ void main() {
 
     void draw() {
         const float focal = std::fabs(g_proj.vB.y) * 0.5f * (float) swrDisplay_screenHeight;
+        const float far_d = fx_far();
         for (const Particle &p: g_parts) {
             if (!p.active)
                 continue;
             float hx, hy, wz, vw;
             if (!project(p.pos, &hx, &hy, &wz, &vw))
+                continue;
+            // Fade out over the last stretch before the effect distance.
+            g_fade = clampf((far_d - vw) / (0.25f * far_d), 0.0f, 1.0f);
+            if (g_fade <= 0.0f)
                 continue;
             const float f = p.age / p.life;
             float half = p.size * s.size * focal / vw;
@@ -1543,6 +1598,7 @@ void main() {
                 }
             }
         }
+        g_fade = 1.0f;
 
         // Energy binders: the glow comes from the middle of the beam -- a bloom at the centre, and a
         // halo + brighter core running out to each engine, fading to nothing at the ends.
@@ -1710,6 +1766,7 @@ void main() {
         b("dust_flat", s.dust_flat);
         f("smoke_opacity", s.smoke_opacity, 0.0f, 2.0f);
         f("trail_opacity", s.trail_opacity, 0.0f, 4.0f);
+        f("fx_range", s.fx_range, 0.1f, 1.0f);
         f("flame_opacity", s.flame_opacity, 0.0f, 2.0f);
         f("exhaust_light", s.exhaust_light, 0.0f, 3.0f);
         f("binder_light", s.binder_light, 0.0f, 3.0f);
@@ -1752,6 +1809,7 @@ void main() {
         b("dust_flat", s.dust_flat);
         f("smoke_opacity", s.smoke_opacity);
         f("trail_opacity", s.trail_opacity);
+        f("fx_range", s.fx_range);
         f("flame_opacity", s.flame_opacity);
         f("exhaust_light", s.exhaust_light);
         f("binder_light", s.binder_light);
@@ -1786,6 +1844,11 @@ void main() {
                "How thick the engine smoke and smoke trails are.");
         slider("Smoke trail opacity", &s.trail_opacity, 0.0f, 4.0f, "%.2fx",
                "Opacity of the exhaust smoke trail only.");
+        slider("Effect distance", &s.fx_range, 0.1f, 1.0f, "%.2f",
+               "How far away effects are drawn, as a fraction of the track's fog distance. Pods "
+               "beyond it stop\n"
+               "emitting and effects fade out before it, so smoke doesn't show through culled "
+               "scenery.");
         slider("Flame opacity", &s.flame_opacity, 0.0f, 2.0f, "%.2fx",
                "Lower = more see-through flames.");
 
