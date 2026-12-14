@@ -31,5 +31,5 @@ void swrWeather_TickAndDraw(const rdMatrix44 *proj, const rdMatrix44 *view);
 
 // Hooked on swrPlayerHUD_SetupTrackOverlay (race HUD load, where the game configures each track's
 // weather): runs the original, then gives Baroo Coast and Grabvine Gateway the same rain as Fire
-// Mountain Rally (logged before -> after to hook.log).
+// Mountain Rally.
 void swrPlayerHUD_SetupTrackOverlay_delta(int hudType, int weatherLevel);

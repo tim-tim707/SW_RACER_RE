@@ -168,9 +168,10 @@ float ui_hud_marker_x(float design_x, int mode) {
         return design_x + 2.0f * ui_center_offset_px() * t / s;
     }
     // Mode 0 markers sit in a right-edge strip, so shift by two centering offsets to the real right
-    // edge; every other mode uses the plain single-offset centering.
+    // edge -- as do mode 3's, which only exist as the Updated Minimaps full-course map's flags on the
+    // right; every other mode uses the plain single-offset centering.
     float off = ui_center_offset_px();
-    if (mode == 0)
+    if (mode == 0 || mode == 3)
         off = 2.0f * off;
     return design_x + off / s;
 }

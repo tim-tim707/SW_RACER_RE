@@ -65,6 +65,8 @@ typedef struct ImGuiState {
     bool show_fps_overlay = false;// pinned top-right FPS readout + frame-time graph
     bool show_fps_graph = false;// graph beneath the FPS overlay number (opt-in)
     bool show_perf_breakdown = false;// CPU / wait / GPU ms + draw counts beneath the FPS overlay
+    bool updated_minimaps =
+        false;// vector-line radar + full-course flag map (game_deltas/minimap_delta)
     bool show_pod_names = true;// draw the overhead racer labels (MP player names / SP place numbers)
     bool show_collision = false;// draw the track collision mesh as a debug overlay
     bool show_triggers = false;// draw track trigger volumes + racer position markers

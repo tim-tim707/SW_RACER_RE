@@ -350,6 +350,7 @@ void read_settings_ini() {
     audio_mix_LoadSettings();
 
     imgui_state.show_pod_names = config::get_int("settings", "show_pod_names", 1);
+    imgui_state.updated_minimaps = config::get_int("settings", "updated_minimaps", 0) != 0;
 
     imgui_state.show_collision = config::get_int("settings", "show_collision", 0);
     imgui_state.show_triggers = config::get_int("settings", "show_triggers", 0);
@@ -452,6 +453,7 @@ void save_settings_ini() {
     config::set_bool("settings", "hd_replacement", imgui_state.HD_replacement);
     config::set_bool("settings", "show_imgui", show_imgui);
     config::set_bool("settings", "show_pod_names", imgui_state.show_pod_names);
+    config::set_bool("settings", "updated_minimaps", imgui_state.updated_minimaps);
     config::set_bool("settings", "show_collision", imgui_state.show_collision);
     config::set_bool("settings", "show_triggers", imgui_state.show_triggers);
     config::set_bool("settings", "show_hitbox", imgui_state.show_hitbox);
@@ -1075,30 +1077,6 @@ static void draw_fps_overlay() {
             const float other_cpu = std::max(0.0f, stats.cpu_ms - stats.section_cpu_ms[kPerfScene]);
             snprintf(lines[6 + kPerfSectionCount], sizeof(lines[0]), "game logic+HUD %.1f ms cpu",
                      other_cpu);
-            // Also logged to hook.log every 2 s, so a run can be read back afterwards.
-            {
-                static double last_log = -1.0;
-                const double now = ImGui::GetTime();
-                if (hook_log != nullptr && now - last_log >= 2.0) {
-                    last_log = now;
-                    fprintf(hook_log,
-                            "[perf] %.0f fps  frame %.2f ms  CPU %.2f  wait %.2f  GPU %.2f  draws "
-                            "%d+%d HD  "
-                            "scene %.2f/%.2f  logic+HUD %.2f  "
-                            "shadows+lights %.2f/%.2f  weather %.2f/%.2f  podfx %.2f/%.2f  "
-                            "rain-depth %.2f  rain-splash %.2f "
-                            "(cpu/gpu ms; rain parts cpu)\n",
-                            io.Framerate, frame_ms, stats.cpu_ms, stats.wait_ms, stats.gpu_ms,
-                            stats.n64_draws, stats.hd_draws, stats.section_cpu_ms[kPerfScene],
-                            stats.section_gpu_ms[kPerfScene], other_cpu,
-                            stats.section_cpu_ms[kPerfShadows], stats.section_gpu_ms[kPerfShadows],
-                            stats.section_cpu_ms[kPerfWeather], stats.section_gpu_ms[kPerfWeather],
-                            stats.section_cpu_ms[kPerfPodFx], stats.section_gpu_ms[kPerfPodFx],
-                            stats.section_cpu_ms[kPerfRainDepth],
-                            stats.section_cpu_ms[kPerfRainSplash]);
-                    fflush(hook_log);
-                }
-            }
             const float small_size = ImGui::GetFontSize();
             for (const char *line: lines) {
                 const ImVec2 dim = font->CalcTextSizeA(small_size, FLT_MAX, 0.0f, line);
@@ -2698,21 +2676,33 @@ static void panel_ui() {
     static const char *const hud_mode_names[] = {
         "Rival gap arrows", "Lap progress ring", "Minimap (wide)",        "Minimap (close)", "Off",
         "Progress column",  "Total time only",   "Progress column + time"};
+    // With Updated Minimaps the close radar is replaced by the full-course map.
+    auto hud_mode_name = [&](int m) {
+        return (m == swrObjJdge_HUDMODE_MINIMAP_NEAR && imgui_state.updated_minimaps)
+                   ? "Minimap (full course)"
+                   : hud_mode_names[m];
+    };
     const bool split = numLocalPlayers >= 2;
     const int first_mode = split ? swrObjJdge_HUDMODE_OFF : swrObjJdge_HUDMODE_GAP_ARROWS;
     const int last_mode = split ? swrObjJdge_HUDMODE_SPLIT_COLUMN_TIME : swrObjJdge_HUDMODE_OFF;
     const bool in_race = g_current_hud_mode >= 0;
     ImGui::BeginDisabled(!in_race);
     if (ImGui::BeginCombo("HUD mode",
-                          in_race ? hud_mode_names[g_current_hud_mode] : "Not in a race")) {
+                          in_race ? hud_mode_name(g_current_hud_mode) : "Not in a race")) {
         for (int m = first_mode; m <= last_mode; m++) {
-            if (ImGui::Selectable(hud_mode_names[m], m == g_current_hud_mode))
+            if (ImGui::Selectable(hud_mode_name(m), m == g_current_hud_mode))
                 g_request_hud_mode = m;
         }
         ImGui::EndCombo();
     }
     ImGui::EndDisabled();
     ImGui::SetItemTooltip("In-race minimap / position layout. Caps Lock cycles it too.");
+    if (ImGui::Checkbox("Updated Minimaps", &imgui_state.updated_minimaps))
+        save_settings_ini();
+    ImGui::SetItemTooltip(
+        "Single player. Minimap (wide) draws the track as lines instead of dots, and\n"
+        "Minimap (close) becomes a map of the whole course on the right of the screen,\n"
+        "with every racer shown as a small copy of their flag.");
 
     if (ImGui::Checkbox("Overhead racer labels (MP names / SP place)",
                         &imgui_state.show_pod_names)) {

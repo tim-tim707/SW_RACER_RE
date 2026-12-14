@@ -53,6 +53,7 @@ extern "C" {
 #include "./game_deltas/pod_wreck.h"
 #include "shadows.h"
 #include "./game_deltas/swrWeather_delta.h"
+#include "./game_deltas/minimap_delta.h"
 #include "./game_deltas/swrObjHang_delta.h"
 #include "./game_deltas/sithRender_delta.h"
 #include "./game_deltas/swrRace_delta.h"
@@ -3342,11 +3343,15 @@ extern "C" void DrawTextEntries_delta(void) {
     hook_call_original((swrSprite_DrawSprites_t) swrSprite_DrawSprites_ADDR, 3);
     g_sprite_pass3_drawn = true;
     const float frac = swrObjJdge_UpdateLetterbox(dt);
-    if (frac > 0.0f) {
-        rdCache_Flush();
+    // Updated Minimaps: the full map's box + course under the HUD sprites (pass 2, its flags), the
+    // radar + markers over them (the radar's gradient backing is a pass-2 sprite).
+    rdCache_Flush();
+    minimap_draw_under_sprites();
+    if (frac > 0.0f)
         draw_letterbox_bars(frac);
-    }
     draw_deferred_sprite_pass2();
+    rdCache_Flush();
+    minimap_draw_over_sprites();
     hook_call_original(DrawTextEntries);
 }
 

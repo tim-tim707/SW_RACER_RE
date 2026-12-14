@@ -25,7 +25,7 @@ extern FILE *hook_log;
 
 #include "../hook_helper.h"
 #include "../imgui_utils.h"// imgui_state.fov_scale
-#include "../perf_stats.h" // rain sub-timings in the FPS overlay / hook.log
+#include "../perf_stats.h" // rain sub-timings in the FPS overlay
 unsigned int renderer_scene_depth_source(int *width, int *height);// renderer_hook.cpp
 
 // =============================================================================================
@@ -888,33 +888,6 @@ void swrWeather_TickAndDraw(const rdMatrix44 *proj, const rdMatrix44 *view) {
     g_sh = (float) swrDisplay_screenHeight;
     g_rgb = ((D3DCOLOR) swrWeather_particleColor[0] << 16) |
             ((D3DCOLOR) swrWeather_particleColor[1] << 8) | (D3DCOLOR) swrWeather_particleColor[2];
-    {// log the track's rain settings whenever they change (for comparing tracks)
-        static int last_cap = -1;
-        static float last_fall = -1.0f, last_drift = -1.0f, last_stretch = -1.0f;
-        static uint32_t last_rgba = 0;
-        const uint32_t rgba = (uint32_t) swrWeather_particleColor[0] << 24 |
-                              (uint32_t) swrWeather_particleColor[1] << 16 |
-                              (uint32_t) swrWeather_particleColor[2] << 8 |
-                              (uint32_t) swrWeather_particleColor[3];
-        if (hook_log != nullptr && g_is_rain &&
-            (last_cap != swrWeather_particleCap || last_fall != swrWeather_velocityY ||
-             last_drift != swrWeather_velocityX || last_stretch != swrWeather_stretchFactor ||
-             last_rgba != rgba)) {
-            last_cap = swrWeather_particleCap;
-            last_fall = swrWeather_velocityY;
-            last_drift = swrWeather_velocityX;
-            last_stretch = swrWeather_stretchFactor;
-            last_rgba = rgba;
-            fprintf(hook_log,
-                    "[weather] track rain: cap %d (drops %d), fall %.1f, drift %.1f, stretch %.2f, "
-                    "rgba %d,%d,%d,%d\n",
-                    last_cap, last_cap * WPART_PER_CAP, (double) last_fall, (double) last_drift,
-                    (double) last_stretch, (int) swrWeather_particleColor[0],
-                    (int) swrWeather_particleColor[1], (int) swrWeather_particleColor[2],
-                    (int) swrWeather_particleColor[3]);
-            fflush(hook_log);
-        }
-    }
     // Fade alpha: ramp to 0 over WPART_FADE_TIME while fading out (SNW->NSNW), full otherwise.
     if (g_weather_fading) {
         g_fade_alpha -= g_dt / WPART_FADE_TIME;
@@ -1111,10 +1084,6 @@ void swrPlayerHUD_SetupTrackOverlay_delta(int hudType, int weatherLevel) {
     if (name == nullptr)
         return;
     const int was_on = swrWeather_enabled;
-    const int cap = swrWeather_particleCap;
-    const float vx = swrWeather_velocityX, vy = swrWeather_velocityY, st = swrWeather_stretchFactor;
-    const uint8_t c[4] = {swrWeather_particleColor[0], swrWeather_particleColor[1],
-                          swrWeather_particleColor[2], swrWeather_particleColor[3]};
 
     swrWeather_particleCap = 60;
     swrWeather_velocityX = 50.0f;
@@ -1126,13 +1095,4 @@ void swrPlayerHUD_SetupTrackOverlay_delta(int hudType, int weatherLevel) {
     swrWeather_particleColor[3] = 40;
     if (!was_on)// (both tracks have rain already; just in case)
         swrWeather_Enable_delta();
-
-    if (hook_log != nullptr) {
-        fprintf(hook_log,
-                "[weather] %s rain set to Fire Mountain Rally's: on %d -> 1, cap %d -> 60, fall "
-                "%.1f -> 1000.0, "
-                "drift %.1f -> 50.0, stretch %.2f -> 7.00, rgba %d,%d,%d,%d -> 255,255,255,40\n",
-                name, was_on, cap, (double) vy, (double) vx, (double) st, c[0], c[1], c[2], c[3]);
-        fflush(hook_log);
-    }
 }

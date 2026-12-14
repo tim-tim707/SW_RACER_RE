@@ -33,6 +33,7 @@ extern FILE *hook_log;
 #include "../ui_transform.h"
 #include "../imgui_utils.h"// imgui_state cutscene-skip toggles + fast_restart (debug-menu toggles)
 #include "swrMain_smoothing.h"// smoothing_note_time_entry
+#include "minimap_delta.h"    // Updated Minimaps
 
 extern "C" void hook_function(const char *function_name, uint32_t original_address,
                               uint8_t *hook_address);
@@ -1092,9 +1093,18 @@ typedef void swrObjJdge_CycleHudMode_t(swrObjJdge *jdge);
 typedef void swrObjJdge_DrawRaceHUD_t(swrObjJdge *jdge);
 
 void swrObjJdge_DrawRaceHUD_delta(swrObjJdge *jdge) {
+    // Updated Minimaps: the close radar is replaced by the full-course map, so run the original as
+    // "off" (no radar; its fade-out hides the radar backing) and put the mode back after.
+    const bool full_course = minimap_full_course_active(jdge);
+    const int dot_start = numMiniMapPositions;
+    if (full_course)
+        jdge->hud_mode = swrObjJdge_HUDMODE_OFF;
     ui_hud_marker_mode = jdge->hud_mode;
     hook_call_original((swrObjJdge_DrawRaceHUD_t *) swrObjJdge_DrawRaceHUD_ADDR, jdge);
     ui_hud_marker_mode = -1;
+    if (full_course)
+        jdge->hud_mode = swrObjJdge_HUDMODE_MINIMAP_NEAR;
+    minimap_after_draw_race_hud(jdge, dot_start, full_course);
 }
 
 // 0x00462b20 -- swrObjJdge_UpdatePlayerHUD draws the per-player HUD (header bar, speedometer, engine
