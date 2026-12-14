@@ -670,9 +670,10 @@
           for (const t of tris) g.pre.get(key).set(t, pre);
         }
       }
+    // A trail with a "node" is already in the model (the edits' trailNodes place it): not added again.
     for (const side of ['R', 'L'])
       for (const p of (doc.effects && doc.effects.trails && doc.effects.trails[side]) || [])
-        if (p.pos && p.pos.length === 3 && p.pos.every(Number.isFinite))
+        if (!p.node && p.pos && p.pos.length === 3 && p.pos.every(Number.isFinite))
           trails.push({ side, pos: p.pos, scale: p.scale || [1, 1, 1] });
     return {
       groups: [...groups.values()],

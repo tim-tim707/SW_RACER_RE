@@ -1955,7 +1955,69 @@
         drawFx();
         markDirty();
       });
+      // An extra trail point that is already a node in the pod model (built earlier): its node key at [7].
+      const isCarriedTrail = (p) => typeof p[7] === 'string';
+      // The trails already in the model as extra trail points, for any not among them yet.
+      function addCarriedTrails() {
+        const F = state.fx;
+        if (!F || !state.carry?.trailNodes?.length) return;
+        const have = new Set(
+          [...F.pts.trail.R, ...F.pts.trail.L].filter(isCarriedTrail).map((p) => p[7].toLowerCase()),
+        );
+        for (const n of state.carry.trailNodes) {
+          const key = String(n.node),
+            side = n.side === 'L' ? 'L' : 'R';
+          if (have.has(key.toLowerCase()) || !Array.isArray(n.pos) || n.pos.length !== 3) continue;
+          const sc = (n.scale || [1, 1, 1]).slice(0, 3);
+          F.pts.trail[side].push([...n.pos.map(Number), 0, ...sc.map(Number), key]);
+        }
+        F.set.trail = true;
+      }
+      // The pod's per-nozzle glow / disc parts (right, left): the mod puts a nozzle flame on each one.
+      const NOZZLE_PARTS = { glow: { R: 0x2a, L: 0x1c }, disc: { R: 0x2b, L: 0x1d } };
+      // An export whose automatic nozzles are only the mod's one-per-engine fallback (none detected at the
+      // time it was made): the nozzles from the pod's own glow (else disc) meshes, as the mod finds them in
+      // game -- each mesh's box centre in its engine's frame, radius half its widest side. So the editor
+      // shows (and lets you remove) every flame the mod draws.
+      function fillNozzlesFromParts(json) {
+        const auto = json.fxAuto,
+          F = json.frames;
+        if (!auto || !F || json.nozzlesFromParts) return;
+        json.nozzlesFromParts = true;
+        for (const side of ['R', 'L']) {
+          if (!auto[side] || (auto[side].nozzle || []).length > 1) continue;
+          const frame = F[side === 'R' ? 'engineR' : 'engineL'];
+          if (!frame) continue;
+          const inv = invAffine(frame),
+            scale = Math.hypot(frame[0], frame[1], frame[2]) || 1;
+          for (const kind of ['glow', 'disc']) {
+            const pts = [];
+            for (const m of json.meshes || []) {
+              if (m.part !== NOZZLE_PARTS[kind][side] || !m.pos || m.pos.length < 3) continue;
+              const lo = [Infinity, Infinity, Infinity],
+                hi = [-Infinity, -Infinity, -Infinity];
+              for (let i = 0; i < m.pos.length; i += 3)
+                for (let j = 0; j < 3; j++) {
+                  lo[j] = Math.min(lo[j], m.pos[i + j]);
+                  hi[j] = Math.max(hi[j], m.pos[i + j]);
+                }
+              const c = xfPoint(
+                inv,
+                [0, 1, 2].map((j) => (lo[j] + hi[j]) / 2),
+              );
+              const r = (0.5 * Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])) / scale;
+              if (pts.some((q) => Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]) < r * 0.5)) continue; // the same nozzle again
+              pts.push([...c.map((v) => +v.toFixed(4)), +r.toFixed(4)]);
+            }
+            if (pts.length > 1) {
+              auto[side].nozzle = pts;
+              break;
+            }
+          }
+        }
+      }
       function fxInit(json) {
+        fillNozzlesFromParts(json);
         const auto = json.fxAuto || null;
         const copy = (k) => ({
           R: (auto?.R?.[k] || []).map((p) => p.slice()),
@@ -2076,6 +2138,42 @@
           }
         }
       }
+      // The mod's Pod FX smoke trails: one stream from every nozzle (the custom ones, else the automatic
+      // ones), starting a little behind it (pod_fx spawn_trail: 0.08 pod lengths back, puffs of radius
+      // 0.5 that spread as they drift). A faint grey cone each, so the editor shows what the game draws.
+      function drawSmokeTrails(F) {
+        const Fr = state.layout.frames;
+        const mid = scl(
+          add([Fr.engineR[12], Fr.engineR[13], Fr.engineR[14]], [Fr.engineL[12], Fr.engineL[13], Fr.engineL[14]]),
+          0.5,
+        );
+        const Lp = len(sub([Fr.cockpit[12], Fr.cockpit[13], Fr.cockpit[14]], mid)) || 10;
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0xb8bcc4,
+          transparent: true,
+          opacity: 0.22,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        let first = true;
+        for (const [side] of FX_SIDES) {
+          const f = fxFrame(side),
+            back = nrm([-f[4], -f[5], -f[6]]);
+          const noz = (F.set.nozzle ? F.pts.nozzle[side] : F.auto?.[side]?.nozzle) || [];
+          for (const p of noz) {
+            const start = add(fxToPod(side, p), scl(back, Lp * 0.08)),
+              length = Lp * 0.7;
+            const geo = new THREE.CylinderGeometry(0.2, 0.6, length, 16, 1, true);
+            const m = new THREE.Mesh(geo, first ? mat : mat.clone());
+            first = false;
+            m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(...back));
+            m.position.set(...add(start, scl(back, length / 2)));
+            m.raycast = () => {};
+            m.renderOrder = 8;
+            fxRoot.add(m);
+          }
+        }
+      }
       function drawFx() {
         for (const o of fxRoot.children) {
           o.geometry.dispose();
@@ -2128,6 +2226,7 @@
             }
         }
         if (F.light.set || F.showAuto) drawExhaustLight(F);
+        drawSmokeTrails(F);
         if (F.flame.set || F.set.nozzle || F.showAuto) drawNozzleFlames(F);
         // The overheat fire's drift: an arrow from each fire point along where its flames fly.
         if (F.set.gamefire || F.streak.set || F.showAuto) {
@@ -2288,6 +2387,13 @@
                 del.textContent = '✕';
                 del.style.padding = '2px 7px';
                 del.title = 'Remove this point';
+                if (k === 'trail' && isCarriedTrail(p)) {
+                  // Already a node in the model: it stays; its scale can hide it.
+                  del.disabled = true;
+                  del.title = 'This trail is part of the pod model (built earlier): set its scale to 0 to hide it';
+                  row.firstChild.title =
+                    'Built into the pod model earlier: move and scale it here; Build & install updates it';
+                }
                 del.onclick = () => {
                   F.pts[k][side].splice(i, 1);
                   F.moving = null;
@@ -2329,11 +2435,20 @@
                 // Mirrored the way the game mirrors its own engine offsets: in the engine's frame, x
                 // negated (both engines' frames face the same way). Mirroring through the pod frame instead
                 // would copy the engines' momentary height / wobble difference from the export.
+                // Trails built into the model keep their nodes: the left ones take the mirrored right ones in turn.
+                const keptL = k === 'trail' ? F.pts[k].L.filter(isCarriedTrail) : [];
                 F.pts[k].L = F.pts[k].R.map((p) => [-p[0], p[1], p[2], p[3] ?? 0, p[4] ?? 1, p[5] ?? 1, p[6] ?? 1]);
+                F.pts[k].L.forEach((p, i) => {
+                  if (keptL[i]) p[7] = keptL[i][7];
+                });
+                F.pts[k].L.push(...keptL.slice(F.pts[k].L.length));
                 F.moving = null;
               } else if (a === 'auto') {
+                // Trails built into the model stay (their scale can hide them).
                 for (const [side] of FX_SIDES)
-                  F.pts[k][side] = info.additive ? [] : (F.auto?.[side]?.[k] || []).map((p) => p.slice());
+                  F.pts[k][side] = info.additive
+                    ? F.pts[k][side].filter(isCarriedTrail)
+                    : (F.auto?.[side]?.[k] || []).map((p) => p.slice());
                 F.moving = null;
               }
               renderFx();
@@ -4107,6 +4222,12 @@
           }
         if (carried) {
           state.carry = { spinNodes: carried.spinNodes || [], trailNodes: carried.trailNodes || [] };
+          // Extra trails already in the model: the export caught them as fixed copies of the stock trail
+          // meshes. They are edited as extra trail points instead (drawn by the effects preview).
+          if (state.carry.trailNodes.length)
+            for (const m of state.meshes)
+              if (TRAIL_PARTS.R.includes(m.part) || TRAIL_PARTS.L.includes(m.part))
+                for (const o of [m.obj, m.overlay, m.grp]) if (o) unmirrorObject(o);
           const keep = { ...carried };
           delete keep.spinNodes;
           delete keep.trailNodes;
@@ -4166,12 +4287,26 @@
           const e = edited.get(String(n.node).toLowerCase());
           return e ? { ...n, rpm: num(e.rpm), axis: e.axis.map(num) } : n;
         };
+        // Extra trails already in the model: where their points are now (edited as extra trail points).
+        const pts = new Map();
+        for (const side of ['R', 'L'])
+          for (const p of state.fx?.pts?.trail?.[side] || [])
+            if (isCarriedTrail(p))
+              pts.set(p[7].toLowerCase(), {
+                side,
+                pos: p.slice(0, 3).map(num),
+                scale: [p[4] ?? 1, p[5] ?? 1, p[6] ?? 1].map(num),
+              });
+        const trail = (n) => {
+          const e = pts.get(String(n.node).toLowerCase());
+          return e ? { ...n, side: e.side, pos: e.pos, scale: e.scale } : n;
+        };
         return {
           spinNodes: (c.spinNodes || [])
             .map(spin)
             .filter((n) => +n.rpm)
             .map(moved),
-          trailNodes: (c.trailNodes || []).map(moved),
+          trailNodes: (c.trailNodes || []).map(trail).map(moved),
         };
       }
       // The in-game edits Build writes (pod_edits/<Pod>.json, also carried in the model): the full edits
@@ -4408,7 +4543,11 @@
                 FX_KINDS[k].radius
                   ? { pos, size: num(p[3] ?? 0), length: num(p[4] ?? 1), height: num(p[5] ?? 1), width: num(p[6] ?? 1) }
                   : FX_KINDS[k].scale
-                    ? { pos, scale: [p[4] ?? 1, p[5] ?? 1, p[6] ?? 1].map(num) }
+                    ? {
+                        pos,
+                        scale: [p[4] ?? 1, p[5] ?? 1, p[6] ?? 1].map(num),
+                        ...(isCarriedTrail(p) ? { node: p[7] } : {}),
+                      }
                     : { pos },
               );
             }
@@ -4632,11 +4771,12 @@
                 FX_KINDS[k].radius
                   ? [x, y, z, p.size ?? 0, pos1(p.length), pos1(p.height), pos1(p.width)]
                   : FX_KINDS[k].scale
-                    ? [x, y, z, 0, ...(p.scale || [1, 1, 1]).slice(0, 3)]
+                    ? [x, y, z, 0, ...(p.scale || [1, 1, 1]).slice(0, 3), ...(p.node ? [String(p.node)] : [])]
                     : [x, y, z, 0],
               );
             }
         }
+        addCarriedTrails();
         // The spin / hide groups.
         docGroups.forEach((dg, gi) => {
           const name = dg.name;
@@ -5122,7 +5262,7 @@
           );
           const extraCables =
             !!(state.layout && state.layout.extra) ||
-            !!(state.fx && (state.fx.pts.trail.R.length || state.fx.pts.trail.L.length)); // extra cables or trails
+            !!(state.fx && [...state.fx.pts.trail.R, ...state.fx.pts.trail.L].some((p) => !isCarriedTrail(p))); // extra cables or new trails
           let baked = null,
             note = '';
           buildReport('info', 'Building…');

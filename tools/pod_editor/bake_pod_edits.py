@@ -667,6 +667,7 @@ class Point(EditsModel):
 class Trail(EditsModel):
     pos: Vec3
     scale: Vec3 = (1.0, 1.0, 1.0)
+    node: Optional[str] = None  # already in the model (placed by the edits' trailNodes): not added again
 
 
 class Sides(EditsModel):
@@ -778,6 +779,8 @@ class BakeInput:
         if edits.effects is not None and edits.effects.trails is not None:
             for side in ('R', 'L'):
                 for t in getattr(edits.effects.trails, side):
+                    if t.node:
+                        continue
                     self.trails.append((side, tuple(t.pos), tuple(t.scale)))
 
 
