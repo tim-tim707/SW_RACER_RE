@@ -110,6 +110,7 @@ extern "C" {
 #include <Swr/swrViewport.h>
 #include <Swr/swrViewport.h>
 #include <Swr/swrEvent.h>
+#include <Swr/swrPlayerHUD.h>
 #include <Dss/sithMulti.h>
 #include <Dss/sithMessage.h>
 #include <Swr/swrMultiplayer.h>
@@ -2286,7 +2287,22 @@ static GLuint g_scale_resolve_depth = 0;
 static int g_scene_width = 0;
 static int g_scene_height = 0;
 
+// The 3D scene's framebuffer (multisampled, DEPTH_COMPONENT32 depth) and its size, for passes after
+// the scene that need its depth (rain splashes). 0 when there is none.
+unsigned int renderer_scene_depth_source(int *width, int *height) {
+    *width = g_scene_width;
+    *height = g_scene_height;
+    return default_framebuffer;
+}
+
+static void swrViewport_Render_Hook_inner(int x);
 void swrViewport_Render_Hook(int x) {
+    perf_section_begin(kPerfScene);
+    swrViewport_Render_Hook_inner(x);
+    perf_section_end(kPerfScene);
+}
+
+static void swrViewport_Render_Hook_inner(int x) {
     begin_texture_replacement();
     shadows_begin_viewport();
 
@@ -2596,9 +2612,12 @@ void swrViewport_Render_Hook(int x) {
     // before it is resolved to the window (in-race only).
     if ((uint32_t) root_node == (uint32_t) &someRootNode)
         camera_record(view_mat_corrected);// listener position for positional custom sounds
-    if (default_framebuffer != 0 && (uint32_t) root_node == (uint32_t) &someRootNode)
+    if (default_framebuffer != 0 && (uint32_t) root_node == (uint32_t) &someRootNode) {
+        perf_section_begin(kPerfShadows);
         shadows_render(proj_mat, view_mat_corrected, default_framebuffer, scene_width,
                        scene_height);
+        perf_section_end(kPerfShadows);
+    }
 
     // Energy binders on top of the shadowed / lit scene (see g_deferred_after_shadows).
     if (!g_deferred_after_shadows.empty()) {
@@ -2641,10 +2660,14 @@ void swrViewport_Render_Hook(int x) {
     // our particle sim + draw here so it composites over the scene, depth-tests against it, and our
     // GL state changes can't corrupt the scene render. TickAndDraw self-gates on whether the game
     // asked for weather this frame (it no-ops otherwise), so this is safe to call every viewport.
+    perf_section_begin(kPerfWeather);
     swrWeather_TickAndDraw(&proj_mat, &view_mat_corrected);
+    perf_section_end(kPerfWeather);
     // Pod FX (damage sparks/smoke/fire, ground dust, exhaust glow), drawn the same way (in-race only).
+    perf_section_begin(kPerfPodFx);
     pod_fx_tick_and_draw(&proj_mat, &view_mat_corrected,
                          (uint32_t) root_node == (uint32_t) &someRootNode);
+    perf_section_end(kPerfPodFx);
 
     if (imgui_state.enable_picking_texture_when_hovering) {
         // read hovered pixel -> 1-based index into this frame's pick list -> the exact mesh
@@ -3874,6 +3897,9 @@ extern "C" void init_renderer_hooks() {
     // weather off there bounds it to the active race so it can't bleed into the 3D menus afterward.
     hook_function("swrWeather_ResetParticles", (uint32_t) swrWeather_ResetParticles_ADDR,
                   (uint8_t *) swrWeather_ResetParticles_delta);
+    // Per-track rain overrides (Baroo Coast, Grabvine Gateway -> Fire Mountain Rally's rain).
+    hook_function("swrPlayerHUD_SetupTrackOverlay", (uint32_t) swrPlayerHUD_SetupTrackOverlay_ADDR,
+                  (uint8_t *) swrPlayerHUD_SetupTrackOverlay_delta);
 
     // 5+ laps in multiplayer: the MP lobby's host lap stepper was the only thing still capping the
     // count at 5 (the race itself shares the crash-safe single-player path above). Give it free-play

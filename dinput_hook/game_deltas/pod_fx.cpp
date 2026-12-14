@@ -180,6 +180,7 @@ namespace {
         float acc[6][4] = {};// spawn accumulators: spark, flame, smoke, (unused)
         float dust_acc = 0.0f, ember_acc = 0.0f;
         float trail_acc[2] = {};
+        float lod = 1.0f;// distance fade from the local pods: 1 = full effects, 0 = too far (none)
         float fire_acc[2] = {};
         float throttle = 0.0f;// smoothed exhaust intensity
         float moving = 0.0f;  // 0 = stopped .. 1 = under way (gates smoke)
@@ -364,13 +365,30 @@ namespace {
             if (!placed)
                 groups.push_back({n.first, 1});
         }
-        if (groups.size() < 2) {
-            out.push_back(e_pos);
-            return;
-        }
         mean = mul(mean, 1.0f / (float) noz.size());
         const rdVector3 fwd = norm(v3(e.vB));
         const rdVector3 ahead = mul(fwd, dot(sub(e_pos, mean), fwd));
+        if (groups.size() < 2) {
+            // Nozzles close together, so they all landed in one group. On one engine that's its
+            // centre; but when the side's transform sits between two engines (Ben Quadinaros: an
+            // upper and a lower one per side, closer than the grouping distance) that centre is
+            // empty space between them -- so put a spot on each nozzle, brought forward to the
+            // engine body, whenever the group's centre is clear of its nozzles.
+            const rdVector3 c = mul(groups[0].first, 1.0f / (float) groups[0].second);
+            float spread = 0.0f;
+            for (const auto &n: noz) {
+                const rdVector3 d = sub(n.first, c);
+                spread =
+                    std::max(spread, len(sub(d, mul(fwd, dot(d, fwd)))));// across the engine axis
+            }
+            if (spread < L * 0.06f) {
+                out.push_back(e_pos);
+                return;
+            }
+            for (const auto &n: noz)
+                out.push_back(add(n.first, ahead));
+            return;
+        }
         for (const auto &g: groups)
             out.push_back(add(mul(g.first, 1.0f / (float) g.second), ahead));
     }
@@ -663,9 +681,9 @@ namespace {
                 const rdVector3 seg_dir = norm(add(outward, mul(e_up, seg * 1.5f)));
                 const float flame_t = clampf((shown - 0.35f) / 0.65f, 0.0f, 1.0f);
 
-                fx.acc[i][0] += dt * s.sparks * 70.0f * std::pow(shown, 1.5f);
-                fx.acc[i][1] +=
-                    dt * s.flames * 55.0f * flame_t * (0.6f + 0.8f * frand());// uneven bursts
+                fx.acc[i][0] += dt * s.sparks * g_lod * 70.0f * std::pow(shown, 1.5f);
+                fx.acc[i][1] += dt * s.flames * g_lod * 55.0f * flame_t *
+                                (0.6f + 0.8f * frand());// uneven bursts
                 // Damage smoke keeps rising from the engine while stopped, thinly, and pours out
                 // faster the faster the pod goes.
                 fx.acc[i][2] += dt * s.smoke * g_lod * (0.2f + 0.8f * clampf(speed, 0.0f, 1.0f)) *
@@ -777,14 +795,14 @@ namespace {
                 // Ground under this engine: the game lays each engine's shadow flat on the ground.
                 const float ground = side == 0 ? r->shadowXf1.vD.z : r->shadowXf2.vD.z;
                 // Glow, flame and light only while the engines are under power (fade with it).
-                if (fx.accel > 0.02f) {
+                if (fx.accel > 0.02f && g_lod > 0.0f) {
                     for (size_t k = 0; k < points.size(); k++) {
                         ExhaustSprite sp;
                         sp.pos = points[k].first;
                         sp.dir = back;
                         sp.radius =
                             clampf(points[k].second, L * 0.012f, L * 0.09f) * s.size * nf[0];
-                        sp.intensity = fx.throttle * fx.accel;
+                        sp.intensity = fx.throttle * fx.accel * g_lod;
                         sp.flame_len = L * (0.06f + 0.26f * fx.throttle) * spread *
                                        s.exhaust_flame * nf[1] *
                                        (own_len && k < own_len->size() ? (*own_len)[k] : 1.0f);
@@ -981,7 +999,9 @@ namespace {
                     d = std::min(d, len(sub(v3(r->transform.vD), locals[k])));
                 g_lod = clampf((far_d - d) / (0.35f * far_d), 0.0f, 1.0f);
             }
-            tick_pod(r, g_pods[r], dt);
+            PodFx &fx = g_pods[r];
+            tick_pod(r, fx, dt);
+            fx.lod = g_lod;
         }
         g_lod = 1.0f;
     }
@@ -1337,6 +1357,12 @@ void main() {
         std::vector<BinderBeam> g_binder_beams;
         bool g_binder_beams_built = false;
 
+        // A pod's distance fade (see PodFx::lod); pods not ticked yet count as near.
+        float pod_lod(const swrRace *r) {
+            const auto it = g_pods.find(r);
+            return it == g_pods.end() ? 1.0f : it->second.lod;
+        }
+
         const std::vector<BinderBeam> &binder_beams() {
             if (g_binder_beams_built)
                 return g_binder_beams;
@@ -1608,7 +1634,10 @@ void main() {
             if (!project(bm.a, &ax, &ay, &awz, &avw) || !project(bm.b, &bx, &by, &bwz, &bvw) ||
                 !project(mid, &mx, &my, &mwz, &mvw))
                 continue;
-            const float fl = binder_flicker(bm, 6.0f) * s.binder_light * bm.share;
+            const float lod = pod_lod(bm.racer);
+            if (lod <= 0.0f)
+                continue;
+            const float fl = binder_flicker(bm, 6.0f) * s.binder_light * bm.share * lod;
             // Thickness across the beam: from the beam's own length, as the game scales the binder
             // mesh with the gap it spans (a short beam is a thin one). Matched to the pods with long
             // binders (beam ~0.55 x the cockpit distance, which these sizes were tuned on).
@@ -1844,11 +1873,13 @@ void main() {
                "How thick the engine smoke and smoke trails are.");
         slider("Smoke trail opacity", &s.trail_opacity, 0.0f, 4.0f, "%.2fx",
                "Opacity of the exhaust smoke trail only.");
-        slider("Effect distance", &s.fx_range, 0.1f, 1.0f, "%.2f",
-               "How far away effects are drawn, as a fraction of the track's fog distance. Pods "
-               "beyond it stop\n"
-               "emitting and effects fade out before it, so smoke doesn't show through culled "
-               "scenery.");
+        slider(
+            "Effect distance", &s.fx_range, 0.1f, 1.0f, "%.2f",
+            "How far away effects are drawn, as a fraction of the track's fog distance. Other pods "
+            "beyond it\n"
+            "show no smoke, dust, damage, exhaust or binder glow (or their lights), and effects "
+            "fade out\n"
+            "before it -- saves frame rate and keeps smoke from showing through culled scenery.");
         slider("Flame opacity", &s.flame_opacity, 0.0f, 2.0f, "%.2fx",
                "Lower = more see-through flames.");
 
@@ -2133,9 +2164,12 @@ void pod_fx_gather_lights(std::vector<SceneLight> &out) {
     // Energy binders: omni-directional point lights spread along each beam (a line of light),
     // flickering with the beam.
     for (const BinderBeam &bm: binder_beams()) {
+        const float lod = pod_lod(bm.racer);
+        if (lod <= 0.0f)
+            continue;
         const float seg = len(sub(bm.b, bm.a));
         const int count = std::max(2, std::min(5, (int) (seg / (bm.L * 0.3f)) + 1));
-        const float fl = binder_flicker(bm, 5.0f);
+        const float fl = binder_flicker(bm, 5.0f) * lod;
         for (int k = 0; k < count; k++) {
             const float t = (k + 0.5f) / (float) count;
             SceneLight l{};
@@ -2160,7 +2194,7 @@ void pod_fx_gather_lights(std::vector<SceneLight> &out) {
         if (it == g_pods.end())
             continue;
         const PodFx &fx = it->second;
-        if ((r->flags0 & swrObjTest_FLAG0_DEAD) != 0)
+        if ((r->flags0 & swrObjTest_FLAG0_DEAD) != 0 || fx.lod <= 0.0f)// dead, or too far away
             continue;
         const float L = pod_length(r);
 
@@ -2168,7 +2202,7 @@ void pod_fx_gather_lights(std::vector<SceneLight> &out) {
         // effects.exhaustLight edit sets where it lands (aim, pod lengths) and scales its reach / cone / power.
         float xl[4] = {0.7f, 1.0f, 1.0f, 1.0f};
         pod_edits_exhaust_light(pilot_of(r), xl);
-        const float ex = fx.throttle * fx.accel * s.exhaust_light * std::max(xl[3], 0.0f);
+        const float ex = fx.throttle * fx.accel * s.exhaust_light * std::max(xl[3], 0.0f) * fx.lod;
         if (s.exhaust && ex > 0.01f) {
             const bool boosting = (r->flags0 & swrObjTest_FLAG0_BOOSTING) != 0;
             for (int side = 0; side < 2; side++) {
@@ -2237,7 +2271,7 @@ void pod_fx_gather_lights(std::vector<SceneLight> &out) {
                     l.dir = {0, 0, 0};
                     l.r = 1.0f, l.g = 0.35f, l.b = 0.08f;
                     l.intensity =
-                        burn * s.flames * share *
+                        burn * s.flames * share * fx.lod *
                         (0.7f + 0.3f * std::sin(g_time * 19.0f + side + (float) c * 2.3f) *
                                     std::sin(g_time * 7.3f + side * 1.3f + (float) c));
                     l.radius = L * 0.9f;

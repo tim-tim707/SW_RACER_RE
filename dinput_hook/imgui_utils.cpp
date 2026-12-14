@@ -1,5 +1,8 @@
 #include "imgui_utils.h"
 #include "perf_stats.h"
+
+#include <cstdio>
+extern "C" FILE *hook_log;
 #include "debug_ui.h"
 #include "n64_shader.h"
 #include "config.h"
@@ -1049,7 +1052,7 @@ static void draw_fps_overlay() {
             const PerfStats &stats = perf_stats();
             const float frame_ms = 1000.0f / io.Framerate;
             const bool gpu_limited = stats.wait_ms > 0.25f * frame_ms;
-            char lines[6][96];
+            char lines[7 + kPerfSectionCount][96];
             snprintf(lines[0], sizeof(lines[0]), "CPU %.1f ms  wait %.1f ms", stats.cpu_ms,
                      stats.wait_ms);
             snprintf(lines[1], sizeof(lines[1]), "GPU %.1f ms", stats.gpu_ms);
@@ -1061,6 +1064,41 @@ static void draw_fps_overlay() {
                      gpu_limited ? (imgui_state.vsync ? "GPU or vsync" : "GPU") : "CPU");
             snprintf(lines[5], sizeof(lines[5]), "%.30s",
                      perf_gl_renderer());// fits the 200px column
+            // Per feature, CPU / GPU (whatever's left of the totals is the game's own scene).
+            static const char *const kSectionNames[kPerfSectionCount] = {
+                "shadows+lights", "weather",      "pod fx",
+                " rain depth",    " rain splash", "3D scene (all)"};
+            for (int s = 0; s < kPerfSectionCount; s++)
+                snprintf(lines[6 + s], sizeof(lines[6 + s]), "%s %.1f / %.1f ms", kSectionNames[s],
+                         stats.section_cpu_ms[s], stats.section_gpu_ms[s]);
+            // CPU outside the 3D scene: the game's own logic (physics, AI racers) + HUD/menus.
+            const float other_cpu = std::max(0.0f, stats.cpu_ms - stats.section_cpu_ms[kPerfScene]);
+            snprintf(lines[6 + kPerfSectionCount], sizeof(lines[0]), "game logic+HUD %.1f ms cpu",
+                     other_cpu);
+            // Also logged to hook.log every 2 s, so a run can be read back afterwards.
+            {
+                static double last_log = -1.0;
+                const double now = ImGui::GetTime();
+                if (hook_log != nullptr && now - last_log >= 2.0) {
+                    last_log = now;
+                    fprintf(hook_log,
+                            "[perf] %.0f fps  frame %.2f ms  CPU %.2f  wait %.2f  GPU %.2f  draws "
+                            "%d+%d HD  "
+                            "scene %.2f/%.2f  logic+HUD %.2f  "
+                            "shadows+lights %.2f/%.2f  weather %.2f/%.2f  podfx %.2f/%.2f  "
+                            "rain-depth %.2f  rain-splash %.2f "
+                            "(cpu/gpu ms; rain parts cpu)\n",
+                            io.Framerate, frame_ms, stats.cpu_ms, stats.wait_ms, stats.gpu_ms,
+                            stats.n64_draws, stats.hd_draws, stats.section_cpu_ms[kPerfScene],
+                            stats.section_gpu_ms[kPerfScene], other_cpu,
+                            stats.section_cpu_ms[kPerfShadows], stats.section_gpu_ms[kPerfShadows],
+                            stats.section_cpu_ms[kPerfWeather], stats.section_gpu_ms[kPerfWeather],
+                            stats.section_cpu_ms[kPerfPodFx], stats.section_gpu_ms[kPerfPodFx],
+                            stats.section_cpu_ms[kPerfRainDepth],
+                            stats.section_cpu_ms[kPerfRainSplash]);
+                    fflush(hook_log);
+                }
+            }
             const float small_size = ImGui::GetFontSize();
             for (const char *line: lines) {
                 const ImVec2 dim = font->CalcTextSizeA(small_size, FLT_MAX, 0.0f, line);
