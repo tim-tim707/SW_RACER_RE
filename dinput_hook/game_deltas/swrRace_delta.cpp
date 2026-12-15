@@ -458,11 +458,9 @@ static rdVector3 turn_in_frame(const rdMatrix44 &f, rdVector3 d, float rx, float
 }
 
 // An engine side's frame applied to a point of the pod editor's (that engine's own frame).
+// (On Ben Quadinaros, a point on a top engine follows that engine.)
 static rdVector3 engine_point(const swrRace *player, int side, const std::array<float, 4> &p) {
-    const rdMatrix44 &e = side == 0 ? player->engineXfR : player->engineXfL;
-    return {e.vD.x + e.vA.x * p[0] + e.vB.x * p[1] + e.vC.x * p[2],
-            e.vD.y + e.vA.y * p[0] + e.vB.y * p[1] + e.vC.y * p[2],
-            e.vD.z + e.vA.z * p[0] + e.vB.z * p[1] + e.vC.z * p[2]};
+    return pod_edits_engine_point(player, side, p.data());
 }
 static int pilot_of(const swrRace *player) {
     return (player && player->score_ptr && player->score_ptr->pilotId) ? *player->score_ptr->pilotId

@@ -316,7 +316,7 @@ namespace {
             const rdMatrix44 &e = engine_of(r, side);
             const float scale = len(v3(e.vA));
             for (const auto &p: *ed)
-                out.push_back({xf_point(e, {p[0], p[1], p[2]}), p[3] * scale});
+                out.push_back({pod_edits_engine_point(r, side, p.data()), p[3] * scale});
             return;
         }
         auto it = g_nozzles.find(r);
@@ -695,7 +695,7 @@ namespace {
                     if (edited && !edited->empty()) {
                         const auto &p =
                             (*edited)[(size_t) (frand() * edited->size()) % edited->size()];
-                        return add(xf_point(e, {p[0], p[1], p[2]}),
+                        return add(pod_edits_engine_point(r, left ? 1 : 0, p.data()),
                                    add(mul(e_fwd, frand_sym() * radius * 0.5f),
                                        mul(e_up, frand_sym() * radius * 0.35f)));
                     }
@@ -740,7 +740,7 @@ namespace {
             const bool dust_edited = edited_points(r, 2, 0) != nullptr;
             for (int side = 0; side < 2 && dust_edited; side++)
                 for (const auto &p: *edited_points(r, 2, side)) {
-                    rdVector3 w = xf_point(engine_of(r, side), {p[0], p[1], p[2]});
+                    rdVector3 w = pod_edits_engine_point(r, side, p.data());
                     w.z = fx.ground_pos.z;
                     dust_pts.push_back(w);
                 }

@@ -1790,10 +1790,6 @@ namespace {
         int side;
         float pos[3];
         float scale[3];
-        // On a four-engine pod: which engine on its side the trail sits on (0 = main, 1 = second
-        // pair, -1 = not decided yet), and its point in that engine's frame.
-        int engine = -1;
-        float local[3] = {};
     };
     std::vector<TrailNode> g_trail_nodes;
 
@@ -2139,6 +2135,85 @@ void pod_edits_extra_cable_values(int pilot, float cockpit[3], float engine[3]) 
     }
 }
 
+namespace {
+    // A four-engine pod's engines resting on the pod (pod space; a slow average, since the game
+    // sways the bottom pair and the mod may sway the top one): the pose the editor's export shows.
+    struct EngineRest {
+        rdMatrix44 bottom[2], top[2];
+        int pilot = -1;
+    };
+    std::unordered_map<const swrRace *, EngineRest> g_engine_rest;
+
+    bool four_engines(const swrRace *r) {
+        return r->partNodes != nullptr && r->partNodes[3] != nullptr && r->partNodes[4] != nullptr;
+    }
+}// namespace
+
+void pod_edits_track_engines(const swrRace *r) {
+    if (r == nullptr || !four_engines(r))
+        return;
+    rdMatrix44 inv_pod;
+    if (!invert_affine(r->transform, inv_pod))
+        return;
+    const int pilot = (r->score_ptr && r->score_ptr->pilotId) ? *r->score_ptr->pilotId : -1;
+    auto it = g_engine_rest.find(r);
+    const bool fresh = it == g_engine_rest.end() || it->second.pilot != pilot;
+    EngineRest &st = g_engine_rest[r];
+    st.pilot = pilot;
+    for (int side = 0; side < 2; side++) {
+        const rdMatrix44 b = mat_then(side == 0 ? r->engineXfR : r->engineXfL, inv_pod);
+        const rdMatrix44 t = mat_then(side == 0 ? r->engineXfR2 : r->engineXfL2, inv_pod);
+        if (fresh) {
+            st.bottom[side] = b, st.top[side] = t;
+            continue;
+        }
+        float *B = &st.bottom[side].vA.x;
+        float *T = &st.top[side].vA.x;
+        for (int k = 0; k < 16; k++) {
+            B[k] += ((&b.vA.x)[k] - B[k]) * 0.01f;
+            T[k] += ((&t.vA.x)[k] - T[k]) * 0.01f;
+        }
+    }
+}
+
+// Whether a point of the side's engine frame sits on that side's top engine (four-engine pods), and
+// if so its spot in the top engine's frame -- both from the engines' resting poses on the pod.
+static bool on_top_engine(const swrRace *r, int side, const float p[3], rdVector3 &top_local) {
+    if (!four_engines(r))
+        return false;
+    auto it = g_engine_rest.find(r);
+    if (it == g_engine_rest.end()) {
+        pod_edits_track_engines(r);
+        it = g_engine_rest.find(r);
+        if (it == g_engine_rest.end())
+            return false;
+    }
+    const EngineRest &st = it->second;
+    const rdVector4 &b = st.bottom[side].vD, &t = st.top[side].vD;
+    const float apart =
+        (t.x - b.x) * (t.x - b.x) + (t.y - b.y) * (t.y - b.y) + (t.z - b.z) * (t.z - b.z);
+    if (!(apart > 0.01f &&
+          apart < 400.0f))// the top engine not placed (e.g. the hangar's display pod)
+        return false;
+    const rdVector3 rp = xf_point(st.bottom[side], {p[0], p[1], p[2]});
+    const float db =
+        (rp.x - b.x) * (rp.x - b.x) + (rp.y - b.y) * (rp.y - b.y) + (rp.z - b.z) * (rp.z - b.z);
+    const float dt =
+        (rp.x - t.x) * (rp.x - t.x) + (rp.y - t.y) * (rp.y - t.y) + (rp.z - t.z) * (rp.z - t.z);
+    rdMatrix44 inv_top;
+    if (dt >= db || !invert_affine(st.top[side], inv_top))
+        return false;
+    top_local = xf_point(inv_top, rp);
+    return true;
+}
+
+rdVector3 pod_edits_engine_point(const swrRace *r, int side, const float p[3]) {
+    rdVector3 l;
+    if (on_top_engine(r, side, p, l))
+        return xf_point(side == 0 ? r->engineXfR2 : r->engineXfL2, l);
+    return xf_point(side == 0 ? r->engineXfR : r->engineXfL, {p[0], p[1], p[2]});
+}
+
 const std::vector<std::array<float, 4>> *pod_edits_fx_points(int pilot, int kind, int side) {
     if (kind < 0 || kind > 3 || side < 0 || side > 1)
         return nullptr;
@@ -2179,6 +2254,7 @@ const std::vector<float> *pod_edits_nozzle_widths(int pilot, int side) {
 void pod_edits_place_trails(swrRace *player) {
     if (player == nullptr || player->partNodes == nullptr)
         return;
+    pod_edits_track_engines(player);// the engines' resting poses (four-engine pods)
     typedef void(__cdecl * NodeSetTransform_t)(swrModel_NodeTransformed * node,
                                                const rdMatrix44 *m);
     const auto set_transform = (NodeSetTransform_t) swrModel_NodeSetTransform_ADDR;
@@ -2201,7 +2277,6 @@ void pod_edits_place_trails(swrRace *player) {
             set_transform(stock, &m);
         }
     }
-    const bool four = player->partNodes[3] && player->partNodes[4];
     for (TrailNode &t: g_trail_nodes) {
         swrModel_Node *stock = player->partNodes[0x43 + t.side];
         if (stock == nullptr || (const char *) stock < t.begin || (const char *) stock >= t.end)
@@ -2211,30 +2286,15 @@ void pod_edits_place_trails(swrRace *player) {
         const rdMatrix44 &e = t.side == 0 ? player->engineXfR : player->engineXfL;
         const rdMatrix44 &e2 = t.side == 0 ? player->engineXfR2 : player->engineXfL2;
         rdVector3 p = xf_point(e, {t.pos[0], t.pos[1], t.pos[2]});
-        if (four) {
-            // The trail follows the engine it sits on: the main one or the second pair's (which
-            // moves on its own). Decided once, from where the point sits the first time.
-            if (t.engine < 0) {
-                rdMatrix44 inv2;
-                const float d1 = (p.x - e.vD.x) * (p.x - e.vD.x) + (p.y - e.vD.y) * (p.y - e.vD.y) +
-                                 (p.z - e.vD.z) * (p.z - e.vD.z);
-                const float d2 = (p.x - e2.vD.x) * (p.x - e2.vD.x) +
-                                 (p.y - e2.vD.y) * (p.y - e2.vD.y) +
-                                 (p.z - e2.vD.z) * (p.z - e2.vD.z);
-                t.engine = 0;
-                if (d2 < d1 && invert_affine(e2, inv2)) {
-                    const rdVector3 l = xf_point(inv2, p);
-                    t.local[0] = l.x, t.local[1] = l.y, t.local[2] = l.z;
-                    t.engine = 1;
-                }
-            }
-            if (t.engine == 1) {
-                rdMatrix44 inv;
-                if (invert_affine(e, inv))
-                    m = mat_then(mat_then(m, inv),
-                                 e2);// the exhaust's orientation, carried by the second engine
-                p = xf_point(e2, {t.local[0], t.local[1], t.local[2]});
-            }
+        // The trail follows the engine it sits on: on Ben Quadinaros, the main one or the top one
+        // (which moves on its own).
+        rdVector3 top_local;
+        if (on_top_engine(player, t.side, t.pos, top_local)) {
+            rdMatrix44 inv;
+            if (invert_affine(e, inv))
+                m = mat_then(mat_then(m, inv),
+                             e2);// the exhaust's orientation, carried by the top engine
+            p = xf_point(e2, top_local);
         }
         m.vD.x = p.x;
         m.vD.y = p.y;

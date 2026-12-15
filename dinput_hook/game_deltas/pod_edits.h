@@ -173,3 +173,10 @@ void pod_edits_extra_cable_values(int pilot, float cockpit[3], float engine[3]);
 #include <vector>
 const std::vector<std::array<float, 4>> *pod_edits_fx_points(int pilot, int kind, int side);
 #endif
+
+// A point of the pod editor's effects (side's engine frame, as the editor writes them) in the world
+// this frame. On Ben Quadinaros a point that sits on one of his top engines (engineXfR2 / L2, which
+// move on their own) is carried by that top engine instead of the side's main one.
+rdVector3 pod_edits_engine_point(const swrRace *r, int side, const float p[3]);
+// Keeps the resting poses of a four-engine pod's engines up to date; call once per frame per racer.
+void pod_edits_track_engines(const swrRace *r);
