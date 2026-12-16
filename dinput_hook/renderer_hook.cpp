@@ -397,6 +397,8 @@ static bool texture_is_reflective(GLuint texture_handle) {
 bool g_weather_terrain_depth = false;
 
 bool g_pod_shadow_depth = false;
+// Set around a mesh too small on screen to cast a visible real-time shadow (see kPodShadowMinPx).
+static bool g_skip_shadow_capture = false;
 
 // partNodes[0x3d..0x40] of every live racer, rebuilt per traversal alongside pod_node_owners.
 static std::vector<const swrModel_Node *> g_pod_shadow_nodes;
@@ -1765,7 +1767,8 @@ void debug_render_mesh(const swrModel_Mesh *mesh, int light_index, int num_enabl
     // Real-time shadows: an opaque pod mesh (not its blob shadow) casts; its exhaust/glow parts
     // (role 1) and energy-binder parts (role 2) instead go into the screen mask the shadow pass
     // uses to give the exhaust a fixed look and leave the binders untouched.
-    if (g_shadow_caster_depth > 0 && !g_pod_shadow_depth && shadows_capture_active()) {
+    if (g_shadow_caster_depth > 0 && !g_pod_shadow_depth && !g_skip_shadow_capture &&
+        shadows_capture_active()) {
         // role 3: a pod cable (casts on the ground, not on pod surfaces)
         const int role = g_active_nozzle_tag == nullptr ? (g_active_cable_amplitude >= 0.0f ? 3 : 0)
                                                         : (g_active_nozzle_tag->kind == 4 ? 2 : 1);
@@ -1865,6 +1868,42 @@ void debug_render_mesh(const swrModel_Mesh *mesh, int light_index, int num_enabl
 static std::vector<const swrModel_Node *> g_trav_stack;
 static std::unordered_map<const swrModel_Node *, std::vector<const swrModel_Node *>> g_body_paths;
 static std::unordered_set<const swrModel_Node *> g_wreck_force;
+
+// Another racer's pod being drawn (nullptr outside one, and inside the local players' own pods).
+static const swrRace *g_remote_pod = nullptr;
+
+// Screen-size cull for other racers' pods. With ai_full_lod every AI pod is the full model, ~90
+// small meshes each, and a pack of them far down the track cost several ms of CPU (and doubled the
+// draw count) for pieces a pixel or two wide. A remote pod's mesh smaller on screen than
+// kPodMeshMinPx (radius, framebuffer pixels) isn't drawn; under kPodShadowMinPx it casts no
+// real-time shadow (its shadow would be as small).
+constexpr float kPodMeshMinPx = 0.375f;
+constexpr float kPodShadowMinPx = 1.5f;
+
+static float mesh_screen_radius_px(const swrModel_Mesh *mesh, const rdMatrix44 &proj_mat,
+                                   const rdMatrix44 &view_mat, const rdMatrix44 &model_mat) {
+    const float c[3] = {0.5f * (mesh->aabb[0] + mesh->aabb[3]),
+                        0.5f * (mesh->aabb[1] + mesh->aabb[4]),
+                        0.5f * (mesh->aabb[2] + mesh->aabb[5])};
+    const float e[3] = {mesh->aabb[3] - mesh->aabb[0], mesh->aabb[4] - mesh->aabb[1],
+                        mesh->aabb[5] - mesh->aabb[2]};
+    const float scale = sqrtf(model_mat.vA.x * model_mat.vA.x + model_mat.vA.y * model_mat.vA.y +
+                              model_mat.vA.z * model_mat.vA.z);
+    const float r = 0.5f * sqrtf(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]) * scale;
+    // world = local * model, view = world * view (row vectors)
+    const float w[3] = {
+        c[0] * model_mat.vA.x + c[1] * model_mat.vB.x + c[2] * model_mat.vC.x + model_mat.vD.x,
+        c[0] * model_mat.vA.y + c[1] * model_mat.vB.y + c[2] * model_mat.vC.y + model_mat.vD.y,
+        c[0] * model_mat.vA.z + c[1] * model_mat.vB.z + c[2] * model_mat.vC.z + model_mat.vD.z};
+    const float v[3] = {
+        w[0] * view_mat.vA.x + w[1] * view_mat.vB.x + w[2] * view_mat.vC.x + view_mat.vD.x,
+        w[0] * view_mat.vA.y + w[1] * view_mat.vB.y + w[2] * view_mat.vC.y + view_mat.vD.y,
+        w[0] * view_mat.vA.z + w[1] * view_mat.vB.z + w[2] * view_mat.vC.z + view_mat.vD.z};
+    const float d = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (d <= r || d < 1e-3f)
+        return 1e9f;// the camera is at / inside it
+    return r / d * fabsf(proj_mat.vB.y) * 0.5f * (float) swrDisplay_screenHeight;
+}
 
 void debug_render_node(const swrViewport &current_vp, const swrModel_Node *node, int light_index,
                        int num_enabled_lights, bool mirrored, const rdMatrix44 &proj_mat,
@@ -2042,6 +2081,9 @@ void debug_render_node(const swrViewport &current_vp, const swrModel_Node *node,
     const bool shadow_caster_root = root_owner != nullptr;
     if (shadow_caster_root)
         g_shadow_caster_depth++;
+    const swrRace *prev_remote_pod = g_remote_pod;
+    if (root_owner != nullptr)
+        g_remote_pod = local_pod_root ? nullptr : root_owner;
     const NozzleNodeTag *prev_nozzle_tag = g_active_nozzle_tag;
     if (const NozzleNodeTag *tag = find_nozzle_tag(node))
         g_active_nozzle_tag = tag;
@@ -2067,11 +2109,19 @@ void debug_render_node(const swrViewport &current_vp, const swrModel_Node *node,
         for (int i = 0; i < node->num_children; i++) {
             const std::optional<MODELID> model_id = find_model_id_for_node(node->children.nodes[i]);
             if (model_id.has_value()) {
+                float px = 1e9f;
+                if (g_remote_pod != nullptr && !g_pod_shadow_depth && !wreck_forced)
+                    px = mesh_screen_radius_px(node->children.meshes[i], *subtree_proj_mat,
+                                               view_mat, model_mat);
+                if (px < kPodMeshMinPx)
+                    continue;
+                g_skip_shadow_capture = px < kPodShadowMinPx;
                 PushDebugGroup(std::format("render mesh {}", modelid_cstr[model_id.value()]));
                 debug_render_mesh(node->children.meshes[i], light_index, num_enabled_lights,
                                   mirrored, *subtree_proj_mat, view_mat, model_mat,
                                   model_id.value());
                 PopDebugGroup();
+                g_skip_shadow_capture = false;
             }
         }
         PopDebugGroup();
@@ -2133,6 +2183,7 @@ void debug_render_node(const swrViewport &current_vp, const swrModel_Node *node,
     g_active_debug_part = prev_debug_part;
     if (shadow_caster_root)
         g_shadow_caster_depth--;
+    g_remote_pod = prev_remote_pod;
 }
 
 static void flush_deferred_translucent(std::vector<DeferredTranslucentMesh> &list, bool last) {
@@ -3352,7 +3403,9 @@ extern "C" void DrawTextEntries_delta(void) {
     draw_deferred_sprite_pass2();
     rdCache_Flush();
     minimap_draw_over_sprites();
+    minimap_text_pass_begin();
     hook_call_original(DrawTextEntries);
+    minimap_text_pass_end();
 }
 
 extern "C" void init_renderer_hooks() {
@@ -3944,6 +3997,7 @@ extern "C" void init_renderer_hooks() {
     // victory lap, injected at the HUD text flush so the lap/total-time text renders on top.
     hook_function("DrawTextEntries", (uint32_t) DrawTextEntries, (uint8_t *) DrawTextEntries_ADDR);
     hook_replace(DrawTextEntries, DrawTextEntries_delta);
+    minimap_install_hooks();
     hook_function("swrSprite_DrawSprites", (uint32_t) swrSprite_DrawSprites_ADDR,
                   (uint8_t *) swrSprite_DrawSprites_delta);
     hook_function("swrSprite_Draw", (uint32_t) swrSprite_Draw_ADDR,

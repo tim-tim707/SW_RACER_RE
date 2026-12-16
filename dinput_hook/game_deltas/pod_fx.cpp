@@ -141,13 +141,25 @@ namespace {
     int g_next = 0;
     float g_trail_budget = 1.0f;// smoke trail emission scale, eased down when the pool runs full
 
-    float g_lod = 1.0f; // emission scale of the pod being ticked (0 = too far away to emit)
-    float g_fade = 1.0f;// alpha scale of the particle being drawn (distance fade)
+    float g_lod = 1.0f;        // emission scale of the pod being ticked (0 = too far away to emit)
+    float g_lod_exhaust = 1.0f;// the same for its glow, sparks and damage fire (seen further)
+    float g_lod_smoke = 1.0f;// the same for its smoke trails and damage smoke (seen further still)
+    float g_fade = 1.0f;     // alpha scale of the particle being drawn (distance fade)
 
     // Distance at which effects are gone: a fraction of the track's fog end (view depth).
     float fx_far() {
         const float fog = (fogEnd > 100.0f && fogEnd < 1.0e6f) ? fogEnd : 3000.0f;
         return std::max(50.0f, fog * s.fx_range);
+    }
+    // Glow, smoke trails, sparks and damage fire/smoke reach further: twice the view depth (fog end),
+    // or twice the effect distance if that is set further. Dust and the pods' lights keep fx_far.
+    float fx_far_exhaust() {
+        const float fog = (fogEnd > 100.0f && fogEnd < 1.0e6f) ? fogEnd : 3000.0f;
+        return 2.0f * std::max(fx_far(), fog);
+    }
+    // Smoke (trails and damage smoke) reaches 20% further than that.
+    float fx_far_smoke() {
+        return 1.2f * fx_far_exhaust();
     }
 
     Particle &alloc() {
@@ -181,6 +193,7 @@ namespace {
         float dust_acc = 0.0f, ember_acc = 0.0f;
         float trail_acc[2] = {};
         float lod = 1.0f;// distance fade from the local pods: 1 = full effects, 0 = too far (none)
+        float lod_exhaust = 1.0f;// the same for glow, trails, sparks and damage (fx_far_exhaust)
         float fire_acc[2] = {};
         float throttle = 0.0f;// smoothed exhaust intensity
         float moving = 0.0f;  // 0 = stopped .. 1 = under way (gates smoke)
@@ -681,13 +694,13 @@ namespace {
                 const rdVector3 seg_dir = norm(add(outward, mul(e_up, seg * 1.5f)));
                 const float flame_t = clampf((shown - 0.35f) / 0.65f, 0.0f, 1.0f);
 
-                fx.acc[i][0] += dt * s.sparks * g_lod * 70.0f * std::pow(shown, 1.5f);
-                fx.acc[i][1] += dt * s.flames * g_lod * 55.0f * flame_t *
+                fx.acc[i][0] += dt * s.sparks * g_lod_exhaust * 70.0f * std::pow(shown, 1.5f);
+                fx.acc[i][1] += dt * s.flames * g_lod_exhaust * 55.0f * flame_t *
                                 (0.6f + 0.8f * frand());// uneven bursts
                 // Damage smoke keeps rising from the engine while stopped, thinly, and pours out
                 // faster the faster the pod goes.
-                fx.acc[i][2] += dt * s.smoke * g_lod * (0.2f + 0.8f * clampf(speed, 0.0f, 1.0f)) *
-                                (8.0f + 30.0f * shown);
+                fx.acc[i][2] += dt * s.smoke * g_lod_smoke *
+                                (0.2f + 0.8f * clampf(speed, 0.0f, 1.0f)) * (8.0f + 30.0f * shown);
                 // The pod editor's fire spots (this side's engine frame), when set, replace the spots
                 // on the engine bodies.
                 const auto *edited = edited_points(r, 1, left ? 1 : 0);
@@ -795,14 +808,14 @@ namespace {
                 // Ground under this engine: the game lays each engine's shadow flat on the ground.
                 const float ground = side == 0 ? r->shadowXf1.vD.z : r->shadowXf2.vD.z;
                 // Glow, flame and light only while the engines are under power (fade with it).
-                if (fx.accel > 0.02f && g_lod > 0.0f) {
+                if (fx.accel > 0.02f && g_lod_exhaust > 0.0f) {
                     for (size_t k = 0; k < points.size(); k++) {
                         ExhaustSprite sp;
                         sp.pos = points[k].first;
                         sp.dir = back;
                         sp.radius =
                             clampf(points[k].second, L * 0.012f, L * 0.09f) * s.size * nf[0];
-                        sp.intensity = fx.throttle * fx.accel * g_lod;
+                        sp.intensity = fx.throttle * fx.accel * g_lod_exhaust;
                         sp.flame_len = L * (0.06f + 0.26f * fx.throttle) * spread *
                                        s.exhaust_flame * nf[1] *
                                        (own_len && k < own_len->size() ? (*own_len)[k] : 1.0f);
@@ -824,7 +837,7 @@ namespace {
                 // rather than clumps, however fast the pod goes.
                 if (s.air_trails > 0.0f) {
                     fx.trail_acc[side] += dt * s.air_trails * moving * (local ? 1.0f : 0.4f) *
-                                          g_trail_budget * g_lod *
+                                          g_trail_budget * g_lod_smoke *
                                           (40.0f + 1400.0f * clampf(speed, 0.0f, 1.0f)) *
                                           (float) points.size() * spread;
                     const rdVector3 step = mul(fx.vel, dt);// how far the pod moved this frame
@@ -984,7 +997,7 @@ namespace {
             if (r != nullptr && (r->flags0 & swrObjTest_FLAG0_LOCAL) != 0)
                 locals[n_local++] = v3(r->transform.vD);
         }
-        const float far_d = fx_far();
+        const float far_d = fx_far(), far_x = fx_far_exhaust(), far_s = fx_far_smoke();
         for (int i = 0; i < n; i++) {
             swrRace *r = (swrRace *) swrEvent_GetItem(kEventTest, i);
             if (r == nullptr || r->partNodes == nullptr)// far-LOD pods have no engine parts
@@ -992,18 +1005,21 @@ namespace {
             const bool is_local = (r->flags0 & swrObjTest_FLAG0_LOCAL) != 0;
             if (!s.ai_pods && !is_local)
                 continue;
-            g_lod = 1.0f;
+            g_lod = g_lod_exhaust = g_lod_smoke = 1.0f;
             if (!is_local && n_local > 0) {
                 float d = 1.0e30f;
                 for (int k = 0; k < n_local; k++)
                     d = std::min(d, len(sub(v3(r->transform.vD), locals[k])));
                 g_lod = clampf((far_d - d) / (0.35f * far_d), 0.0f, 1.0f);
+                g_lod_exhaust = clampf((far_x - d) / (0.35f * far_x), 0.0f, 1.0f);
+                g_lod_smoke = clampf((far_s - d) / (0.35f * far_s), 0.0f, 1.0f);
             }
             PodFx &fx = g_pods[r];
             tick_pod(r, fx, dt);
             fx.lod = g_lod;
+            fx.lod_exhaust = g_lod_exhaust;
         }
-        g_lod = 1.0f;
+        g_lod = g_lod_exhaust = g_lod_smoke = 1.0f;
     }
 
     // ---- drawing ---------------------------------------------------------------------------
@@ -1466,7 +1482,7 @@ void main() {
 
     void draw() {
         const float focal = std::fabs(g_proj.vB.y) * 0.5f * (float) swrDisplay_screenHeight;
-        const float far_d = fx_far();
+        const float far_d = fx_far(), far_x = fx_far_exhaust(), far_s = fx_far_smoke();
         for (const Particle &p: g_parts) {
             if (!p.active)
                 continue;
@@ -1474,7 +1490,10 @@ void main() {
             if (!project(p.pos, &hx, &hy, &wz, &vw))
                 continue;
             // Fade out over the last stretch before the effect distance.
-            g_fade = clampf((far_d - vw) / (0.25f * far_d), 0.0f, 1.0f);
+            const float far_p = p.kind == kDust                          ? far_d
+                                : (p.kind == kTrail || p.kind == kSmoke) ? far_s
+                                                                         : far_x;
+            g_fade = clampf((far_p - vw) / (0.25f * far_p), 0.0f, 1.0f);
             if (g_fade <= 0.0f)
                 continue;
             const float f = p.age / p.life;

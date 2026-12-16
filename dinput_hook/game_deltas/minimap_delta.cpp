@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 extern "C" {
@@ -15,9 +16,11 @@ extern "C" {
 #include <Swr/swrText.h>
 #include <Swr/swrObj.h>
 #include <globals.h>
+void hook_function(const char *function_name, uint32_t original_address, uint8_t *hook_address);
 extern FILE *hook_log;
 }
 
+#include "../hook_helper.h"
 #include "../imgui_utils.h"// imgui_state.updated_minimaps
 #include "../ui_transform.h"// ui_enabled / ui_sprite_scale / ui_center_offset_px / ui_hud_marker_mode
 
@@ -33,14 +36,16 @@ extern FILE *hook_log;
 #define FULLMAP_X1 312.0f
 #define FULLMAP_Y0 64.0f // between the lap / position HUD and the speedometer at the right
 #define FULLMAP_Y1 154.0f// 90 tall
-#define ROAD_W 2.0f      // road width, design units
+#define ROAD_W 1.2f      // road width, design units
 // The radar's gradient backing (sprite 25): x 232..294.5 (the dots' centre 264 at x = 0), y 60..122.5.
 #define RADAR_BOX_X0 (-32.0f)
 #define RADAR_BOX_X1 30.5f
 #define RADAR_BOX_Y0 60.0f
 #define RADAR_BOX_Y1 122.5f
-#define FULLMAP_FLAG_DIM 0.225f// rival flag scale
-#define FULLMAP_PLAYER_DIM 0.3f// the player's own flag
+#define FULLMAP_FLAG_DIM 0.27f   // rival flag scale
+#define FULLMAP_PLAYER_DIM 0.36f // the player's own flag
+#define FULLMAP_NUMBER_SCALE 0.8f// position numbers, x the HUD text size
+#define FULLMAP_DIGIT_STEP 0.7f  // digit spacing in a two-digit number, x the glyph advance
 
 #define SPLINE_SAMPLES 12// line pieces per spline segment
 
@@ -50,6 +55,10 @@ typedef void(__cdecl *sprite_setdim_t)(short, float, float);
 typedef void(__cdecl *sprite_setvisible_t)(short, int);
 typedef void(__cdecl *sprite_setcolor_t)(short, int, int, int, int);
 typedef void(__cdecl *text_entry1_t)(int, int, int, int, int, int, char *);
+typedef int(__cdecl *add_minimap_dot_t)(char, short, short);
+// The game's minimap marker types (RenderMiniMapDotsAndCrosses): 0 road dot, 1 start mark (cyan
+// dot), 2 rival dot, 3 / 4 crosses.
+#define MINIMAP_DOT_START 1
 typedef float(__cdecl *pause_scroll_t)(void);
 
 struct Seg {
@@ -66,10 +75,9 @@ static float g_min_x, g_min_y, g_max_x, g_max_y;
 // until the next build: the game only runs DrawRaceHUD on logic ticks, and frames rendered between
 // ticks must show the same map (as the mod already does for the game's own HUD dots and text).
 static std::vector<Seg> g_frame_segs;
+
 static ULONGLONG g_frame_built_ms = 0;
 // Full map: start line as a short line across the track.
-static bool g_frame_has_start = false;
-static Seg g_frame_start;
 
 static bool g_frame_right_anchored = false;// full map: right-edge anchored like the gap strip
 static float g_frame_alpha = 0.0f;
@@ -253,6 +261,96 @@ static void build_radar(const swrObjJdge *jdge) {
     }
 }
 
+// The race positions' size. swrText_RenderString draws "~F" text at the half scale it reads from
+// 0x004ac64c; a slot set here is drawn at its own scale instead, every time it is drawn (the
+// fixed-timestep render can draw a tick's entries more than once) while it holds the same text.
+struct KeptScale {
+    float scale = 0.0f;
+    char text[16] = {};
+};
+static KeptScale g_kept_scale[128];
+static float *const kHalfScale = (float *) 0x004ac64c;
+static constexpr uintptr_t kRenderString = 0x0042ec50;// swrText_RenderString(char*)
+
+static void set_half_scale(float f) {
+    if (*kHalfScale == f)
+        return;
+    DWORD old;
+    if (VirtualProtect(kHalfScale, sizeof(float), PAGE_READWRITE, &old)) {
+        *kHalfScale = f;
+        VirtualProtect(kHalfScale, sizeof(float), old, &old);
+    }
+}
+
+static void text_entry1_scale(int slot, float scale) {
+    if (slot < 0 || slot >= 128 ||
+        strlen(swrTextEntries1Text[slot]) >= sizeof(g_kept_scale[0].text))
+        return;
+    g_kept_scale[slot].scale = scale;
+    strcpy(g_kept_scale[slot].text, swrTextEntries1Text[slot]);
+}
+
+static void text_entry1_scale_clear() {
+    for (KeptScale &k: g_kept_scale)
+        k.scale = 0.0f;
+}
+
+static void swrText_RenderString_delta(char *text) {
+    using RenderString = void (*)(char *);
+    const ptrdiff_t off = text - &swrTextEntries1Text[0][0];
+    if (off >= 0 && off < 128 * 128 && off % 128 == 0) {
+        const KeptScale &k = g_kept_scale[off / 128];
+        if (k.scale > 0.0f && strcmp(text, k.text) == 0) {
+            set_half_scale(k.scale);
+            hook_call_original((RenderString) kRenderString, text);
+            set_half_scale(0.5f);
+            return;
+        }
+    }
+    hook_call_original((RenderString) kRenderString, text);
+}
+
+void minimap_install_hooks(void) {
+    hook_function("swrText_RenderString", (uint32_t) kRenderString,
+                  (uint8_t *) swrText_RenderString_delta);
+}
+
+// Horizontal advance (design units) of a digit in font 4, the race-position font.
+static float digit_advance(char c) {
+    const uint8_t *font = *(const uint8_t *const *) (0x00e99720 + 4 * 4);
+    if (font == nullptr)
+        return 8.0f;
+    const uint8_t first = font[0x5a], last = font[0x5b];
+    const uint8_t *table = *(const uint8_t *const *) (font + 0x5c);
+    if (table == nullptr || (uint8_t) c < first || (uint8_t) c > last)
+        return 8.0f;
+    const short a = *(const short *) (table + ((uint8_t) c - first) * 16 + 0x02);
+    return a > 0 && a < 64 ? (float) a : 8.0f;
+}
+
+// A race position at (x, y): FULLMAP_NUMBER_SCALE of the HUD text size ("~F" text, drawn at a size
+// set per entry: text_entry1_scale), each digit its own entry, closer together than the font spaces
+// them. That size scales the position too, so it is stored divided by it.
+static void place_number(float x, float y, int position, bool me) {
+    const float k = FULLMAP_NUMBER_SCALE;
+    char digits[16];
+    snprintf(digits, sizeof(digits), "%d", position);
+    for (const char *d = digits; *d; d++) {
+        char buf[16];
+        snprintf(buf, sizeof(buf), "~F4~s%c", *d);
+        const int before = swrTextEntries1Count;
+        ((text_entry1_t) swrText_CreateTextEntry1_ADDR)((int) lroundf(x), (int) lroundf(y), -1, -1,
+                                                        me ? 0 : -1, -1, buf);
+        if (swrTextEntries1Count == before + 1 && before < 128) {
+            short *pos = swrTextEntries1Pos[before];
+            pos[0] = (short) lroundf((float) pos[0] / k);
+            pos[1] = (short) lroundf((float) pos[1] / k);
+            text_entry1_scale(before, k);
+        }
+        x += digit_advance(*d) * k * FULLMAP_DIGIT_STEP;
+    }
+}
+
 static void build_full_course(const swrObjJdge *jdge) {
     const bool mirror = (GameSettingFlags & 0x4000) != 0;
     const float w = std::max(g_max_x - g_min_x, 1.0f), h = std::max(g_max_y - g_min_y, 1.0f);
@@ -270,8 +368,10 @@ static void build_full_course(const swrObjJdge *jdge) {
         map(s.x1, s.y1, d.x1, d.y1);
         g_frame_segs.push_back(d);
     }
-    // Start line: across the track along the start matrix's x axis (where the game puts its start
-    // marks), 6 design units long.
+    // Start line: the game's own start marks (cyan dots, as on the radar), across the track along
+    // the start matrix's x axis, 6 design units long. Queued like the radar's, so they are drawn by
+    // the game's marker pass: right-anchored here by hand (that pass draws at plain design x * scale),
+    // and raised one glyph height (the pass draws a marker's glyph one height below its point).
     {
         float sx0, sy0, sx1, sy1;
         const rdMatrix44 &st = jdge->unk80_mat;
@@ -284,8 +384,20 @@ static void build_full_course(const swrObjJdge *jdge) {
         if (l > 1e-6f) {
             ex = ex / l * 3.0f;
             ey = ey / l * 3.0f;
-            g_frame_start = {cx0 - ex, cy0 - ey, cx0 + ex, cy0 + ey};
-            g_frame_has_start = true;
+            const float shift = ui_enabled() && ui_sprite_scale() > 0.0f
+                                    ? 2.0f * ui_center_offset_px() / ui_sprite_scale()
+                                    : 0.0f;
+            const float lift = radar_glyph_height();
+            short last_x = -32768, last_y = -32768;
+            for (int k = 0; k <= 6; k++) {
+                const float t = (float) k / 6.0f * 2.0f - 1.0f;
+                const short x = (short) lroundf(cx0 + ex * t + shift),
+                            y = (short) lroundf(cy0 + ey * t - lift);
+                if (x == last_x && y == last_y)
+                    continue;
+                ((add_minimap_dot_t) AddDotToMiniMap_ADDR)(MINIMAP_DOT_START, x, y);
+                last_x = x, last_y = y;
+            }
         }
     }
 
@@ -321,19 +433,14 @@ static void build_full_course(const swrObjJdge *jdge) {
         set_color(id, 0xff, 0xff, 0xff, me ? 0xff : 0xe0);
         // Race position just right of the flag (yellow for the player, white for rivals, as the
         // gap-arrow markers number them).
-        if ((short) s->results_P1_Position > 0) {
-            char buf[16];
-            snprintf(buf, sizeof(buf), "~f4~s%d", (int) (short) s->results_P1_Position);
-            ((text_entry1_t) swrText_CreateTextEntry1_ADDR)(
-                (int) lroundf(x + fw + 1.0f), (int) lroundf(y), -1, -1, me ? 0 : -1, -1, buf);
-        }
+        if ((short) s->results_P1_Position > 0)
+            place_number(x + fw + 1.0f, y, (int) (short) s->results_P1_Position, me);
     }
     ui_hud_marker_mode = -1;
 }
 
 void minimap_after_draw_race_hud(swrObjJdge *jdge, int dot_start, bool full_course) {
     g_frame_segs.clear();
-    g_frame_has_start = false;
     g_frame_valid = false;
     g_frame_built_ms = GetTickCount64();
     if (!updated_minimaps_on() || jdge == nullptr || jdge->unk2c_spline == nullptr)
@@ -344,6 +451,7 @@ void minimap_after_draw_race_hud(swrObjJdge *jdge, int dot_start, bool full_cour
     if (g_world.empty())
         return;
     if (full_course) {
+        text_entry1_scale_clear();
         build_full_course(jdge);
         g_frame_right_anchored = true;
         g_frame_alpha = 1.0f;
@@ -463,19 +571,39 @@ static bool ensure_program() {
 
 // The road is drawn as coverage into its own target with max blending, then laid over the HUD in one
 // colour: so a see-through road stays evenly see-through where its pieces overlap (joins, crossings).
-static GLuint g_cov_fbo = 0, g_cov_tex = 0;
-static int g_cov_w = 0, g_cov_h = 0;
+// A screen-sized coverage target: the radar's (redrawn every frame, as it turns) and the full
+// map's (drawn once and kept: the course doesn't change during a race).
+struct CoverageTarget {
+    GLuint fbo = 0, tex = 0;
+    int w = 0, h = 0;
+};
+static CoverageTarget g_radar_cov, g_full_cov;
+// What the full map's kept coverage was drawn from; redrawn when any of it changes.
+struct FullMapKey {
+    size_t segs = 0;
+    double sum = 0.0;
+    float s = 0.0f, W = 0.0f, H = 0.0f, offset = 0.0f;
+    int vw = 0, vh = 0;
+    bool operator==(const FullMapKey &o) const {
+        return segs == o.segs && sum == o.sum && s == o.s && W == o.W && H == o.H &&
+               offset == o.offset && vw == o.vw && vh == o.vh;
+    }
+};
+static FullMapKey g_full_key;
+static bool g_full_drawn = false;
 
-static bool ensure_coverage_target(int w, int h) {
-    if (g_cov_fbo != 0 && g_cov_w == w && g_cov_h == h)
+static bool ensure_coverage_target(CoverageTarget &t, int w, int h) {
+    if (t.fbo != 0 && t.w == w && t.h == h)
         return true;
-    if (g_cov_tex == 0)
-        glGenTextures(1, &g_cov_tex);
-    if (g_cov_fbo == 0)
-        glGenFramebuffers(1, &g_cov_fbo);
+    if (&t == &g_full_cov)
+        g_full_drawn = false;
+    if (t.tex == 0)
+        glGenTextures(1, &t.tex);
+    if (t.fbo == 0)
+        glGenFramebuffers(1, &t.fbo);
     GLint prev_tex = 0;
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev_tex);
-    glBindTexture(GL_TEXTURE_2D, g_cov_tex);
+    glBindTexture(GL_TEXTURE_2D, t.tex);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -484,14 +612,14 @@ static bool ensure_coverage_target(int w, int h) {
     glBindTexture(GL_TEXTURE_2D, (GLuint) prev_tex);
     GLint prev_fbo = 0;
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &prev_fbo);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_cov_fbo);
-    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g_cov_tex, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, t.fbo);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.tex, 0);
     const bool ok = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint) prev_fbo);
     if (!ok)
         return false;
-    g_cov_w = w;
-    g_cov_h = h;
+    t.w = w;
+    t.h = h;
     return true;
 }
 
@@ -513,28 +641,6 @@ static void push_quad(float ax, float ay, float bx, float by, float cx, float cy
     push_vertex(ax, ay, ca);
     push_vertex(cx, cy, cc);
     push_vertex(dx, dy, cd);
-}
-
-// A pixel-space line of width w, solid along its centre and fading to clear at both edges (two
-// quads: edge -> centre -> edge), stretched a little past each end so pieces join cleanly.
-static void push_line(float x0, float y0, float x1, float y1, float w, const float c[4]) {
-    float dx = x1 - x0, dy = y1 - y0;
-    const float l = sqrtf(dx * dx + dy * dy);
-    if (l < 1e-4f)
-        return;
-    dx /= l;
-    dy /= l;
-    const float h = w * 0.5f;
-    x0 -= dx * h * 0.5f;
-    y0 -= dy * h * 0.5f;
-    x1 += dx * h * 0.5f;
-    y1 += dy * h * 0.5f;
-    const float nx = -dy * h, ny = dx * h;
-    const float e[4] = {c[0], c[1], c[2], 0.0f};
-    for (int side = -1; side <= 1; side += 2) {
-        const float ox = nx * side, oy = ny * side;
-        push_quad(x0, y0, x1, y1, x1 + ox, y1 + oy, x0 + ox, y0 + oy, c, c, e, e);
-    }
 }
 
 // Road coverage (white, alpha = coverage): a solid band of half-width h with a 1 px soft rim.
@@ -630,7 +736,7 @@ static void minimap_draw_layer(int layer) {
     }
     const bool full_map = g_frame_backing;
     const bool draw_course = full_map ? layer == 0 : layer == 1;
-    if (!draw_course && !(layer == 1 && g_frame_has_start))
+    if (!draw_course)
         return;
     if (!ensure_program())
         return;
@@ -679,7 +785,8 @@ static void minimap_draw_layer(int layer) {
         upload_and_draw();
     }
 
-    if (draw_course && vp[2] > 0 && vp[3] > 0 && ensure_coverage_target(vp[2], vp[3])) {
+    CoverageTarget &cov = full_map ? g_full_cov : g_radar_cov;
+    if (draw_course && vp[2] > 0 && vp[3] > 0 && ensure_coverage_target(cov, vp[2], vp[3])) {
         // The area the road may cover: the full map's box, or the radar's square (cropped there).
         float rx0, ry0, rx1, ry1;
         if (full_map) {
@@ -694,9 +801,23 @@ static void minimap_draw_layer(int layer) {
                   sx1 = std::min(vp[2], (int) ceilf(rx1 / W * vp[2]));
         const int sy0 = std::max(0, (int) floorf((H - ry1) / H * vp[3])),
                   sy1 = std::min(vp[3], (int) ceilf((H - ry0) / H * vp[3]));
-        if (sx1 > sx0 && sy1 > sy0) {
+        // The full map's course is the same every frame: its coverage is drawn once and kept until
+        // the course, the screen or the HUD scale changes. (Thousands of road pieces -- redrawing
+        // them every frame cost a lot of frame rate.)
+        bool redraw = true;
+        if (full_map) {
+            FullMapKey key;
+            key.segs = g_frame_segs.size();
+            for (const Seg &sg: g_frame_segs)
+                key.sum += (double) sg.x0 + 3.0 * sg.y0 + 5.0 * sg.x1 + 7.0 * sg.y1;
+            key.s = s, key.W = W, key.H = H, key.vw = vp[2], key.vh = vp[3];
+            key.offset = ui_enabled() ? ui_center_offset_px() : 0.0f;
+            redraw = !g_full_drawn || !(key == g_full_key);
+            g_full_key = key;
+        }
+        if (sx1 > sx0 && sy1 > sy0 && redraw) {
             // Coverage pass.
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_cov_fbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, cov.fbo);
             glViewport(0, 0, vp[2], vp[3]);
             glEnable(GL_SCISSOR_TEST);
             glScissor(sx0, sy0, sx1 - sx0, sy1 - sy0);
@@ -711,11 +832,16 @@ static void minimap_draw_layer(int layer) {
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint) prev_fbo);
             glViewport(vp[0], vp[1], vp[2], vp[3]);
+            glDisable(GL_SCISSOR_TEST);
+            if (full_map)
+                g_full_drawn = true;
+        }
+        if (sx1 > sx0 && sy1 > sy0) {
             // Lay it over the HUD: the radar's road green, a little see-through, flickering.
             glUseProgram(g_tex_prog);
             glActiveTexture(GL_TEXTURE0);
             glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev_tex);
-            glBindTexture(GL_TEXTURE_2D, g_cov_tex);
+            glBindTexture(GL_TEXTURE_2D, cov.tex);
             glUniform1i(g_tex_u_tex, 0);
             glUniform4f(g_tex_u_color, 0.0f, 1.0f, 0.0f, 0.75f * road_flicker() * a);
             const float zero[4] = {0, 0, 0, 0};
@@ -726,16 +852,6 @@ static void minimap_draw_layer(int layer) {
             glUseProgram(g_prog);
             glDisable(GL_SCISSOR_TEST);
         }
-    }
-
-    if (layer == 1 && g_frame_has_start) {
-        const float start_c[4] = {0.0f, 1.0f, 1.0f, a};// the game's start-line cyan
-        float x0, y0, x1, y1;
-        design_to_px(g_frame_start.x0, g_frame_start.y0, g_frame_right_anchored, x0, y0);
-        design_to_px(g_frame_start.x1, g_frame_start.y1, g_frame_right_anchored, x1, y1);
-        g_verts.clear();
-        push_line(x0, y0, x1, y1, std::max(2.0f, 1.2f * s) * 2.0f, start_c);
-        upload_and_draw();
     }
 
     glBindBuffer(GL_ARRAY_BUFFER, (GLuint) prev_vbo);
@@ -762,4 +878,33 @@ void minimap_draw_under_sprites(void) {
 
 void minimap_draw_over_sprites(void) {
     minimap_draw_layer(1);
+}
+
+// Whether this frame shows the full map (built recently, or held through the pause menu).
+static bool full_map_showing() {
+    if (!g_frame_valid || !g_frame_backing || !updated_minimaps_on())
+        return false;
+    const bool paused = ((pause_scroll_t) GetPauseMenuScrollInOut_ADDR)() > 0.0f;
+    return paused || GetTickCount64() - g_frame_built_ms <= 300;
+}
+
+// The full map's start marks are the game's marker dots, which its marker pass draws at miniMapAlpha
+// -- the radar's fade, at 0 while the full map replaces the radar. Raised to 1 for that pass only:
+// the game also shows the radar's gradient backing whenever it is above 0.
+static bool g_alpha_held = false;
+static float g_alpha_game = 0.0f;
+
+void minimap_text_pass_begin(void) {
+    if (g_alpha_held || !full_map_showing())
+        return;
+    g_alpha_game = miniMapAlpha;
+    miniMapAlpha = 1.0f;
+    g_alpha_held = true;
+}
+
+void minimap_text_pass_end(void) {
+    if (!g_alpha_held)
+        return;
+    miniMapAlpha = g_alpha_game;
+    g_alpha_held = false;
 }

@@ -19,5 +19,11 @@ void minimap_after_draw_race_hud(swrObjJdge *jdge, int dot_start, bool full_cour
 // Just before the game's HUD sprites: the full map's box and course (its flags draw on top).
 void minimap_draw_under_sprites(void);
 // Just after them, before the HUD text: the radar's lines and markers (over its gradient backing, as
-// the game's own radar dots are), the full map's start line.
+// the game's own radar dots are).
 void minimap_draw_over_sprites(void);
+// Around the game's HUD text + marker pass (DrawTextEntries): lets its marker dots show the full
+// map's start marks.
+// Hooks swrText_RenderString, for the race positions' own text size. Before init_hooks.
+void minimap_install_hooks(void);
+void minimap_text_pass_begin(void);
+void minimap_text_pass_end(void);
