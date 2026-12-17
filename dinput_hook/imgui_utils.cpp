@@ -1,5 +1,8 @@
 #include "imgui_utils.h"
 #include "perf_stats.h"
+
+#include <cstdio>
+extern "C" FILE *hook_log;
 #include "debug_ui.h"
 #include "n64_shader.h"
 #include "config.h"
@@ -34,6 +37,12 @@
 #include "game_deltas/tracks_delta.h"
 #include "game_deltas/swrMain_delta.h"
 #include "game_deltas/swrMain_smoothing.h"
+#include "game_deltas/pod_motion.h"
+#include "game_deltas/pod_fx.h"
+#include "game_deltas/pod_edits.h"
+#include "game_deltas/pod_wreck.h"
+#include "shadows.h"
+#include "game_deltas/swrRace_delta.h"      // swrRace_tractionDtCorrect
 #include "game_deltas/swrGamepadNav_delta.h"// XInput pad snapshot for input diagnostics
 #include "game_deltas/swrObjJdge_delta.h"
 #include "game_deltas/swrModel_delta.h"// mod_hd_font
@@ -222,7 +231,8 @@ void read_settings_ini() {
     }
 
     imgui_state.tex_mag_filter = config::get_int("settings", "tex_mag_filter", TEX_MAG_FAITHFUL);
-    if (imgui_state.tex_mag_filter < TEX_MAG_FAITHFUL || imgui_state.tex_mag_filter > TEX_MAG_LINEAR)
+    if (imgui_state.tex_mag_filter < TEX_MAG_FAITHFUL ||
+        imgui_state.tex_mag_filter > TEX_MAG_LINEAR)
         imgui_state.tex_mag_filter = TEX_MAG_FAITHFUL;
 
     const float alpha_cutoff = config::get_float("settings", "alpha_cutoff", 0.5f);
@@ -249,8 +259,7 @@ void read_settings_ini() {
 
     // Millisecond precision on every displayed time (default on). Lives in the times delta.
     g_time_show_millis = config::get_int("settings", "time_show_millis", 1) != 0;
-    imgui_state.enable_weather =
-        config::get_int("settings", "enable_weather", 1);
+    imgui_state.enable_weather = config::get_int("settings", "enable_weather", 1);
 
     imgui_state.ui_resolution_independent =
         config::get_int("settings", "ui_resolution_independent", 1) != 0;
@@ -259,10 +268,15 @@ void read_settings_ini() {
 
     imgui_state.mp_disable_collision = config::get_int("settings", "mp_disable_collision", 1);
 
-    swr_fixedTimestep = config::get_int("settings", "fixed_timestep", 0) != 0;
+    swr_fixedTimestep = config::get_int("settings", "fixed_timestep", 1) != 0;
     const float fixed_hz = config::get_float("settings", "fixed_timestep_hz", 60.0f);
     swr_fixedTimestepHz = (fixed_hz >= 20.0f && fixed_hz <= 120.0f) ? fixed_hz : 60.0f;
     swr_fixedTimestepSplitRng = config::get_int("settings", "fixed_timestep_split_rng", 1) != 0;
+    swrRace_tractionDtCorrect = config::get_int("settings", "traction_dt_correct", 1) != 0;
+    {
+        const float ref = config::get_float("settings", "traction_reference_hz", 60.0f);
+        swrRace_tractionReferenceHz = (ref >= 20.0f && ref <= 120.0f) ? ref : 60.0f;
+    }
     swr_fixedTimestepSmoothing = config::get_int("settings", "fixed_timestep_smoothing", 1) != 0;
     const float prediction = config::get_float("settings", "fixed_timestep_prediction", 0.0f);
     swr_fixedTimestepPrediction = (prediction >= 0.0f && prediction <= 1.0f) ? prediction : 0.0f;
@@ -336,6 +350,7 @@ void read_settings_ini() {
     audio_mix_LoadSettings();
 
     imgui_state.show_pod_names = config::get_int("settings", "show_pod_names", 1);
+    imgui_state.updated_minimaps = config::get_int("settings", "updated_minimaps", 0) != 0;
 
     imgui_state.show_collision = config::get_int("settings", "show_collision", 0);
     imgui_state.show_triggers = config::get_int("settings", "show_triggers", 0);
@@ -344,28 +359,18 @@ void read_settings_ini() {
     const float collision_opacity = config::get_float("settings", "collision_opacity", 0.35f);
     imgui_state.collision_opacity =
         (collision_opacity >= 0.0f && collision_opacity <= 1.0f) ? collision_opacity : 0.35f;
-    imgui_state.skip_intro_fmv =
-        config::get_int("settings", "skip_intro_fmv", 0);
-    imgui_state.skip_cantina_intro =
-        config::get_int("settings", "skip_cantina_intro", 0);
-    imgui_state.skip_taunt =
-        config::get_int("settings", "skip_taunt", 0);
-    imgui_state.skip_prerace_cinematic =
-        config::get_int("settings", "skip_prerace_cinematic", 0);
-    imgui_state.skip_prerace_camera =
-        config::get_int("settings", "skip_prerace_camera", 0);
-    imgui_state.skip_results =
-        config::get_int("settings", "skip_results", 0);
-    imgui_state.skip_circuit_winner =
-        config::get_int("settings", "skip_circuit_winner", 0);
-    imgui_state.skip_credits =
-        config::get_int("settings", "skip_credits", 0);
+    imgui_state.skip_intro_fmv = config::get_int("settings", "skip_intro_fmv", 0);
+    imgui_state.skip_cantina_intro = config::get_int("settings", "skip_cantina_intro", 0);
+    imgui_state.skip_taunt = config::get_int("settings", "skip_taunt", 0);
+    imgui_state.skip_prerace_cinematic = config::get_int("settings", "skip_prerace_cinematic", 0);
+    imgui_state.skip_prerace_camera = config::get_int("settings", "skip_prerace_camera", 0);
+    imgui_state.skip_results = config::get_int("settings", "skip_results", 0);
+    imgui_state.skip_circuit_winner = config::get_int("settings", "skip_circuit_winner", 0);
+    imgui_state.skip_credits = config::get_int("settings", "skip_credits", 0);
     imgui_state.restore_prerace_track_sweep =
         config::get_int("settings", "restore_prerace_track_sweep", 1);
-    imgui_state.restore_screen_fades =
-        config::get_int("settings", "restore_screen_fades", 1);
-    imgui_state.cinematic_letterbox =
-        config::get_int("settings", "cinematic_letterbox", 1);
+    imgui_state.restore_screen_fades = config::get_int("settings", "restore_screen_fades", 1);
+    imgui_state.cinematic_letterbox = config::get_int("settings", "cinematic_letterbox", 1);
     imgui_state.cursor_use_game_sprite =
         config::get_int("settings", "cursor_use_game_sprite", 0) != 0;
 
@@ -410,12 +415,15 @@ void save_settings_ini() {
     config::set_bool("settings", "sony_pad_xbox_layout", stdControl_sonyLayoutEnabled != 0);
 #endif
     config::set_bool("settings", "time_show_millis", g_time_show_millis);
-    config::set_bool("settings", "ui_resolution_independent", imgui_state.ui_resolution_independent);
+    config::set_bool("settings", "ui_resolution_independent",
+                     imgui_state.ui_resolution_independent);
     config::set_float("settings", "ui_scale", imgui_state.ui_scale);
     config::set_bool("settings", "mp_disable_collision", imgui_state.mp_disable_collision);
     config::set_bool("settings", "fixed_timestep", swr_fixedTimestep);
     config::set_float("settings", "fixed_timestep_hz", swr_fixedTimestepHz);
     config::set_bool("settings", "fixed_timestep_split_rng", swr_fixedTimestepSplitRng);
+    config::set_bool("settings", "traction_dt_correct", swrRace_tractionDtCorrect);
+    config::set_float("settings", "traction_reference_hz", swrRace_tractionReferenceHz);
     config::set_bool("settings", "fixed_timestep_smoothing", swr_fixedTimestepSmoothing);
     config::set_float("settings", "fixed_timestep_prediction", swr_fixedTimestepPrediction);
     config::set_bool("settings", "cache_meshes", imgui_state.cache_meshes);
@@ -445,6 +453,7 @@ void save_settings_ini() {
     config::set_bool("settings", "hd_replacement", imgui_state.HD_replacement);
     config::set_bool("settings", "show_imgui", show_imgui);
     config::set_bool("settings", "show_pod_names", imgui_state.show_pod_names);
+    config::set_bool("settings", "updated_minimaps", imgui_state.updated_minimaps);
     config::set_bool("settings", "show_collision", imgui_state.show_collision);
     config::set_bool("settings", "show_triggers", imgui_state.show_triggers);
     config::set_bool("settings", "show_hitbox", imgui_state.show_hitbox);
@@ -462,7 +471,8 @@ void save_settings_ini() {
     config::set_int("settings", "skip_results", imgui_state.skip_results);
     config::set_int("settings", "skip_circuit_winner", imgui_state.skip_circuit_winner);
     config::set_int("settings", "skip_credits", imgui_state.skip_credits);
-    config::set_int("settings", "restore_prerace_track_sweep", imgui_state.restore_prerace_track_sweep);
+    config::set_int("settings", "restore_prerace_track_sweep",
+                    imgui_state.restore_prerace_track_sweep);
     config::set_int("settings", "restore_screen_fades", imgui_state.restore_screen_fades);
     config::set_int("settings", "cinematic_letterbox", imgui_state.cinematic_letterbox);
     for (int i = 0; i < 7; i++) {
@@ -705,8 +715,7 @@ static void update_os_cursor(GLFWwindow *window) {
     }
 
     int desired = GLFW_CURSOR_NORMAL;
-    if (imgui_state.cursor_use_game_sprite ||
-        (now - last_activity) >= CURSOR_IDLE_HIDE_SECONDS) {
+    if (imgui_state.cursor_use_game_sprite || (now - last_activity) >= CURSOR_IDLE_HIDE_SECONDS) {
         desired = GLFW_CURSOR_HIDDEN;
     }
     if (glfwGetInputMode(window, GLFW_CURSOR) != desired)
@@ -1045,7 +1054,7 @@ static void draw_fps_overlay() {
             const PerfStats &stats = perf_stats();
             const float frame_ms = 1000.0f / io.Framerate;
             const bool gpu_limited = stats.wait_ms > 0.25f * frame_ms;
-            char lines[6][96];
+            char lines[7 + kPerfSectionCount][96];
             snprintf(lines[0], sizeof(lines[0]), "CPU %.1f ms  wait %.1f ms", stats.cpu_ms,
                      stats.wait_ms);
             snprintf(lines[1], sizeof(lines[1]), "GPU %.1f ms", stats.gpu_ms);
@@ -1055,7 +1064,19 @@ static void draw_fps_overlay() {
                      imgui_state.render_scale * 100.0f, imgui_state.msaa_samples);
             snprintf(lines[4], sizeof(lines[4]), "likely limit: %s",
                      gpu_limited ? (imgui_state.vsync ? "GPU or vsync" : "GPU") : "CPU");
-            snprintf(lines[5], sizeof(lines[5]), "%.30s", perf_gl_renderer());// fits the 200px column
+            snprintf(lines[5], sizeof(lines[5]), "%.30s",
+                     perf_gl_renderer());// fits the 200px column
+            // Per feature, CPU / GPU (whatever's left of the totals is the game's own scene).
+            static const char *const kSectionNames[kPerfSectionCount] = {
+                "shadows+lights", "weather",      "pod fx",
+                " rain depth",    " rain splash", "3D scene (all)"};
+            for (int s = 0; s < kPerfSectionCount; s++)
+                snprintf(lines[6 + s], sizeof(lines[6 + s]), "%s %.1f / %.1f ms", kSectionNames[s],
+                         stats.section_cpu_ms[s], stats.section_gpu_ms[s]);
+            // CPU outside the 3D scene: the game's own logic (physics, AI racers) + HUD/menus.
+            const float other_cpu = std::max(0.0f, stats.cpu_ms - stats.section_cpu_ms[kPerfScene]);
+            snprintf(lines[6 + kPerfSectionCount], sizeof(lines[0]), "game logic+HUD %.1f ms cpu",
+                     other_cpu);
             const float small_size = ImGui::GetFontSize();
             for (const char *line: lines) {
                 const ImVec2 dim = font->CalcTextSizeA(small_size, FLT_MAX, 0.0f, line);
@@ -1222,13 +1243,15 @@ static void panel_video() {
     if (ImGui::SliderFloat("Near clip", &imgui_state.near_clip_scale, 0.1f, 2.0f, "%.2fx")) {
         save_settings_ini();
     }
-    ImGui::SetItemTooltip("Multiplier on the game's near plane (1.00 = stock). Lower lets the camera "
-                          "get closer to walls and pods before they are clipped away.");
+    ImGui::SetItemTooltip(
+        "Multiplier on the game's near plane (1.00 = stock). Lower lets the camera "
+        "get closer to walls and pods before they are clipped away.");
     if (ImGui::Checkbox("Far clip", &imgui_state.console_far_clip)) {
         save_settings_ini();
     }
-    ImGui::SetItemTooltip("Off = draw to the fog horizon (PC). On = hard cut-off at the game's draw "
-                          "distance, like the console versions.");
+    ImGui::SetItemTooltip(
+        "Off = draw to the fog horizon (PC). On = hard cut-off at the game's draw "
+        "distance, like the console versions.");
     if (imgui_state.console_far_clip) {
         if (ImGui::SliderFloat("Far clip distance", &imgui_state.console_far_scale, 0.05f, 1.0f,
                                "%.2fx")) {
@@ -1240,8 +1263,9 @@ static void panel_video() {
     if (ImGui::Button("Low-end preset"))
         apply_quality_preset(true);
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("HD pods, full-detail AI, weather, MSAA and VSync off, 75%% render scale, "
-                          "console draw distance.");
+        ImGui::SetTooltip(
+            "HD pods, full-detail AI, weather, MSAA and VSync off, 75%% render scale, "
+            "console draw distance.");
     ImGui::SameLine();
     if (ImGui::Button("Default quality"))
         apply_quality_preset(false);
@@ -1288,7 +1312,8 @@ static void panel_video() {
     // less of the see-through fringe that low-res transparent textures leak through the alpha test;
     // 0 reproduces the old draw-where-alpha>0 behavior. When MSAA is on these edges are antialiased
     // via alpha-to-coverage and this slider has no effect.
-    if (ImGui::SliderFloat("Alpha cutout threshold", &imgui_state.alpha_cutoff, 0.0f, 1.0f, "%.2f")) {
+    if (ImGui::SliderFloat("Alpha cutout threshold", &imgui_state.alpha_cutoff, 0.0f, 1.0f,
+                           "%.2f")) {
         save_settings_ini();
     }
     if (imgui_state.msaa_samples > 1 && ImGui::IsItemHovered()) {
@@ -1479,8 +1504,7 @@ static void panel_textures() {
         }
         // #206 discovery aid: force texgen onto the hovered surface and read its material
         // signature, to find which combiner/render-mode value marks the reflective materials.
-        ImGui::Checkbox("Force reflection texgen on hovered",
-                        &imgui_state.debug_texgen_on_picked);
+        ImGui::Checkbox("Force reflection texgen on hovered", &imgui_state.debug_texgen_on_picked);
         const auto &pm = imgui_state.picked_mesh_material;
         if (pm.valid) {
             ImGui::SeparatorText("Hovered mesh material");
@@ -1832,8 +1856,9 @@ static const CutsceneToggle g_cutscene_toggles[] = {
     {"Pre-Race", "Hangar Taunt Scene",
      "The pre-race opponent taunt (tournament only, on slide-to-start against a rival pilot).",
      &ImGuiState::skip_taunt, true, swrObjHang_STATE_TAUNT_SCENE},
-    {"Pre-Race", "Pre-Rendered Cinematic", "The planet/track Smush video played while a race loads.",
-     &ImGuiState::skip_prerace_cinematic, true, -1},
+    {"Pre-Race", "Pre-Rendered Cinematic",
+     "The planet/track Smush video played while a race loads.", &ImGuiState::skip_prerace_cinematic,
+     true, -1},
     {"Pre-Race", "In-Game Track Intro",
      "The cinematic camera that sweeps along the track before the pod orbit.",
      &ImGuiState::restore_prerace_track_sweep, false, -1},
@@ -1845,7 +1870,8 @@ static const CutsceneToggle g_cutscene_toggles[] = {
      &ImGuiState::skip_results, true, swrObjHang_STATE_RESULTS_INTRO},
     {"Post-Race", "Circuit Winner Scene", "The winners' podium shown after completing a circuit.",
      &ImGuiState::skip_circuit_winner, true, swrObjHang_STATE_PLANET_SELECT_INTRO},
-    {"Post-Race", "End-Game Credits", "The end-credits scroll.", &ImGuiState::skip_credits, true, -1},
+    {"Post-Race", "End-Game Credits", "The end-credits scroll.", &ImGuiState::skip_credits, true,
+     -1},
 };
 
 static bool cutscene_enabled(const CutsceneToggle &t) {
@@ -1902,6 +1928,23 @@ static void panel_game() {
                             swr_fixedTimestep_cosDrawsLastFrame);
         ImGui::Unindent();
     }
+    if (ImGui::Checkbox("Time-correct traction", &swrRace_tractionDtCorrect))
+        save_settings_ini();
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip(
+            "The game's slide/traction blend runs once per physics step, so a faster\n"
+            "sim rate kills slides sooner. This makes slides decay at the same rate\n"
+            "per second as at the reference rate, whatever the sim rate.");
+    if (swrRace_tractionDtCorrect) {
+        ImGui::Indent();
+        ImGui::SliderFloat("traction reference (Hz)", &swrRace_tractionReferenceHz, 20.0f, 120.0f,
+                           "%.0f");
+        if (ImGui::IsItemDeactivatedAfterEdit())
+            save_settings_ini();
+        ImGui::TextDisabled(
+            "Sliding feels like the game running at this rate. 60 = no change at 60 Hz.");
+        ImGui::Unindent();
+    }
 
     ImGui::SeparatorText("Cutscenes");
     // Select all / none: reflects "every scene on" and flips the whole set on click.
@@ -1954,9 +1997,10 @@ static void panel_game() {
     if (ImGui::Checkbox("Letterbox bars (binder ignition + victory lap)",
                         &imgui_state.cinematic_letterbox))
         save_settings_ini();
-    ImGui::SetItemTooltip("Slide black cinematic bars in over the pre-race binder-ignition camera and "
-                          "the winner's victory lap; they slide back out as the camera returns to the "
-                          "pod (or when the intro is skipped).");
+    ImGui::SetItemTooltip(
+        "Slide black cinematic bars in over the pre-race binder-ignition camera and "
+        "the winner's victory lap; they slide back out as the camera returns to the "
+        "pod (or when the intro is skipped).");
 }
 
 // A colored status marker ([ok] green / [!] orange). Followed by a SameLine so the
@@ -1994,7 +2038,8 @@ static void diag_labeled_bar(const char *label, const char *colLabel, float frac
                              const char *overlay) {
     const float startX = ImGui::GetCursorPosX();
     ImGui::TextUnformatted(label);
-    ImGui::SameLine(startX + ImGui::CalcTextSize(colLabel).x + ImGui::GetStyle().ItemSpacing.x * 2.0f);
+    ImGui::SameLine(startX + ImGui::CalcTextSize(colLabel).x +
+                    ImGui::GetStyle().ItemSpacing.x * 2.0f);
     ImGui::ProgressBar(frac, ImVec2(-FLT_MIN, 0), overlay);
 }
 
@@ -2156,7 +2201,8 @@ static void panel_input_diagnostics() {
     // Surface the single most likely problem first.
     ImGui::SeparatorText("Diagnosis");
     if (!controlsActive) {
-        diag_status(false, "Game input is paused -- the window isn't focused. Click the game window.");
+        diag_status(false,
+                    "Game input is paused -- the window isn't focused. Click the game window.");
     } else if (joyCount == 0) {
         diag_status(false, "No joystick / gamepad detected. Plug it in, then Re-scan below.");
         ImGui::SameLine();
@@ -2177,8 +2223,10 @@ static void panel_input_diagnostics() {
                                 "means it arrived on a generic HID path -- which shifts which "
                                 "physical control lands in each axis slot.");
     } else if (joyActions == 0 && !anyRawAxis) {
-        diag_status(true, "Controller ready. Move a stick / press a button -- the bars should react.");
-        ImGui::TextDisabled("If they stay flat while you move the stick, lower the deadzone or re-bind.");
+        diag_status(true,
+                    "Controller ready. Move a stick / press a button -- the bars should react.");
+        ImGui::TextDisabled(
+            "If they stay flat while you move the stick, lower the deadzone or re-bind.");
     } else {
         diag_status(true, "Input is being received and reaching the game.");
     }
@@ -2191,7 +2239,8 @@ static void panel_input_diagnostics() {
 #if !ENABLE_GLFW_INPUT_HANDLING
         if (joyCount > 1) {
             diag_status(false, "More than one controller is connected.");
-            ImGui::TextDisabled("Input uses the active one below -- switch it if it's the wrong device.");
+            ImGui::TextDisabled(
+                "Input uses the active one below -- switch it if it's the wrong device.");
         }
         // Pick which enumerated joystick drives the game.
         const char *activeName = stdControl_GetJoystickName(stdControl_joystickDeviceIndex);
@@ -2211,7 +2260,8 @@ static void panel_input_diagnostics() {
 #else
         ImGui::Text("Active joystick: #%d", stdControl_joystickDeviceIndex);
 #endif
-        ImGui::Text("axes: %d   buttons: %d", swrConfig_joystickNbAxis, swrConfig_joystickNbButtons);
+        ImGui::Text("axes: %d   buttons: %d", swrConfig_joystickNbAxis,
+                    swrConfig_joystickNbButtons);
 #if !ENABLE_GLFW_INPUT_HANDLING
         if (stdControl_IsSonyJoystick(stdControl_joystickDeviceIndex)) {
             diag_status(stdControl_sonyLayoutEnabled != 0,
@@ -2324,10 +2374,9 @@ static void panel_input_diagnostics() {
         static const struct {
             unsigned mask;
             const char *name;
-        } kButtons[] = {
-            {0x1000, "A"}, {0x2000, "B"}, {0x4000, "X"}, {0x8000, "Y"},
-            {0x0100, "LB"}, {0x0200, "RB"}, {0x0010, "Start"}, {0x0020, "Back"},
-            {0x0001, "Up"}, {0x0002, "Down"}, {0x0004, "Left"}, {0x0008, "Right"}};
+        } kButtons[] = {{0x1000, "A"},  {0x2000, "B"},    {0x4000, "X"},     {0x8000, "Y"},
+                        {0x0100, "LB"}, {0x0200, "RB"},   {0x0010, "Start"}, {0x0020, "Back"},
+                        {0x0001, "Up"}, {0x0002, "Down"}, {0x0004, "Left"},  {0x0008, "Right"}};
         std::string pressed;
         for (const auto &b: kButtons) {
             if (gp.buttons & b.mask) {
@@ -2550,7 +2599,8 @@ static void panel_cheats() {
     ImGui::TextDisabled("Flamejet (Sebulba's taunt flame attack, for any pod)");
     ImGui::Checkbox("Flamejet on taunt (you)", &g_cheat_flamejet_local);
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Double-tap taunt fires Sebulba's flame burst - on any pod, not just Sebulba.");
+        ImGui::SetTooltip(
+            "Double-tap taunt fires Sebulba's flame burst - on any pod, not just Sebulba.");
     ImGui::Checkbox("Flamejet on taunt (AI)", &g_cheat_flamejet_ai);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Lets any AI pod throw the flame attack under the game's own\n"
@@ -2578,10 +2628,9 @@ static void panel_cheats() {
         firstLocalPlayer->results_P1_Lap = (float) jdge->num_laps;
         firstLocalPlayer->flag |= 2;// finished
         if (pod != nullptr) {
-            pod->flags0 = (swrObjTest_FLAG0) ((pod->flags0 &
-                                               ~(swrObjTest_FLAG0_LOCAL |
-                                                 swrObjTest_FLAG0_CAN_CHARGE_BOOST |
-                                                 swrObjTest_FLAG0_BOOSTING)) |
+            pod->flags0 = (swrObjTest_FLAG0) ((pod->flags0 & ~(swrObjTest_FLAG0_LOCAL |
+                                                               swrObjTest_FLAG0_CAN_CHARGE_BOOST |
+                                                               swrObjTest_FLAG0_BOOSTING)) |
                                               swrObjTest_FLAG0_AI);
             pod->flags1 = (swrObjTest_FLAG1) (pod->flags1 | swrObjTest_FLAG1_FINISHED |
                                               swrObjTest_FLAG1_FORCE_GROUND);
@@ -2625,23 +2674,35 @@ static void panel_ui() {
 
     // The modes Caps Lock cycles through: 0..4 single-player, 4..7 splitscreen.
     static const char *const hud_mode_names[] = {
-        "Rival gap arrows", "Lap progress ring", "Minimap (wide)",          "Minimap (close)",
-        "Off",              "Progress column",   "Total time only",         "Progress column + time"};
+        "Rival gap arrows", "Lap progress ring", "Minimap (wide)",        "Minimap (close)", "Off",
+        "Progress column",  "Total time only",   "Progress column + time"};
+    // With Updated Minimaps the close radar is replaced by the full-course map.
+    auto hud_mode_name = [&](int m) {
+        return (m == swrObjJdge_HUDMODE_MINIMAP_NEAR && imgui_state.updated_minimaps)
+                   ? "Minimap (full course)"
+                   : hud_mode_names[m];
+    };
     const bool split = numLocalPlayers >= 2;
     const int first_mode = split ? swrObjJdge_HUDMODE_OFF : swrObjJdge_HUDMODE_GAP_ARROWS;
     const int last_mode = split ? swrObjJdge_HUDMODE_SPLIT_COLUMN_TIME : swrObjJdge_HUDMODE_OFF;
     const bool in_race = g_current_hud_mode >= 0;
     ImGui::BeginDisabled(!in_race);
     if (ImGui::BeginCombo("HUD mode",
-                          in_race ? hud_mode_names[g_current_hud_mode] : "Not in a race")) {
+                          in_race ? hud_mode_name(g_current_hud_mode) : "Not in a race")) {
         for (int m = first_mode; m <= last_mode; m++) {
-            if (ImGui::Selectable(hud_mode_names[m], m == g_current_hud_mode))
+            if (ImGui::Selectable(hud_mode_name(m), m == g_current_hud_mode))
                 g_request_hud_mode = m;
         }
         ImGui::EndCombo();
     }
     ImGui::EndDisabled();
     ImGui::SetItemTooltip("In-race minimap / position layout. Caps Lock cycles it too.");
+    if (ImGui::Checkbox("Updated Minimaps", &imgui_state.updated_minimaps))
+        save_settings_ini();
+    ImGui::SetItemTooltip(
+        "Single player. Minimap (wide) draws the track as lines instead of dots, and\n"
+        "Minimap (close) becomes a map of the whole course on the right of the screen,\n"
+        "with every racer shown as a small copy of their flag.");
 
     if (ImGui::Checkbox("Overhead racer labels (MP names / SP place)",
                         &imgui_state.show_pod_names)) {
@@ -2665,8 +2726,7 @@ static void panel_ui() {
 
     // Cursor: OS pointer (default; auto-hides after a few idle seconds so it does not linger on
     // screen mid-race, issue #192 follow-up) or the game's own software cursor sprite.
-    if (ImGui::Checkbox("Use game cursor (hide OS pointer)",
-                        &imgui_state.cursor_use_game_sprite)) {
+    if (ImGui::Checkbox("Use game cursor (hide OS pointer)", &imgui_state.cursor_use_game_sprite)) {
         save_settings_ini();
     }
 }
@@ -2721,11 +2781,12 @@ static void draw_multiplayer_window() {
         return;
 
     const ImGuiViewport *viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - 20.0f,
-                                   viewport->WorkPos.y + 80.0f),
-                            ImGuiCond_FirstUseEver, ImVec2(1.0f, 0.0f));
-    const bool visible = ImGui::Begin("Multiplayer options", nullptr,
-                                      ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse);
+    ImGui::SetNextWindowPos(
+        ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - 20.0f, viewport->WorkPos.y + 80.0f),
+        ImGuiCond_FirstUseEver, ImVec2(1.0f, 0.0f));
+    const bool visible =
+        ImGui::Begin("Multiplayer options", nullptr,
+                     ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse);
 
     // No close button, so never let it sit off-screen (e.g. a position saved at a larger window size).
     const ImVec2 pos = ImGui::GetWindowPos();
@@ -2807,7 +2868,6 @@ static void panel_hd_models() {
             ImGui::TreePop();
         }
     }
-
 }
 
 // Player: loose replacement textures (assets/replacement_textures).
@@ -2859,42 +2919,71 @@ static void panel_mods() {
     }
 }
 
-static DebugPanel g_panel_ui = {
-    .category = "Settings", .name = "UI", .draw = panel_ui, .dev_only = false};
-static DebugPanel g_panel_race = {
-    .category = "Game", .name = "Quick Race", .draw = panel_race, .dev_only = false};
-static DebugPanel g_panel_audio = {
-    .category = "Settings", .name = "Audio", .draw = panel_audio, .dev_only = false};
-static DebugPanel g_panel_video = {
-    .category = "Settings", .name = "Video", .draw = panel_video, .dev_only = false};
-static DebugPanel g_panel_game = {
-    .category = "Settings", .name = "Game", .draw = panel_game, .dev_only = false};
+static DebugPanel g_panel_ui = {.category = "Settings",
+                                .name = "UI",
+                                .draw = panel_ui,
+                                .dev_only = false};
+static DebugPanel g_panel_race = {.category = "Game",
+                                  .name = "Quick Race",
+                                  .draw = panel_race,
+                                  .dev_only = false};
+static DebugPanel g_panel_audio = {.category = "Settings",
+                                   .name = "Audio",
+                                   .draw = panel_audio,
+                                   .dev_only = false};
+static DebugPanel g_panel_video = {.category = "Settings",
+                                   .name = "Video",
+                                   .draw = panel_video,
+                                   .dev_only = false};
+static DebugPanel g_panel_game = {.category = "Settings",
+                                  .name = "Game",
+                                  .draw = panel_game,
+                                  .dev_only = false};
 
-static DebugPanel g_panel_input_diag = {
-    .category = "Settings", .name = "Input", .draw = panel_input_diagnostics,
-    .dev_only = false};
-static DebugPanel g_panel_cheats = {
-    .category = "Game", .name = "Cheats", .draw = panel_cheats, .dev_only = false};
-static DebugPanel g_panel_render_debug = {
-    .category = "Debug", .name = "Render Debug", .draw = panel_render_debug, .dev_only = false};
-static DebugPanel g_panel_collision = {
-    .category = "Debug", .name = "Collision Viewer", .draw = panel_collision, .dev_only = false};
-static DebugPanel g_panel_scene_inspector = {
-    .category = "Debug/Inspect", .name = "Scene", .draw = panel_scene_inspector, .dev_only = false};
-static DebugPanel g_panel_textures = {
-    .category = "Debug/Inspect", .name = "Textures", .draw = panel_textures, .dev_only = false};
-static DebugPanel g_panel_pod_transforms = {
-    .category = "Debug/Inspect", .name = "Pod Transforms", .draw = panel_pod_transforms,
-    .dev_only = false};
-static DebugPanel g_panel_pod_readout = {
-    .category = "Debug/Inspect", .name = "Pod Readout", .draw = panel_pod_readout, .dev_only = false};
-static DebugPanel g_panel_hd_models = {
-    .category = "Mods", .name = "HD Models", .draw = panel_hd_models, .dev_only = false};
-static DebugPanel g_panel_replacement_textures = {
-    .category = "Mods", .name = "Replacement Textures", .draw = panel_replacement_textures,
-    .dev_only = false};
-static DebugPanel g_panel_mods = {
-    .category = "Mods", .name = "Installed Mods", .draw = panel_mods, .dev_only = false};
+static DebugPanel g_panel_input_diag = {.category = "Settings",
+                                        .name = "Input",
+                                        .draw = panel_input_diagnostics,
+                                        .dev_only = false};
+static DebugPanel g_panel_cheats = {.category = "Game",
+                                    .name = "Cheats",
+                                    .draw = panel_cheats,
+                                    .dev_only = false};
+static DebugPanel g_panel_render_debug = {.category = "Debug",
+                                          .name = "Render Debug",
+                                          .draw = panel_render_debug,
+                                          .dev_only = false};
+static DebugPanel g_panel_collision = {.category = "Debug",
+                                       .name = "Collision Viewer",
+                                       .draw = panel_collision,
+                                       .dev_only = false};
+static DebugPanel g_panel_scene_inspector = {.category = "Debug/Inspect",
+                                             .name = "Scene",
+                                             .draw = panel_scene_inspector,
+                                             .dev_only = false};
+static DebugPanel g_panel_textures = {.category = "Debug/Inspect",
+                                      .name = "Textures",
+                                      .draw = panel_textures,
+                                      .dev_only = false};
+static DebugPanel g_panel_pod_transforms = {.category = "Debug/Inspect",
+                                            .name = "Pod Transforms",
+                                            .draw = panel_pod_transforms,
+                                            .dev_only = false};
+static DebugPanel g_panel_pod_readout = {.category = "Debug/Inspect",
+                                         .name = "Pod Readout",
+                                         .draw = panel_pod_readout,
+                                         .dev_only = false};
+static DebugPanel g_panel_hd_models = {.category = "Mods",
+                                       .name = "HD Models",
+                                       .draw = panel_hd_models,
+                                       .dev_only = false};
+static DebugPanel g_panel_replacement_textures = {.category = "Mods",
+                                                  .name = "Replacement Textures",
+                                                  .draw = panel_replacement_textures,
+                                                  .dev_only = false};
+static DebugPanel g_panel_mods = {.category = "Mods",
+                                  .name = "Installed Mods",
+                                  .draw = panel_mods,
+                                  .dev_only = false};
 
 static void register_builtin_debug_panels() {
     debug_ui_register(&g_panel_race);
@@ -2907,6 +2996,11 @@ static void register_builtin_debug_panels() {
     debug_ui_register(&g_panel_hd_models);
     debug_ui_register(&g_panel_replacement_textures);
     debug_ui_register(&g_panel_mods);
+    pod_motion_register_panel();
+    pod_fx_register_panel();
+    pod_edits_register_panel();
+    pod_wreck_register_panel();
+    shadows_register_panel();
     debug_ui_register(&g_panel_render_debug);
     debug_ui_register(&g_panel_collision);
     debug_ui_register(&g_panel_scene_inspector);

@@ -210,6 +210,11 @@ struct ColorCombineShader {
     GLint alpha_is_coverage_pos;
     GLint alpha_cutoff_pos;
     GLint alpha_to_coverage_pos;
+    GLint soft_depth_pos;
+    GLint soft_depth_tex_pos;
+    GLint soft_proj_pos;
+    GLint soft_range_pos;
+    GLint soft_bias_pos;
     N64UniformShadow shadow;
 };
 
@@ -222,5 +227,4 @@ std::string dump_blend_mode(const RenderMode &mode, bool mode2);
 
 // Returns a reference into the shader cache so the caller can use the per-shader uniform shadow.
 ColorCombineShader &
-get_or_compile_color_combine_shader(ImGuiState &state,
-                                    const std::array<CombineMode, 4> &combiners);
+get_or_compile_color_combine_shader(ImGuiState &state, const std::array<CombineMode, 4> &combiners);

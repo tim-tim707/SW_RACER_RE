@@ -13,7 +13,7 @@
 
 extern "C" {
 #include <Primitives/rdMatrix.h>
-#include <globals.h> // swrWeather_enabled (translucent-terrain depth-write while weather is on)
+#include <globals.h>// swrWeather_enabled (translucent-terrain depth-write while weather is on)
 #include "./game_deltas/std3D_delta.h"
 }
 
@@ -267,6 +267,11 @@ static ColorCombineShader make_color_combine_shader(GLuint program) {
         .alpha_is_coverage_pos = glGetUniformLocation(program, "alphaIsCoverage"),
         .alpha_cutoff_pos = glGetUniformLocation(program, "alphaCutoff"),
         .alpha_to_coverage_pos = glGetUniformLocation(program, "alphaToCoverage"),
+        .soft_depth_pos = glGetUniformLocation(program, "softDepth"),
+        .soft_depth_tex_pos = glGetUniformLocation(program, "softDepthTex"),
+        .soft_proj_pos = glGetUniformLocation(program, "softProj"),
+        .soft_range_pos = glGetUniformLocation(program, "softRange"),
+        .soft_bias_pos = glGetUniformLocation(program, "softBias"),
     };
 }
 
@@ -323,7 +328,6 @@ get_or_compile_color_combine_shader(ImGuiState &state,
         }
     }
 
-    return shader_map
-        .insert_or_assign(combiners, make_color_combine_shader(program_opt.value()))
+    return shader_map.insert_or_assign(combiners, make_color_combine_shader(program_opt.value()))
         .first->second;
 }

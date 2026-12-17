@@ -76,9 +76,9 @@ MaterialMember node_material_members[9]{
     {
         "tex_flags",
         [](const swrModel_MeshMaterial &m) {
-            return m.material_texture && m.material_texture->specs[0]
-                       ? m.material_texture->specs[0]->flags
-                       : 0;
+            const swrModel_MaterialTextureChild *spec =
+                m.material_texture ? material_texture_spec(m.material_texture, 0) : nullptr;
+            return spec ? spec->flags : 0;
         },
     },
 };
@@ -93,9 +93,10 @@ std::vector<PodNodeOwner> pod_node_owners;
 
 std::optional<MODELID> find_model_id_for_node(const swrModel_Node *node) {
     char *raw_ptr = (char *) node;
-    auto it = std::upper_bound(
-        asset_pointer_to_model.begin(), asset_pointer_to_model.end(), raw_ptr,
-        [](char *raw_ptr, const AssetPointerToModel &elem) { return raw_ptr < elem.asset_pointer_end; });
+    auto it = std::upper_bound(asset_pointer_to_model.begin(), asset_pointer_to_model.end(),
+                               raw_ptr, [](char *raw_ptr, const AssetPointerToModel &elem) {
+                                   return raw_ptr < elem.asset_pointer_end;
+                               });
 
     // Not part of any loaded asset: a static/structural node that lives outside the asset buffer.
     // Below the highest range (between ranges) OR past all ranges -- the latter covers delta-owned
@@ -123,6 +124,24 @@ static const AssetPointerToModel *find_asset_range_for_node(const swrModel_Node 
     return &*it;
 }
 
+bool find_asset_offset(const void *ptr, MODELID *id, uint32_t *offset) {
+    const AssetPointerToModel *r = find_asset_range_for_node((const swrModel_Node *) ptr);
+    if (r == nullptr)
+        return false;
+    *id = r->id;
+    *offset = (uint32_t) ((const char *) ptr - r->asset_pointer_begin);
+    return true;
+}
+
+bool find_model_offset(const void *ptr, MODELID *id, uint32_t *offset) {
+    const AssetPointerToModel *r = find_asset_range_for_node((const swrModel_Node *) ptr);
+    if (r == nullptr || r->data_begin == nullptr || (const char *) ptr < r->data_begin)
+        return false;
+    *id = r->id;
+    *offset = (uint32_t) ((const char *) ptr - r->data_begin);
+    return true;
+}
+
 // Walks a node subtree to find the first descendant that lives in an asset buffer range. Used to map
 // a racer's pod wrapper node (a static-pool node, not in any range) down to its pod model, which is.
 // The pod root is the wrapper's direct child, so this resolves at depth 1 in practice; the bounded
@@ -137,7 +156,8 @@ static const swrModel_Node *first_node_in_asset_range(const swrModel_Node *node,
     // Not in a range: descend. NODE_MESH_GROUP's children union holds meshes, not nodes, so skip it.
     if (node->type != NODE_MESH_GROUP) {
         for (uint32_t i = 0; i < node->num_children; i++) {
-            const swrModel_Node *found = first_node_in_asset_range(node->children.nodes[i], depth + 1);
+            const swrModel_Node *found =
+                first_node_in_asset_range(node->children.nodes[i], depth + 1);
             if (found != nullptr)
                 return found;
         }

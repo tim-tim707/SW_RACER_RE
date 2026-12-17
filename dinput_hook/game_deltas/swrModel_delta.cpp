@@ -213,6 +213,8 @@ void swrText_InitFonts_delta(void) {
 }
 
 // We don't have the original function decompiled properly yet
+#include "pod_edits.h"// baked pod animations (run only in races)
+
 swrModel_Header *swrModel_LoadFromId_delta(MODELID id) {
     const MODELID requested_id = id;
     const bool is_custom_track = prepare_loading_custom_track_model(&id);
@@ -241,6 +243,9 @@ swrModel_Header *swrModel_LoadFromId_delta(MODELID id) {
         return elem.asset_pointer_begin >= model_asset_pointer_begin;
     });
     swrRace_DropCableBendsFrom(model_asset_pointer_begin);
+    pod_edits_drop_models_from(model_asset_pointer_begin);
+    pod_edits_note_model(header, model_asset_pointer_begin, model_asset_pointer_end,
+                         (int) (is_loose_model ? requested_id : id));
 
     if (!header) {
         // Usually the asset buffer is exhausted, which a large custom track makes easy. Register
@@ -253,10 +258,15 @@ swrModel_Header *swrModel_LoadFromId_delta(MODELID id) {
     } else {
         // A loose model loaded through a single-entry block came back as id 0; register
         // the originally-requested id so the renderer associates it with the real model.
+        // The header points just past the model's 4-byte type tag, the start of its file data.
+        char *data_begin = (char *) header - 4;
+        if (data_begin < model_asset_pointer_begin || data_begin >= model_asset_pointer_end)
+            data_begin = nullptr;
         asset_pointer_to_model.emplace_back() = {
             model_asset_pointer_begin,
             model_asset_pointer_end,
             is_loose_model ? requested_id : id,
+            data_begin,
         };
     }
 
@@ -290,8 +300,8 @@ void swrModel_InitializeTextureBuffer_delta() {
     swrLoader_ReadAt(swrLoader_TYPE_TEXTURE_BLOCK, 0, &texture_count, 4u);
     texture_count = SWAP32(texture_count);
 
-    texture_buffer_replacement =
-        (void **) realloc(texture_buffer_replacement, texture_count * sizeof(*texture_buffer_replacement));
+    texture_buffer_replacement = (void **) realloc(
+        texture_buffer_replacement, texture_count * sizeof(*texture_buffer_replacement));
 
     // Cached entries point into whichever block was mapped when they loaded, so a block swap
     // (stock <-> custom) invalidates all of them -- keeping them hands swrModel_LoadModelTexture
@@ -398,21 +408,21 @@ static constexpr int kHudTextXPositionCounter = 278;
 // HUD text (ui_menu_text_depth == 0); menu text is unaffected.
 static UiAnchorH hud_text_anchor(int x) {
     switch (x) {
-    // Both sit on the right-anchored speedometer frame.
-    case kHudTextXBoostLabel:
-    case kHudTextXSpeedReadout:
-        return UI_H_RIGHT;
-    // The engine warning rides the bottom-left engine readout; both lap columns ride the header lap
-    // holder (swrUISprite_dial_lap_pos_rgb_0), which anchors LEFT.
-    case kHudTextXEngineWarning:
-    case kHudTextXLapCounter:
-    case kHudTextXLapCounterRing:
-        return UI_H_LEFT;
-    // Rides the header position holder (swrUISprite_dial_lap_pos_rgb_1).
-    case kHudTextXPositionCounter:
-        return UI_H_RIGHT;
-    default:
-        return UI_H_CENTER;
+        // Both sit on the right-anchored speedometer frame.
+        case kHudTextXBoostLabel:
+        case kHudTextXSpeedReadout:
+            return UI_H_RIGHT;
+        // The engine warning rides the bottom-left engine readout; both lap columns ride the header lap
+        // holder (swrUISprite_dial_lap_pos_rgb_0), which anchors LEFT.
+        case kHudTextXEngineWarning:
+        case kHudTextXLapCounter:
+        case kHudTextXLapCounterRing:
+            return UI_H_LEFT;
+        // Rides the header position holder (swrUISprite_dial_lap_pos_rgb_1).
+        case kHudTextXPositionCounter:
+            return UI_H_RIGHT;
+        default:
+            return UI_H_CENTER;
     }
 }
 
