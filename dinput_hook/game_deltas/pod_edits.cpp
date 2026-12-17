@@ -1597,7 +1597,7 @@ namespace {
                     "Builds the baked models into the game's data/lev01/out_modelblock.bin, so the "
                     "game\n"
                     "loads them itself (and the file can be shared). The stock file is kept as\n"
-                    "out_modelblock.original.bin, and every write starts from it: write again "
+                    "out_modelblock.original.bin. Models written before are kept: write again "
                     "after\n"
                     "each new build. Restart the race to load the models.");
             ImGui::SameLine();

@@ -359,6 +359,13 @@ bool write_replacements_into_modelblock(std::string &msg) {
         msg = "The model block's header doesn't look right; nothing written.";
         return false;
     }
+    // Models written before (the current block, when it isn't the stock one) are kept unless a
+    // replacement takes their place: a write used to start from stock alone, so writing one pod
+    // dropped every pod written earlier whose build was no longer in replacement_models.
+    std::vector<uint8_t> prev;
+    if (have_backup && !(read_file(MODELBLOCK_PATH, prev) && prev.size() >= header &&
+                         be32(prev.data()) == count && be32(&prev[4 + 8 * count]) == prev.size()))
+        prev.clear();
     const auto &repl = current_replacement_models();
     std::vector<uint8_t> out(header, 0);
     put_be32(out, 0, count);
@@ -369,6 +376,16 @@ bool write_replacements_into_modelblock(std::string &msg) {
         const uint32_t end = be32(&stock[12 + 8 * i]);
         const uint8_t *mask = &stock[mask_off], *model = &stock[model_off];
         size_t mask_size = model_off - mask_off, model_size = end - model_off;
+        if (!prev.empty()) {
+            const uint32_t p_mask = be32(&prev[4 + 8 * i]), p_model = be32(&prev[8 + 8 * i]),
+                           p_end = be32(&prev[12 + 8 * i]);
+            if (p_mask <= p_model && p_model <= p_end && p_end <= prev.size()) {
+                mask = &prev[p_mask];
+                model = &prev[p_model];
+                mask_size = p_model - p_mask;
+                model_size = p_end - p_model;
+            }
+        }
         std::vector<uint8_t> rawm;// a replacement: its mask + model instead of the stock ones
         auto it = repl.find((int) i);
         if (it != repl.end() && read_file(it->second, rawm) && rawm.size() >= 12 &&
