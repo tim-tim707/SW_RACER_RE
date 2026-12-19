@@ -221,5 +221,8 @@ UiXform ui_layer_current(void) {
 }
 
 int ui_enabled(void) {
+#if !RENDERER_REPLACEMENT
+    return 0;// the layout hooks are not installed on the game's own renderer
+#endif
     return imgui_state.ui_resolution_independent ? 1 : 0;
 }

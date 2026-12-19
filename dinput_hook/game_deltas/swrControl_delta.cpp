@@ -30,6 +30,7 @@ extern "C" {
 #include "swrControl_delta.h"
 #include "../lockstep.h"
 #include "swrGamepadNav_delta.h"// swrGamepadNav_StartHeld
+#include "../crash_logger.h"
 
 typedef int(__cdecl *swrControl_PollFn)(int);
 
@@ -86,6 +87,9 @@ namespace {
 
 void swrControl_ProcessInputs_delta(void) {
     hook_call_original(swrControl_ProcessInputs);
+#if !RENDERER_REPLACEMENT
+    crash_logger_heartbeat();// no GL present to drive the hang watchdog
+#endif
 
     // Raw physical state across all sources, independent of uiInputActive.
     const int acceptDown = ((swrControl_PollFn) swrControl_PollAccept_ADDR)(kPollAllDevices);

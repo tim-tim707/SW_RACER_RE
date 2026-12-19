@@ -127,6 +127,8 @@ static const ModModule ai_full_lod_mod = {
 };
 ModId mod_ai_full_lod = MOD_ID_INVALID;
 
+void read_settings_ini();// imgui_utils.cpp
+
 HICON __stdcall LoadIconHook(HINSTANCE hInstance, LPCSTR lpIconName) {
     // Main is ready. Patch the hooks and the function we are in to return properly.
     // Arm the startup hang watchdog + stamp the environment before any init below can wedge, and
@@ -146,6 +148,7 @@ HICON __stdcall LoadIconHook(HINSTANCE hInstance, LPCSTR lpIconName) {
     track_registry_Init();
     crash_logger_stage("init: complete");
 
+#if RENDERER_REPLACEMENT
     // nop Window_CreateMainWindow from 0x0049cede to 0x0049cfb8 included, will return peacefully
     const uint32_t nop_addr = 0x0049cede;
     uint8_t nops[0x0049cfb9 - 0x0049cede];
@@ -166,6 +169,10 @@ HICON __stdcall LoadIconHook(HINSTANCE hInstance, LPCSTR lpIconName) {
         0xc3,// RET
     };
     WriteMemory("boot_window_reroute", (void *) call_address, call_code, sizeof(call_code));
+#else
+    // No overlay to load them on its first frame.
+    read_settings_ini();
+#endif// RENDERER_REPLACEMENT
 
     return nullptr;
 }
