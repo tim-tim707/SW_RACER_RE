@@ -23,17 +23,23 @@ static void modify_texture_data(RdMaterial *mat, const char *name,
     // clear error flag
     glGetError();
 
-    uint32_t *pixel_data = (uint32_t *) malloc(tex->ddsd.dwWidth * tex->ddsd.dwHeight * 4);
+    // A replaced sprite keeps its logical size in ddsd but holds a larger image.
+    GLint width = 0;
+    GLint height = 0;
+    glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
+    glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &height);
+
+    uint32_t *pixel_data = (uint32_t *) malloc((size_t) width * height * 4);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixel_data);
     if (glGetError() != GL_NO_ERROR)
         abort();
 
-    modify_callback(pixel_data, tex->ddsd.dwWidth, tex->ddsd.dwHeight);
+    modify_callback(pixel_data, width, height);
 
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, tex->ddsd.dwWidth, tex->ddsd.dwHeight, 0, GL_RGBA,
-                 GL_UNSIGNED_BYTE, pixel_data);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 pixel_data);
     glGenerateMipmap(GL_TEXTURE_2D);
     if (glGetError() != GL_NO_ERROR)
         abort();
