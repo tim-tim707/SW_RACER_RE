@@ -1618,12 +1618,43 @@ int current_fb_width = 0;
 int current_fb_height = 0;
 // Render scale: the scene draws into the framebuffer above at scene_width x scene_height, then
 // resolves into this single-sample pair at the same size (a multisample source can't be blitted to
-// a different size) and is stretched to the window. Unused at scale 1.
+// a different size) and is stretched to the window. At scale 1 it is only used when the window
+// framebuffer is itself multisampled (a driver anti-aliasing override): a blit between two
+// multisampled framebuffers fails unless their sample counts match.
 static GLuint g_scale_resolve_fbo = 0;
 static GLuint g_scale_resolve_color = 0;
 static GLuint g_scale_resolve_depth = 0;
+// Window-sized single-sample pair the stretch lands in when the window is multisampled, since a
+// multisampled destination can't be stretched into either.
+static GLuint g_present_fbo = 0;
+static GLuint g_present_color = 0;
+static GLuint g_present_depth = 0;
 static int g_scene_width = 0;
 static int g_scene_height = 0;
+
+static void recreate_single_sample_target(GLuint *fbo, GLuint *color, GLuint *depth, bool wanted,
+                                          int width, int height) {
+    glDeleteFramebuffers(1, fbo);
+    glDeleteTextures(1, color);
+    glDeleteTextures(1, depth);
+    *fbo = *color = *depth = 0;
+    if (!wanted)
+        return;
+    glGenFramebuffers(1, fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, *fbo);
+    glGenTextures(1, depth);
+    glBindTexture(GL_TEXTURE_2D, *depth);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT32, width, height, 0, GL_DEPTH_COMPONENT,
+                 GL_FLOAT, nullptr);
+    glFramebufferTexture(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, *depth, 0);
+    glGenTextures(1, color);
+    glBindTexture(GL_TEXTURE_2D, *color);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, *color, 0);
+    const GLenum draw_buffer = GL_COLOR_ATTACHMENT0;
+    glDrawBuffers(1, &draw_buffer);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
 
 void swrViewport_Render_Hook(int x) {
     begin_texture_replacement();
@@ -1680,26 +1711,15 @@ void swrViewport_Render_Hook(int x) {
         const GLenum draw_buffer = GL_COLOR_ATTACHMENT0;
         glDrawBuffers(1, &draw_buffer);
 
-        glDeleteFramebuffers(1, &g_scale_resolve_fbo);
-        glDeleteTextures(1, &g_scale_resolve_color);
-        glDeleteTextures(1, &g_scale_resolve_depth);
-        g_scale_resolve_fbo = g_scale_resolve_color = g_scale_resolve_depth = 0;
-        if (scaled) {
-            glGenFramebuffers(1, &g_scale_resolve_fbo);
-            glBindFramebuffer(GL_FRAMEBUFFER, g_scale_resolve_fbo);
-            glGenTextures(1, &g_scale_resolve_depth);
-            glBindTexture(GL_TEXTURE_2D, g_scale_resolve_depth);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT32, scene_width, scene_height, 0,
-                         GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
-            glFramebufferTexture(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, g_scale_resolve_depth, 0);
-            glGenTextures(1, &g_scale_resolve_color);
-            glBindTexture(GL_TEXTURE_2D, g_scale_resolve_color);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, scene_width, scene_height, 0, GL_RGBA,
-                         GL_UNSIGNED_BYTE, nullptr);
-            glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, g_scale_resolve_color, 0);
-            glDrawBuffers(1, &draw_buffer);
-            glBindTexture(GL_TEXTURE_2D, 0);
-        }
+        GLint window_sample_buffers = 0;
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glGetIntegerv(GL_SAMPLE_BUFFERS, &window_sample_buffers);
+        const bool window_multisampled = window_sample_buffers > 0;
+        recreate_single_sample_target(&g_scale_resolve_fbo, &g_scale_resolve_color,
+                                      &g_scale_resolve_depth, scaled || window_multisampled,
+                                      scene_width, scene_height);
+        recreate_single_sample_target(&g_present_fbo, &g_present_color, &g_present_depth,
+                                      scaled && window_multisampled, width, height);
     }
 
     if (default_framebuffer != 0) {
@@ -1910,12 +1930,18 @@ void swrViewport_Render_Hook(int x) {
         glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, scene_width, scene_height,
                           GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, g_scale_resolve_fbo);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_present_fbo);
         // Depth can only blit with GL_NEAREST; the overlays after this depth-test against it.
         glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, width, height,
                           GL_COLOR_BUFFER_BIT, GL_LINEAR);
         glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, width, height,
                           GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        if (g_present_fbo != 0) {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, g_present_fbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+            glBlitFramebuffer(0, 0, width, height, 0, 0, width, height,
+                              GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        }
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
     } else if (default_framebuffer != 0) {
