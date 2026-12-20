@@ -130,6 +130,13 @@ ModId mod_ai_full_lod = MOD_ID_INVALID;
 void read_settings_ini();// imgui_utils.cpp
 
 HICON __stdcall LoadIconHook(HINSTANCE hInstance, LPCSTR lpIconName) {
+#if !RENDERER_REPLACEMENT
+    // The game keeps its own window code here, which loads more than one icon.
+    static bool initialized = false;
+    if (initialized)
+        return ReCall(hInstance, lpIconName);
+    initialized = true;
+#endif
     // Main is ready. Patch the hooks and the function we are in to return properly.
     // Arm the startup hang watchdog + stamp the environment before any init below can wedge, and
     // breadcrumb each init step so a "won't start" report shows exactly how far it got.
@@ -172,6 +179,7 @@ HICON __stdcall LoadIconHook(HINSTANCE hInstance, LPCSTR lpIconName) {
 #else
     // No overlay to load them on its first frame.
     read_settings_ini();
+    return ReCall(hInstance, lpIconName);
 #endif// RENDERER_REPLACEMENT
 
     return nullptr;
