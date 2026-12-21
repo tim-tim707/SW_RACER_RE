@@ -19,58 +19,44 @@ int rdPrimit2_DrawClippedLine(rdCanvas* pCanvas, int x1, int y1, int x2, int y2,
     unsigned int local_10;
 
     iVar2 = rdClip_Line2(pCanvas, &x1, &y1, &x2, &y2);
-    if (iVar2 != 0)
-    {
+    if (iVar2 != 0) {
         vbuffer = pCanvas->vbuffer;
-        if ((vbuffer->rasterInfo).colorInfo.bpp == 8)
-        {
+        if ((vbuffer->rasterInfo).colorInfo.bpp == 8) {
             local_18 = y2 - y1;
             local_14 = x2 - x1;
             local_10 = 0x80000000;
             iVar2 = (((local_14 < 1) - 1) & 2) - 1;
             iVar3 = (((local_18 < 1) - 1) & 2) - 1;
-            if (iVar2 < 0)
-            {
+            if (iVar2 < 0) {
                 local_18 = -local_18;
             }
-            if (0 < iVar3)
-            {
+            if (0 < iVar3) {
                 local_14 = -local_14;
             }
-            if ((mask & 0x80000000) != 0)
-            {
+            if ((mask & 0x80000000) != 0) {
                 vbuffer->pPixels[x1 + (vbuffer->rasterInfo).rowSize * y1] = (char)color16;
             }
             uVar5 = 0;
-            while ((x1 != x2 || (y1 != y2)))
-            {
+            while ((x1 != x2 || (y1 != y2))) {
                 local_10 = local_10 >> 1;
-                if (local_10 == 0)
-                {
+                if (local_10 == 0) {
                     local_10 = 0x80000000;
                 }
                 uVar1 = uVar5 + local_18;
                 uVar5 = uVar5 + local_14;
-                if ((int)((uVar1 ^ (int)uVar1 >> 0x1f) - ((int)uVar1 >> 0x1f)) < (int)((uVar5 ^ (int)uVar5 >> 0x1f) - ((int)uVar5 >> 0x1f)))
-                {
+                if ((int)((uVar1 ^ (int)uVar1 >> 0x1f) - ((int)uVar1 >> 0x1f)) < (int)((uVar5 ^ (int)uVar5 >> 0x1f) - ((int)uVar5 >> 0x1f))) {
                     x1 = x1 + iVar2;
                     uVar5 = uVar1;
-                }
-                else
-                {
+                } else {
                     y1 = y1 + iVar3;
                 }
-                if ((mask & local_10) != 0)
-                {
+                if ((mask & local_10) != 0) {
                     pCanvas->vbuffer->pPixels[x1 + (pCanvas->vbuffer->rasterInfo).rowSize * y1] = (char)color16;
                 }
             }
-        }
-        else
-        {
+        } else {
             bVar7 = vbuffer->bSurfaceAllocated == 1;
-            if (bVar7)
-            {
+            if (bVar7) {
                 stdDisplay_VBufferLock(vbuffer);
             }
             local_18 = y2 - y1;
@@ -78,46 +64,36 @@ int rdPrimit2_DrawClippedLine(rdCanvas* pCanvas, int x1, int y1, int x2, int y2,
             local_10 = 0x80000000;
             iVar2 = (((local_14 < 1) - 1) & 2) - 1;
             iVar3 = (((local_18 < 1) - 1) & 2) - 1;
-            if (iVar2 < 0)
-            {
+            if (iVar2 < 0) {
                 local_18 = -local_18;
             }
-            if (0 < iVar3)
-            {
+            if (0 < iVar3) {
                 local_14 = -local_14;
             }
-            if ((mask & 0x80000000) != 0)
-            {
+            if ((mask & 0x80000000) != 0) {
                 *(uint16_t*)(pCanvas->vbuffer->pPixels + (pCanvas->vbuffer->rasterInfo.rowWidth * y1 + x1) * 2) = color16;
             }
             uVar5 = 0;
             iVar4 = x1;
             iVar6 = y1;
-            while ((iVar4 != x2 || (iVar6 != y2)))
-            {
+            while ((iVar4 != x2 || (iVar6 != y2))) {
                 local_10 = local_10 >> 1;
-                if (local_10 == 0)
-                {
+                if (local_10 == 0) {
                     local_10 = 0x80000000;
                 }
                 uVar1 = uVar5 + local_18;
                 uVar5 = uVar5 + local_14;
-                if ((int)((uVar1 ^ (int)uVar1 >> 0x1f) - ((int)uVar1 >> 0x1f)) < (int)((uVar5 ^ (int)uVar5 >> 0x1f) - ((int)uVar5 >> 0x1f)))
-                {
+                if ((int)((uVar1 ^ (int)uVar1 >> 0x1f) - ((int)uVar1 >> 0x1f)) < (int)((uVar5 ^ (int)uVar5 >> 0x1f) - ((int)uVar5 >> 0x1f))) {
                     iVar4 = iVar4 + iVar2;
                     uVar5 = uVar1;
-                }
-                else
-                {
+                } else {
                     iVar6 = iVar6 + iVar3;
                 }
-                if ((mask & local_10) != 0)
-                {
+                if ((mask & local_10) != 0) {
                     *(uint16_t*)(pCanvas->vbuffer->pPixels + (pCanvas->vbuffer->rasterInfo.rowWidth * iVar6 + iVar4) * 2) = color16;
                 }
             }
-            if (bVar7)
-            {
+            if (bVar7) {
                 stdDisplay_VBufferUnlock(pCanvas->vbuffer);
             }
         }

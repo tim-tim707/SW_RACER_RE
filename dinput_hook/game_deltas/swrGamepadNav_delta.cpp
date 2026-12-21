@@ -35,10 +35,10 @@
 
 extern "C" {
 #include <types.h>
-#include <globals.h>            // pauseState, inRaceLocalPlayerInputBitset1/3
-#include <Swr/swrObj.h>         // swrUI_UpdatePlayerMenuInput_ADDR, swrRace_UpdateInRaceInputBitsets_ADDR
-#include <Swr/swrUI.h>          // swrUI_ProcessMouse_ADDR, swrUI_HandleKeyEvent_ADDR
-#include <Swr/swrEvent.h>       // swrEvent_GetItem_ADDR (in-race detection)
+#include <globals.h>     // pauseState, inRaceLocalPlayerInputBitset1/3
+#include <Swr/swrObj.h>  // swrUI_UpdatePlayerMenuInput_ADDR, swrRace_UpdateInRaceInputBitsets_ADDR
+#include <Swr/swrUI.h>   // swrUI_ProcessMouse_ADDR, swrUI_HandleKeyEvent_ADDR
+#include <Swr/swrEvent.h>// swrEvent_GetItem_ADDR (in-race detection)
 
 extern FILE *hook_log;
 // game_deltas/stdControl_delta.c: the active DualShock/DualSense's buttons (already in the Xbox
@@ -46,9 +46,9 @@ extern FILE *hook_log;
 int stdControl_GetSonyNavState(unsigned char buttons[16], unsigned long *pov);
 }
 
-#include "../imgui_utils.h"     // imgui_state.enable_gamepad_nav (toggle)
-#include "../hook_helper.h"     // hook_call_original
-#include "../camera/camera.h"  // freecam_IsActive (freeze menu nav while flying)
+#include "../imgui_utils.h"  // imgui_state.enable_gamepad_nav (toggle)
+#include "../hook_helper.h"  // hook_call_original
+#include "../camera/camera.h"// freecam_IsActive (freeze menu nav while flying)
 
 typedef void *(__cdecl *swrEvent_GetItemFn)(int, int);
 typedef void(__cdecl *swrUI_UpdatePlayerMenuInputFn)(int);
@@ -62,8 +62,9 @@ typedef void(__cdecl *swrObjHang_UpdateTauntSceneFn)(void *);
 #define JDGE_EVENT 0x4a646765
 
 // In-race action bits (read via swrObjJdge_KeyDownForPlayer1Or2 from the rising-edge bitset).
-#define INPUT_BIT_CYCLE_HUD 0x40 // swrObjJdge_CycleHudMode <- swrObjJdge_KeyDownForPlayer1Or2(0x40)
-#define INPUT_BIT_PAUSE 0x200    // swrObjJdge_CheckIfPauseRequested <- swrObjJdge_KeyDownForPlayer1Or2(0x200)
+#define INPUT_BIT_CYCLE_HUD 0x40// swrObjJdge_CycleHudMode <- swrObjJdge_KeyDownForPlayer1Or2(0x40)
+#define INPUT_BIT_PAUSE                                                                            \
+    0x200// swrObjJdge_CheckIfPauseRequested <- swrObjJdge_KeyDownForPlayer1Or2(0x200)
 
 // Menu directional bits in the in-race input bitset (the front-end menus read these:
 // vertical menus use up/down, horizontal lists use left/right). Matches the analog
@@ -98,8 +99,8 @@ typedef void(__cdecl *swrObjHang_UpdateTauntSceneFn)(void *);
 static const int NAV_VK[4] = {0x26, 0x28, 0x25, 0x27};// VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT
 static const WORD NAV_BIT[4] = {XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_DOWN,
                                 XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT};
-static const uint32_t NAV_REPEAT_DELAY_MS = 400;// hold-to-repeat: delay before first repeat
-static const uint32_t NAV_REPEAT_RATE_MS = 110; // hold-to-repeat: interval between repeats
+static const uint32_t NAV_REPEAT_DELAY_MS = 400;      // hold-to-repeat: delay before first repeat
+static const uint32_t NAV_REPEAT_RATE_MS = 110;       // hold-to-repeat: interval between repeats
 static const uint32_t NAV_PAD_SCAN_INTERVAL_MS = 1000;// how often to look for a connected pad
 static uint32_t g_navNextFire[4] = {0, 0, 0, 0};
 static WORD g_navPrevHeld = 0;// d-pad directions we have an outstanding key-down for
@@ -165,9 +166,15 @@ static WORD nav_sony_buttons(void) {
     if (!stdControl_GetSonyNavState(b, &pov))
         return 0;
     static const WORD XINPUT_BIT[10] = {
-        XINPUT_GAMEPAD_A,         XINPUT_GAMEPAD_B,          XINPUT_GAMEPAD_X,
-        XINPUT_GAMEPAD_Y,         XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER,
-        XINPUT_GAMEPAD_BACK,      XINPUT_GAMEPAD_START,      XINPUT_GAMEPAD_LEFT_THUMB,
+        XINPUT_GAMEPAD_A,
+        XINPUT_GAMEPAD_B,
+        XINPUT_GAMEPAD_X,
+        XINPUT_GAMEPAD_Y,
+        XINPUT_GAMEPAD_LEFT_SHOULDER,
+        XINPUT_GAMEPAD_RIGHT_SHOULDER,
+        XINPUT_GAMEPAD_BACK,
+        XINPUT_GAMEPAD_START,
+        XINPUT_GAMEPAD_LEFT_THUMB,
         XINPUT_GAMEPAD_RIGHT_THUMB,
     };
     WORD buttons = 0;
@@ -304,7 +311,8 @@ void __cdecl swrUI_UpdatePlayerMenuInput_delta(int player) {
             augment |= MENU_BIT_RIGHT;
     }
     if (augment == 0) {
-        hook_call_original((swrUI_UpdatePlayerMenuInputFn) swrUI_UpdatePlayerMenuInput_ADDR, player);
+        hook_call_original((swrUI_UpdatePlayerMenuInputFn) swrUI_UpdatePlayerMenuInput_ADDR,
+                           player);
         return;
     }
     const int saved = inRaceLocalPlayerInputBitset3[player];
@@ -360,4 +368,4 @@ void __cdecl swrObjHang_UpdateTauntScene_delta(void *hang) {
     hook_call_original((swrObjHang_UpdateTauntSceneFn) swrObjHang_UpdateTauntScene_ADDR, hang);
 }
 
-#endif // ENABLE_GAMEPAD_NAV
+#endif// ENABLE_GAMEPAD_NAV

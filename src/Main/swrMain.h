@@ -44,7 +44,6 @@ void swrMain_ProcessDebugKeys(void);
 // Per-frame network update pacer (gated by Main_nut_delay_ms; drives swrMultiplayer_InRace).
 void swrMain_UpdateNetworkTick(void);
 
-
 // Keeps the in-race looping sound effects alive each tick.
 void swrMain_UpdateInRaceLoopSfx(void);
 #endif // SWR_MAIN_H

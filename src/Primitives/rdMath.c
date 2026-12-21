@@ -19,8 +19,8 @@ void rdMath_CalcSurfaceNormal2(rdVector4* out, rdVector3* a, rdVector3* b, rdVec
     bc.x = c->x - b->x;
     bc.y = c->y - b->y;
     bc.z = c->z - b->z;
-    rdVector_Cross3((rdVector3*) out, &ab, &bc);
-    rdVector_Normalize3Acc((rdVector3*) out);
+    rdVector_Cross3((rdVector3*)out, &ab, &bc);
+    rdVector_Normalize3Acc((rdVector3*)out);
     out->w = ((long double)a->y * out->y + (long double)a->z * out->z) + (long double)a->x * out->x; // (y + z) + x
 }
 
@@ -53,40 +53,30 @@ void rdMath_ClampVector(rdVector3* out, float minVal)
     float tmp;
 
     tmp = out->x;
-    if (out->x < 0.0)
-    {
+    if (out->x < 0.0) {
         tmp = -tmp;
     }
-    if (minVal <= tmp)
-    {
+    if (minVal <= tmp) {
         tmp = out->x;
-    }
-    else
-    {
+    } else {
         tmp = 0.0;
     }
     out->x = tmp;
     tmp = out->y;
-    if (out->y < 0.0)
-    {
+    if (out->y < 0.0) {
         tmp = -tmp;
     }
-    if (minVal <= tmp)
-    {
+    if (minVal <= tmp) {
         tmp = out->y;
-    }
-    else
-    {
+    } else {
         tmp = 0.0;
     }
     out->y = tmp;
     tmp = out->z;
-    if (out->z < 0.0)
-    {
+    if (out->z < 0.0) {
         tmp = -tmp;
     }
-    if (tmp < minVal)
-    {
+    if (tmp < minVal) {
         out->z = 0.0;
         return;
     }
@@ -109,8 +99,7 @@ int rdMath_PointsCollinear(rdVector3* a1, rdVector3* a2, rdVector3* a3)
     rdVector_Normalize3Acc_2(&v2);
     rdVector_Normalize3Acc_2(&v1);
     tmp = v1.z * v2.z + v1.y * v2.y + v1.x * v2.x;
-    if (tmp < 0.0)
-    {
+    if (tmp < 0.0) {
         tmp = -tmp;
     }
     if ((0x1.ff7ced916872bp-1 <= tmp) && (tmp <= 0x1.004189374bc6ap+0)) // 0.999, 1.001
@@ -136,8 +125,7 @@ void rdMath_SlerpQuaternions(const rdVector4* a, const rdVector4* b, float t, rd
     // Retail accumulates the dot product as ((z + y) + w) + x.
     d = (((long double)a->z * b->z + (long double)a->y * b->y) + (long double)a->w * b->w) + (long double)a->x * b->x;
     d32 = d;
-    if (d < 0)
-    {
+    if (d < 0) {
         const rdVector4 a_flipped = { -a->x, -a->y, -a->z, -a->w };
         rdMath_SlerpQuaternions(&a_flipped, b, t, result);
         return;
@@ -156,9 +144,7 @@ void rdMath_SlerpQuaternions(const rdVector4* a, const rdVector4* b, float t, rd
         fa32 = sin_a / sin_angle;
         stdMath_SinCos(angle32 * t, &sin_b, &cos_b);
         fb = (long double)sin_b / sin_angle;
-    }
-    else
-    {
+    } else {
         fa32 = 1 - t;
         fb = t;
     }

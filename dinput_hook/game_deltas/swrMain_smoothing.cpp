@@ -643,9 +643,9 @@ namespace {
     // rate. Re-run it per frame on the cosmetic RNG stream.
     constexpr int kFlameParts[] = {28, 29, 42, 43};// partNodes / partXf indices it writes
     constexpr int kNumFlameParts = sizeof(kFlameParts) / sizeof(kFlameParts[0]);
-    constexpr int kNumEnginesPerSide = 3;          // engineStatus[0..2] left, [3..5] right
-    constexpr float kExhaustSlidingScale = 0.5f;   // 0x004ad95c, flags1 SLIDING
-    constexpr float kExhaustDestroyedScale = 0.2f; // 0x004ad980
+    constexpr int kNumEnginesPerSide = 3;         // engineStatus[0..2] left, [3..5] right
+    constexpr float kExhaustSlidingScale = 0.5f;  // 0x004ad95c, flags1 SLIDING
+    constexpr float kExhaustDestroyedScale = 0.2f;// 0x004ad980
     typedef void(__cdecl *swrRace_UpdateEngineExhaust_t)(swrRace *, int, float, float);
     struct PartXfSave {
         rdMatrix44 *matrix;
@@ -691,7 +691,8 @@ namespace {
             const float sizeR = racer->exhaustSizeRight;
             racer->exhaustSizeLeft = 2.0f * sizeL - exhaust_target(racer, 0);
             racer->exhaustSizeRight = 2.0f * sizeR - exhaust_target(racer, kNumEnginesPerSide);
-            ((swrRace_UpdateEngineExhaust_t) swrRace_UpdateEngineExhaust_ADDR)(racer, 0, -1.0f, -1.0f);
+            ((swrRace_UpdateEngineExhaust_t) swrRace_UpdateEngineExhaust_ADDR)(racer, 0, -1.0f,
+                                                                               -1.0f);
             racer->exhaustSizeLeft = sizeL;
             racer->exhaustSizeRight = sizeR;
             for (int i = 0; i < kNumFlameParts; i++) {
@@ -708,8 +709,10 @@ namespace {
     // time, anchor interpolated via s_matrices. Phase only advances for free-running lifetimes: the
     // engine fire is topped up every tick, so its phase holds still, as in vanilla.
     constexpr int kEventSmok = 0x536d6f6b;// 'Smok'
-    constexpr short kObjFlagsSkipUpdate = swrObj_FLAG_FREED | swrObj_FLAG_SLEEPING;// swrEvent_CallAll* skip
-    constexpr double kSmokAlphaWindowRate = 4.0;// swrObjSmok_F0: windows sweep 4 / totalLifetime per s
+    constexpr short kObjFlagsSkipUpdate =
+        swrObj_FLAG_FREED | swrObj_FLAG_SLEEPING;// swrEvent_CallAll* skip
+    constexpr double kSmokAlphaWindowRate =
+        4.0;// swrObjSmok_F0: windows sweep 4 / totalLifetime per s
     constexpr int kSmokParticles = 5;
     typedef void(__cdecl *swrObjSmok_F3_t)(swrObjSmok *);
     struct SmokLifetime {
@@ -777,21 +780,28 @@ namespace {
                 swrModel_MeshMaterial *mm = swrModel_NodeFindFirstMeshMaterial(node);
                 if ((uintptr_t) mm < kMinValidAddress)
                     continue;
-                MaterialSave m{mm, {mm->texture_offset[0], mm->texture_offset[1]}, mm->type, {}, node->flags_1, node};
+                MaterialSave m{mm,
+                               {mm->texture_offset[0], mm->texture_offset[1]},
+                               mm->type,
+                               {},
+                               node->flags_1,
+                               node};
                 if (mm->material != nullptr)
                     memcpy(m.color, mm->material->primitive_color, 4);
                 s_materialSaves.push_back(m);
             }
             const swrObjSmok saved = *smok;
             auto l = s_smokLifetimes.find(smok);
-            const bool freeRunning = l != s_smokLifetimes.end() && l->second.seenCapture == s_capture &&
-                                     l->second.prev - l->second.curr >
-                                         0.5 * tickSeconds * (double) s_ticksLastCapture;
+            const bool freeRunning =
+                l != s_smokLifetimes.end() && l->second.seenCapture == s_capture &&
+                l->second.prev - l->second.curr > 0.5 * tickSeconds * (double) s_ticksLastCapture;
             if (freeRunning && smok->lifetime - displaySeconds > 0.0) {
                 if (smok->alphaWindowFront < 1.0f)
-                    smok->alphaWindowFront += (float) (displaySeconds * kSmokAlphaWindowRate / smok->totalLifetime);
+                    smok->alphaWindowFront +=
+                        (float) (displaySeconds * kSmokAlphaWindowRate / smok->totalLifetime);
                 if (smok->lifetime < smok->totalLifetime)
-                    smok->alphaWindowTail += (float) (displaySeconds * kSmokAlphaWindowRate / smok->totalLifetime);
+                    smok->alphaWindowTail +=
+                        (float) (displaySeconds * kSmokAlphaWindowRate / smok->totalLifetime);
                 smok->lifetime -= (float) displaySeconds;
             }
             swrRace_deltaTimeSecs = displaySeconds;

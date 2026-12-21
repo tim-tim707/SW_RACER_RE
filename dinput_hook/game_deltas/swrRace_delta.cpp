@@ -6,15 +6,15 @@
 #include <utility>
 
 extern "C" {
-#include <Swr/swrObj.h> // swrObjTest_F0_ADDR
+#include <Swr/swrObj.h>// swrObjTest_F0_ADDR
 #include <Swr/swrRace.h>
-#include <Swr/swrEvent.h> // swrEvent_GetItem/AllocateAndLoadObjs/FreeObjs (Toss pool)
-#include <Swr/swrModel.h> // swrModel_NodeInit / swrModel_NodeModifyFlags (dust-kick nodes)
-#include <swr.h>          // swrSound_Play2D
-#include <globals.h>      // someRootNodeChildNodes
-#include <types_enums.h>  // swrObjTest_FLAG0_LOCAL, MODELID_dustkick1_vlec
+#include <Swr/swrEvent.h>// swrEvent_GetItem/AllocateAndLoadObjs/FreeObjs (Toss pool)
+#include <Swr/swrModel.h>// swrModel_NodeInit / swrModel_NodeModifyFlags (dust-kick nodes)
+#include <swr.h>         // swrSound_Play2D
+#include <globals.h>     // someRootNodeChildNodes
+#include <types_enums.h> // swrObjTest_FLAG0_LOCAL, MODELID_dustkick1_vlec
 
-extern FILE* hook_log;
+extern FILE *hook_log;
 }
 
 #include "../hook_helper.h"
@@ -32,7 +32,7 @@ extern FILE* hook_log;
 // node -> bend amplitude. Holds only the cables curved this update; not frame-gated, so the set
 // stays put while the game is paused (entity updates stop but the scene keeps rendering) and the
 // cables keep their curve. Cleared on track load (swrRace_ClearCableBends) to drop freed nodes.
-static std::unordered_map<const swrModel_Node*, float> cable_bend_by_node;
+static std::unordered_map<const swrModel_Node *, float> cable_bend_by_node;
 
 // Amplitude A = (1 - (dist/50)^2) * bend, replicating FUN_00481c30:
 //   dist = lodDistance (camera distance); the cable is only curved when 1-(dist/50)^2 >= 0.1,
@@ -40,7 +40,7 @@ static std::unordered_map<const swrModel_Node*, float> cable_bend_by_node;
 //   bend = (turnRate*k > 1) ? min(turnRate*k*0.3, 1.0) : 0.3
 //   k    = -0.03 for cable 10, +0.03 for cable 11 (0x4adb38 / 0x4adb3c), so the two cables
 //          flare in opposite directions as the pod steers.
-static float compute_cable_amplitude(const swrRace* player, float k) {
+static float compute_cable_amplitude(const swrRace *player, float k) {
     const float dist = (float) player->lodDistance;
     const float falloff = 1.0f - (dist / 50.0f) * (dist / 50.0f);
     if (falloff < 0.1f)
@@ -50,10 +50,10 @@ static float compute_cable_amplitude(const swrRace* player, float k) {
     return falloff * bend;
 }
 
-void swrRace_PoddAnimateVariousThings_delta(swrRace* player) {
+void swrRace_PoddAnimateVariousThings_delta(swrRace *player) {
     hook_call_original(swrRace_PoddAnimateVariousThings, player);
 
-    swrModel_Node** nodes = player->partNodes;
+    swrModel_Node **nodes = player->partNodes;
     if (!nodes)
         return;
 
@@ -62,7 +62,8 @@ void swrRace_PoddAnimateVariousThings_delta(swrRace* player) {
     // off in the level. swrRace_UpdateEnergyBinder toggles those nodes' visibility from inside the
     // original above, so hide them here, after it, every frame.
     constexpr int kPilotNevaKee = 0xe;// score_ptr->pilotId 0xe = Neva Kee (fused engines)
-    if (player->score_ptr && player->score_ptr->pilotId && *player->score_ptr->pilotId == kPilotNevaKee)
+    if (player->score_ptr && player->score_ptr->pilotId &&
+        *player->score_ptr->pilotId == kPilotNevaKee)
         for (int i = 6; i <= 9; i++)
             if (nodes[i])
                 nodes[i]->flags_1 &= ~0x2u;// 0x2 = visible
@@ -73,7 +74,7 @@ void swrRace_PoddAnimateVariousThings_delta(swrRace* player) {
     // pods so they're skipped. k sign mirrors the front pair (right -0.03 / left +0.03).
     const float k[4] = {-0.03f, 0.03f, -0.03f, 0.03f};
     for (int i = 0; i < 4; i++) {
-        swrModel_Node* node = nodes[10 + i];
+        swrModel_Node *node = nodes[10 + i];
         if (!node)
             continue;
         const float a = compute_cable_amplitude(player, k[i]);
@@ -92,11 +93,11 @@ void swrRace_PoddAnimateVariousThings_delta(swrRace* player) {
 // falloff is 1 and the cable amplitude is exactly that value). Register those cables so the GL
 // path bends them too. Not reimplemented in src: declared (swrRace_AnimateDisplayPod_ADDR +
 // prototype) in swrObj.h, so call the original through its address via this typedef.
-typedef void(__cdecl* swrRace_AnimateDisplayPod_t)(swrModel_Node** nodes, void* transform, int a3,
+typedef void(__cdecl *swrRace_AnimateDisplayPod_t)(swrModel_Node **nodes, void *transform, int a3,
                                                    float a4, float a5, float a6, float a7,
                                                    int animated, float a9, float a10);
 
-void __cdecl swrRace_AnimateDisplayPod_delta(swrModel_Node** nodes, void* transform, int a3,
+void __cdecl swrRace_AnimateDisplayPod_delta(swrModel_Node **nodes, void *transform, int a3,
                                              float a4, float a5, float a6, float a7, int animated,
                                              float a9, float a10) {
     hook_call_original((swrRace_AnimateDisplayPod_t) swrRace_AnimateDisplayPod_ADDR, nodes,
@@ -123,9 +124,9 @@ void __cdecl swrRace_AnimateDisplayPod_delta(swrModel_Node** nodes, void* transf
 // per-player by nature -- it governs collisions on OUR machine -- so if everyone in a lobby enables
 // it, nobody collides. The src reimplementation is a dormant reverse hook, so the original is called
 // back through its address via this typedef.
-typedef void(__cdecl* swrRace_ResolvePodCollision_t)(swrRace* player);
+typedef void(__cdecl *swrRace_ResolvePodCollision_t)(swrRace *player);
 
-void __cdecl swrRace_ResolvePodCollision_delta(swrRace* player) {
+void __cdecl swrRace_ResolvePodCollision_delta(swrRace *player) {
     if (imgui_state.mp_disable_collision && swrMultiplayer_enabled != 0 && player != nullptr) {
         // Mirror the original's "no pod nearby" outcome: it always clears speedLoss before the
         // collision test, so do the same here instead of leaving a stale value from a prior hit.
@@ -147,10 +148,12 @@ void __cdecl swrRace_ResolvePodCollision_delta(swrRace* player) {
 // Keep the AI dust VISUAL but stop it breaking the player's: enlarge the Toss pool (below) so AI dust
 // no longer starves it, suppress the splash SOUND for non-local pods, and keep a small reserve as
 // insurance for the local player on a fully-saturated grid.
-static const int DUST_SPLASH_SOUND_ID = 0x45; // ground dust/splash loop sound id (see the function above)
-static const int TOSS_EVENT = 0x546f7373;     // 'Toss' - the dust-kick entity pool
-static const int SWR_OBJ_FLAG_FREE = 0x100;   // swrObj.flags: slot is free/unused (see swrEvent_AllocObj)
-static const int DUST_LOCAL_RESERVE_SLOTS = 4; // Toss slots kept free for local player(s)
+static const int DUST_SPLASH_SOUND_ID =
+    0x45;// ground dust/splash loop sound id (see the function above)
+static const int TOSS_EVENT = 0x546f7373;// 'Toss' - the dust-kick entity pool
+static const int SWR_OBJ_FLAG_FREE =
+    0x100;// swrObj.flags: slot is free/unused (see swrEvent_AllocObj)
+static const int DUST_LOCAL_RESERVE_SLOTS = 4;// Toss slots kept free for local player(s)
 
 static bool g_suppress_dust_splash_sound = false;
 
@@ -158,33 +161,34 @@ static bool g_suppress_dust_splash_sound = false;
 static int count_free_toss_slots() {
     int free_slots = 0;
     for (int i = 0;; i++) {
-        void* obj = swrEvent_GetItem(TOSS_EVENT, i);
+        void *obj = swrEvent_GetItem(TOSS_EVENT, i);
         if (obj == nullptr)
             break;// past the end of the pool
-        if ((((swrObj*) obj)->flags & SWR_OBJ_FLAG_FREE) != 0)
+        if ((((swrObj *) obj)->flags & SWR_OBJ_FLAG_FREE) != 0)
             free_slots++;
     }
     return free_slots;
 }
 
 // swrSound_Play2D is dormant (reverse-hooked); the original .text runs and is reached via its address.
-typedef void(__cdecl* swrSound_Play2D_t)(int, short, float, float, int);
+typedef void(__cdecl *swrSound_Play2D_t)(int, short, float, float, int);
 
-void __cdecl swrSound_Play2D_delta(int sound_id, short priority, float volume, float pitch, int flags) {
+void __cdecl swrSound_Play2D_delta(int sound_id, short priority, float volume, float pitch,
+                                   int flags) {
     // Drop the ground-dust splash sound while a non-local pod is spawning its dust kick (flag set by
     // swrRace_SpawnGroundDustKick_delta below). Only the local player's splash should be heard;
     // AI/remote splashes play non-spatially and restart the player's looping voice.
     if (g_suppress_dust_splash_sound && sound_id == DUST_SPLASH_SOUND_ID)
         return;
-    hook_call_original((swrSound_Play2D_t) swrSound_Play2D_ADDR, sound_id, priority, volume, pitch, flags);
+    hook_call_original((swrSound_Play2D_t) swrSound_Play2D_ADDR, sound_id, priority, volume, pitch,
+                       flags);
 }
 
-typedef void(__cdecl* swrRace_SpawnGroundDustKick_t)(swrRace*, float*, float, float, float,
-                                                           float, int);
+typedef void(__cdecl *swrRace_SpawnGroundDustKick_t)(swrRace *, float *, float, float, float, float,
+                                                     int);
 
-void __cdecl swrRace_SpawnGroundDustKick_delta(swrRace* player, float* transform, float sx,
-                                                     float sy, float sz, float param_6,
-                                                     int param_7) {
+void __cdecl swrRace_SpawnGroundDustKick_delta(swrRace *player, float *transform, float sx,
+                                               float sy, float sz, float param_6, int param_7) {
     const bool is_local = player != nullptr && (player->flags0 & swrObjTest_FLAG0_LOCAL) != 0;
 
     if (!is_local) {
@@ -193,15 +197,14 @@ void __cdecl swrRace_SpawnGroundDustKick_delta(swrRace* player, float* transform
             return;
         // Keep the AI dust visual, but silence its splash sound for the duration of this call.
         g_suppress_dust_splash_sound = true;
-        hook_call_original(
-            (swrRace_SpawnGroundDustKick_t) swrRace_SpawnGroundDustKick_ADDR, player,
-            transform, sx, sy, sz, param_6, param_7);
+        hook_call_original((swrRace_SpawnGroundDustKick_t) swrRace_SpawnGroundDustKick_ADDR, player,
+                           transform, sx, sy, sz, param_6, param_7);
         g_suppress_dust_splash_sound = false;
         return;
     }
 
-    hook_call_original((swrRace_SpawnGroundDustKick_t) swrRace_SpawnGroundDustKick_ADDR,
-                       player, transform, sx, sy, sz, param_6, param_7);
+    hook_call_original((swrRace_SpawnGroundDustKick_t) swrRace_SpawnGroundDustKick_ADDR, player,
+                       transform, sx, sy, sz, param_6, param_7);
 }
 
 // Enlarged dust-kick pool. The stock swrObjToss_AddDustKickModelsToScene builds a 16-slot Toss pool
@@ -217,8 +220,8 @@ void __cdecl swrRace_SpawnGroundDustKick_delta(swrRace* player, float* transform
 // and their trails gap while the (unchecked) player stays smooth. More headroom keeps AI continuous.
 static const int DUST_POOL_SIZE = 128;
 static swrModel_Node g_dustWrappers[DUST_POOL_SIZE * 4];
-static swrModel_Node* g_dustChildNodes[DUST_POOL_SIZE];
-static swrModel_Node* g_dustChildArray2[DUST_POOL_SIZE];
+static swrModel_Node *g_dustChildNodes[DUST_POOL_SIZE];
+static swrModel_Node *g_dustChildArray2[DUST_POOL_SIZE];
 static swrModel_Node g_dustRootNode;
 
 void swrObjToss_AddDustKickModelsToScene_delta() {
@@ -228,12 +231,12 @@ void swrObjToss_AddDustKickModelsToScene_delta() {
     for (int i = 0; i < DUST_POOL_SIZE; i++) {
         // Load through the delta so the model registers its asset range like every other GL-path
         // model (the stock function calls swrModel_LoadFromId, which is detoured to this).
-        swrModel_Header* header = swrModel_LoadFromId_delta(MODELID_dustkick1_vlec);
+        swrModel_Header *header = swrModel_LoadFromId_delta(MODELID_dustkick1_vlec);
         if (header == nullptr) {
             g_dustChildNodes[i] = nullptr;
             continue;
         }
-        swrModel_Node* wrapper = &g_dustWrappers[i * 4];
+        swrModel_Node *wrapper = &g_dustWrappers[i * 4];
         swrModel_NodeInit(wrapper, NODE_TRANSFORMED_WITH_PIVOT);
         wrapper->num_children = 1;
         wrapper->children.nodes = &g_dustChildArray2[i];
@@ -262,12 +265,12 @@ void swrObjToss_AddDustKickModelsToScene_delta() {
 //
 // Local pods too: their physics gates already bypass lodDistance, so for them this only keeps the
 // distance-gated cosmetics (shadows past 100, cables, hover) when a far camera pulls away.
-static const int FAR_AI_GROUND_CLAMP = 90;     // treat a widened pod as this camera distance
-static const int FAR_AI_GROUND_RADIUS = 20000; // only widen pods within this real distance
+static const int FAR_AI_GROUND_CLAMP = 90;    // treat a widened pod as this camera distance
+static const int FAR_AI_GROUND_RADIUS = 20000;// only widen pods within this real distance
 
-typedef void(__cdecl* swrObjTest_F0_t)(swrRace*);
+typedef void(__cdecl *swrObjTest_F0_t)(swrRace *);
 
-void __cdecl swrObjTest_F0_delta(swrRace* player) {
+void __cdecl swrObjTest_F0_delta(swrRace *player) {
     hook_call_original((swrObjTest_F0_t) swrObjTest_F0_ADDR, player);
     if (player != nullptr && player->lodDistance > FAR_AI_GROUND_CLAMP &&
         player->lodDistance < FAR_AI_GROUND_RADIUS) {
@@ -282,12 +285,14 @@ void __cdecl swrObjTest_F0_delta(swrRace* player) {
 // original runs (a post-hook set, or a set inside BoostCharge, is too late for the snapshot). That
 // gives "boost at any speed". "No charge timer" pushes the boost charge timer past the ~1s stock
 // hold (boostIndicatorStatus 1 == charging) so BoostCharge advances it to ready immediately.
-typedef void(__cdecl* swrRace_UpdatePlayerControl_t)(swrRace* player);
+typedef void(__cdecl *swrRace_UpdatePlayerControl_t)(swrRace *player);
 
-static const uint32_t BOOST_INDICATOR_CHARGING = 1;   // boostIndicatorStatus: 0 not ready, 1 charging, 2 ready
-static const float BOOST_CHARGE_SKIP_SECONDS = 2.0f;  // > the ~1s stock charge hold, so it reads ready at once
+static const uint32_t BOOST_INDICATOR_CHARGING =
+    1;// boostIndicatorStatus: 0 not ready, 1 charging, 2 ready
+static const float BOOST_CHARGE_SKIP_SECONDS =
+    2.0f;// > the ~1s stock charge hold, so it reads ready at once
 
-void __cdecl swrRace_UpdatePlayerControl_delta(swrRace* player) {
+void __cdecl swrRace_UpdatePlayerControl_delta(swrRace *player) {
     if (player != nullptr && imgui_state.cheats_enabled &&
         (player->flags0 & swrObjTest_FLAG0_LOCAL) != 0) {
         if (imgui_state.cheat_boost_any_speed)
@@ -305,11 +310,11 @@ void __cdecl swrRace_UpdatePlayerControl_delta(swrRace* player) {
 // check), so it can't be poked directly. Tilt reads speedValue only for that gate, so lift it for
 // the single call and restore it untouched afterwards. swrRace_Tilt is reimplemented (reverse-hooked)
 // in src, so it's force-hooked at its raw address like swrObjTest_F0 -- see renderer_hook.cpp.
-typedef void(__cdecl* swrRace_Tilt_t)(swrRace* player, float b);
+typedef void(__cdecl *swrRace_Tilt_t)(swrRace *player, float b);
 
 static const float TILT_GATE_BYPASS_SPEED = 1000.0f;// any value clear of the ~200 stock tilt gate
 
-void __cdecl swrRace_Tilt_delta(swrRace* player, float b) {
+void __cdecl swrRace_Tilt_delta(swrRace *player, float b) {
     if (player != nullptr && imgui_state.cheats_enabled && imgui_state.cheat_tilt_any_speed &&
         (player->flags0 & swrObjTest_FLAG0_LOCAL) != 0) {
         const float saved = player->speedValue;
@@ -321,7 +326,7 @@ void __cdecl swrRace_Tilt_delta(swrRace* player, float b) {
     hook_call_original((swrRace_Tilt_t) swrRace_Tilt_ADDR, player, b);
 }
 
-float swrRace_GetCableBendAmplitude(const swrModel_Node* node) {
+float swrRace_GetCableBendAmplitude(const swrModel_Node *node) {
     if (!node)
         return -1.0f;
     const auto it = cable_bend_by_node.find(node);
@@ -332,10 +337,9 @@ void swrRace_ClearCableBends() {
     cable_bend_by_node.clear();
 }
 
-void swrRace_DropCableBendsFrom(const char* begin) {
-    std::erase_if(cable_bend_by_node, [&](const auto& elem) {
-        return (const char*) elem.first >= begin;
-    });
+void swrRace_DropCableBendsFrom(const char *begin) {
+    std::erase_if(cable_bend_by_node,
+                  [&](const auto &elem) { return (const char *) elem.first >= begin; });
 }
 
 // The save image has a fixed 50 record slots per record kind, indexed `bMirror + track_index * 2`
@@ -354,14 +358,15 @@ static bool track_has_record_slot(int trackIndex) {
 // it never calls swrObjHang_SetMenuState for it -- then replicate just the pilot-unlock bookkeeping
 // that suppressed branch would have done, so beating a track's favorite pilot still unlocks its pod.
 // Everything else (standings, truguts, track unlock, name entry) runs unchanged in the original.
-void __cdecl swrObjHang_ResultsMenu_delta(swrObjHang* hang) {
+void __cdecl swrObjHang_ResultsMenu_delta(swrObjHang *hang) {
     swrControl_NormalizeResultsAdvance();
     const bool skip = cutscene_skip_effective(imgui_state.skip_results);
     if (skip)
         swrRace_resultsStateFlags |= swrRace_RESULTSFLAG_PILOT_UNLOCK_SHOWN;
     if (!track_has_record_slot(hang->track_index))
         swrRace_resultsStateFlags |= swrRace_RESULTSFLAG_NAME_ENTRY_P1 |
-            swrRace_RESULTSFLAG_NAME_ENTRY_P2 | swrRace_RESULTSFLAG_RECORDS_COMMITTED;
+                                     swrRace_RESULTSFLAG_NAME_ENTRY_P2 |
+                                     swrRace_RESULTSFLAG_RECORDS_COMMITTED;
     hook_call_original(swrObjHang_ResultsMenu, hang);
 
     // Circuit Winner Scene (state 16) clean-skip. Advancing from the tournament results with a top-3
@@ -400,7 +405,7 @@ void swrRace_CopyProfileFromSave_delta(int workingSlot, int savedSlot) {
     hook_call_original(swrRace_CopyProfileFromSave, workingSlot, savedSlot);
     if (workingSlot != 0)
         return;
-    const swrSaveProfile& profile = swrRace_aProfiles[0];
+    const swrSaveProfile &profile = swrRace_aProfiles[0];
     const uint8_t progress[4] = {profile.tracksUnlocked[0], profile.tracksUnlocked[1],
                                  profile.tracksUnlocked[2], profile.circuitsCompleted};
     for (int i = 0; i < 4; i++) {

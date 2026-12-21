@@ -184,18 +184,15 @@ void swrConfig_SetDefaultVideo(void)
     lensflare = swrConfig_defaultVideoConfig[4];
     piVar2 = swrConfig_defaultVideoConfig;
     piVar3 = &swrConfig_VIDEO_REFLECTIONS;
-    for (iVar1 = 9; iVar1 != 0; iVar1 = iVar1 + -1)
-    {
+    for (iVar1 = 9; iVar1 != 0; iVar1 = iVar1 + -1) {
         *piVar3 = *piVar2;
         piVar2 = piVar2 + 1;
         piVar3 = piVar3 + 1;
     }
-    if ((lensflare == 0) || (swrConfig_VIDEO_LENSFLARE = 1, direct3d_LensFlareCompatible == 0))
-    {
+    if ((lensflare == 0) || (swrConfig_VIDEO_LENSFLARE = 1, direct3d_LensFlareCompatible == 0)) {
         swrConfig_VIDEO_LENSFLARE = 0;
     }
-    if ((swrConfig_VIDEO_ENGINEEXHAUST == 0) || (swrConfig_VIDEO_ENGINEEXHAUST = 1, direct3d_LensFlareCompatible == 0))
-    {
+    if ((swrConfig_VIDEO_ENGINEEXHAUST == 0) || (swrConfig_VIDEO_ENGINEEXHAUST = 1, direct3d_LensFlareCompatible == 0)) {
         swrConfig_VIDEO_ENGINEEXHAUST = 0;
     }
 }
@@ -212,84 +209,66 @@ int swrConfig_WriteVideoConfig(char* dirname)
 
     sprintf(pathname, "%s%s\\%s", ".\\data\\config\\", dirname, "video.cfg");
     open_status = stdConffile_OpenWrite(pathname);
-    if (open_status == 0)
-    {
+    if (open_status == 0) {
         stdConffile_CloseWrite();
         return 0xffffffff;
     }
     sprintf(prefix, "VIDEO");
     printf_status = swrConfig_Printf("\n\n####### %s SETTINGS\n\n", prefix);
-    if (printf_status == 0)
-    {
+    if (printf_status == 0) {
         str_bool = "ON";
-        if (swrConfig_VIDEO_REFLECTIONS == 0)
-        {
+        if (swrConfig_VIDEO_REFLECTIONS == 0) {
             str_bool = "OFF";
         }
         sprintf(config_name, "REFLECTIONS=%s", str_bool);
         printf_status = swrConfig_Printf("%-28s%-28s\n", prefix, config_name);
-        if (printf_status == 0)
-        {
+        if (printf_status == 0) {
             str_bool = "ON";
-            if (swrConfig_VIDEO_ZEFFECTS == 0)
-            {
+            if (swrConfig_VIDEO_ZEFFECTS == 0) {
                 str_bool = "OFF";
             }
             sprintf(config_name, "ZEFFECTS=%s", str_bool);
             printf_status = swrConfig_Printf("%-28s%-28s\n", prefix, config_name);
-            if (printf_status == 0)
-            {
+            if (printf_status == 0) {
                 str_bool = "ON";
-                if (swrConfig_VIDEO_DYNAMIC_LIGHTING == 0)
-                {
+                if (swrConfig_VIDEO_DYNAMIC_LIGHTING == 0) {
                     str_bool = "OFF";
                 }
                 sprintf(config_name, "DYNAMIC_LIGHTING=%s", str_bool);
                 printf_status = swrConfig_Printf("%-28s%-28s\n", prefix, config_name);
-                if (printf_status == 0)
-                {
+                if (printf_status == 0) {
                     str_bool = "ON";
-                    if (swrConfig_VIDEO_VSYNC == 0)
-                    {
+                    if (swrConfig_VIDEO_VSYNC == 0) {
                         str_bool = "OFF";
                     }
                     sprintf(config_name, "VSYNC=%s", str_bool);
                     printf_status = swrConfig_Printf("%-28s%-28s\n", prefix, config_name);
-                    if (printf_status == 0)
-                    {
+                    if (printf_status == 0) {
                         str_bool = "ON";
-                        if (swrConfig_VIDEO_LENSFLARE == 0)
-                        {
+                        if (swrConfig_VIDEO_LENSFLARE == 0) {
                             str_bool = "OFF";
                         }
                         sprintf(config_name, "LENSFLARE=%s", str_bool);
                         printf_status = swrConfig_Printf("%-28s%-28s\n", prefix, config_name);
-                        if (printf_status == 0)
-                        {
+                        if (printf_status == 0) {
                             str_bool = "ON";
-                            if (swrConfig_VIDEO_ENGINEEXHAUST == 0)
-                            {
+                            if (swrConfig_VIDEO_ENGINEEXHAUST == 0) {
                                 str_bool = "OFF";
                             }
                             sprintf(config_name, "ENGINEEXHAUST=%s", str_bool);
                             printf_status = swrConfig_Printf("%-28s%-28s\n", prefix, config_name);
-                            if (printf_status == 0)
-                            {
+                            if (printf_status == 0) {
                                 sprintf(config_name, "TEXTURE_RES=%i", swrConfig_VIDEO_TEXTURE_RES);
                                 printf_status = swrConfig_Printf("%-28s%-28s\n", prefix, config_name);
-                                if (printf_status == 0)
-                                {
+                                if (printf_status == 0) {
                                     sprintf(config_name, "MODEL_DETAIL=%i", swrConfig_VIDEO_MODEL_DETAIL);
                                     printf_status = swrConfig_Printf("%-28s%-28s\n", prefix, config_name);
-                                    if (printf_status == 0)
-                                    {
+                                    if (printf_status == 0) {
                                         sprintf(config_name, "DRAWDISTANCE=%i", swrConfig_VIDEO_DRAWDISTANCE);
                                         printf_status = swrConfig_Printf("%-28s%-28s\n", prefix, config_name);
-                                        if (printf_status == 0)
-                                        {
+                                        if (printf_status == 0) {
                                             printf_status = swrConfig_Puts("\nend.\n");
-                                            if (printf_status == 0)
-                                            {
+                                            if (printf_status == 0) {
                                                 stdConffile_CloseWrite();
                                                 return 1;
                                             }
@@ -612,7 +591,7 @@ int swrConfig_WriteAudioConfig(char* dirname)
                         sprintf(config_name, "REFLECTIONS=%s", str_bool);
                         printf_status = swrConfig_Printf("%-28s%-28s\n", prefix, config_name);
                         if (printf_status == 0) {
-                            sprintf(config_name, "GAINMATCH=%0.2f", (double) Main_sound_gain_adjust);
+                            sprintf(config_name, "GAINMATCH=%0.2f", (double)Main_sound_gain_adjust);
                             printf_status = swrConfig_Printf("%-28s%-28s\n", prefix, config_name);
                             if (printf_status == 0) {
                                 str_bool = "ON";
@@ -686,7 +665,7 @@ int swrConfig_ReadAudioConfig(char* dirname)
             } else if (strcmpi(name, "DOPPLER") == 0) {
                 Main_doppler_sound = strcmpi(value, "ON") == 0;
             } else if (strcmpi(name, "GAINMATCH") == 0) {
-                Main_sound_gain_adjust = (float) atof(value);
+                Main_sound_gain_adjust = (float)atof(value);
                 swrSound_SetMainGain(Main_sound_gain_adjust);
             } else if (strcmpi(name, "VOICE") == 0) {
                 swrRace_voices_enabled = strcmpi(value, "ON") == 0;
@@ -706,8 +685,7 @@ size_t swrConfig_Puts(char* string)
     size_t written;
     size_t len;
 
-    if (stdConffile_writeFile == NULL || string == NULL)
-    {
+    if (stdConffile_writeFile == NULL || string == NULL) {
         return false;
     }
 
@@ -723,8 +701,7 @@ size_t swrConfig_Printf(char* format, ...)
     size_t vsnprintf_written;
     size_t fileWrite_written;
 
-    if (stdConffile_writeFile != NULL && format != NULL)
-    {
+    if (stdConffile_writeFile != NULL && format != NULL) {
         va_list args;
         va_start(args, format);
         vsnprintf_written = vsnprintf(swrConfig_buffer, sizeof(swrConfig_buffer), format, args);
@@ -1164,15 +1141,11 @@ static void swrConfig_NewKeyCell(swrUI_unk* page, int id, int x, int y, int widt
 }
 
 static char* const swrConfig_bindingRowKeys[10] = {
-    "/MONDOTEXT_H_0259/~sCycle Camera", "/MONDOTEXT_H_0015/LOOK_BACK", "/MONDOTEXT_H_0016/BRAKE",
-    "/MONDOTEXT_H_0017/THRUST", "/MONDOTEXT_H_0018/BOOST", "/MONDOTEXT_H_0019/SLIDE",
-    "/MONDOTEXT_H_0020/ROLL_LEFT", "/MONDOTEXT_H_0021/ROLL_RIGHT", "/MONDOTEXT_H_0255/~sTaunt/Flamejet",
-    "/MONDOTEXT_H_0023/REPAIR",
+    "/MONDOTEXT_H_0259/~sCycle Camera", "/MONDOTEXT_H_0015/LOOK_BACK", "/MONDOTEXT_H_0016/BRAKE", "/MONDOTEXT_H_0017/THRUST", "/MONDOTEXT_H_0018/BOOST", "/MONDOTEXT_H_0019/SLIDE", "/MONDOTEXT_H_0020/ROLL_LEFT", "/MONDOTEXT_H_0021/ROLL_RIGHT", "/MONDOTEXT_H_0255/~sTaunt/Flamejet", "/MONDOTEXT_H_0023/REPAIR",
 };
 
 static char* const swrConfig_axisRowKeys[5] = {
-    "/MONDOTEXT_H_0271/~sTurn Left/Right", "/MONDOTEXT_H_0016/BRAKE", "/MONDOTEXT_H_0278/~sNose Up/Down",
-    "/MONDOTEXT_H_0280/~sRoll Left/Right", "/MONDOTEXT_H_0225/THROTTLE",
+    "/MONDOTEXT_H_0271/~sTurn Left/Right", "/MONDOTEXT_H_0016/BRAKE", "/MONDOTEXT_H_0278/~sNose Up/Down", "/MONDOTEXT_H_0280/~sRoll Left/Right", "/MONDOTEXT_H_0225/THROTTLE",
 };
 static const int swrConfig_axisRowIds[5] = { 0x3e, 0x3b, 0x3f, 0x3c, 0x3d };
 

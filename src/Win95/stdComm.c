@@ -17,11 +17,9 @@ int stdComm_Startup(void)
 {
     int res;
 
-    if (stdComm_bInitted == 0)
-    {
+    if (stdComm_bInitted == 0) {
         res = DirectPlay_Startup();
-        if (res != 0)
-        {
+        if (res != 0) {
             return 0;
         }
         stdComm_bInitted = 1;
@@ -32,8 +30,7 @@ int stdComm_Startup(void)
 // 0x00420810
 int stdComm_Shutdown(void)
 {
-    if (stdComm_bInitted != 0)
-    {
+    if (stdComm_bInitted != 0) {
         DirectPlay_Destroy();
         stdComm_bInitted = 0;
     }
@@ -45,8 +42,7 @@ int stdComm_InitializeConnection(int connectionIndex)
 {
     unsigned int tmp;
 
-    if (stdComm_pDirectPlay == NULL)
-    {
+    if (stdComm_pDirectPlay == NULL) {
         return -0x7788ff06;
     }
     tmp = (*stdComm_pDirectPlay->lpVtbl->InitializeConnection)(stdComm_pDirectPlay, stdComm_Connections[connectionIndex].lpConnection, 0);
@@ -65,13 +61,11 @@ int stdComm_GetConnection(unsigned int connectionIndex, StdCommConnection* conne
     int i;
     StdCommConnection* connection;
 
-    if ((unsigned int)stdComm_numConnections < connectionIndex)
-    {
+    if ((unsigned int)stdComm_numConnections < connectionIndex) {
         return 1;
     }
     connection = stdComm_Connections + connectionIndex;
-    for (i = 0x46; i != 0; i = i + -1)
-    {
+    for (i = 0x46; i != 0; i = i + -1) {
         *(uint32_t*)connection_out->name = *(uint32_t*)connection->name;
         connection = (StdCommConnection*)(connection->name + 2);
         connection_out = (StdCommConnection*)(connection_out->name + 2);
@@ -236,8 +230,7 @@ HRESULT stdComm_JoinSession(int sessionIndex, wchar_t* password)
 // 0x00487180
 void stdComm_Close(void)
 {
-    if (stdComm_bGameActive != 0)
-    {
+    if (stdComm_bGameActive != 0) {
         (*stdComm_pDirectPlay->lpVtbl->Close)(stdComm_pDirectPlay);
     }
     stdComm_bGameActive = 0;

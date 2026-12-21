@@ -63,7 +63,7 @@ static TrackInfo GetTrackInfo(uint16_t TrackID) {
                 trackCount);
         fflush(hook_log);
         assert(false);
-        return (TrackInfo){};
+        return (TrackInfo) {};
     }
     return g_aNewTrackInfos[TrackID];
 }
@@ -122,7 +122,8 @@ void swrObjHang_MainMenu_delta(swrObjHang *hang) {
             hang->mainMenuSelection = 0;
         }
 
-        rdVector_Sub3(&local_6c, (rdVector3 *) &swrObjHang_cameraMatrix.vD, (rdVector3*) &swrObjHang_holoCameraMatrix.vD);
+        rdVector_Sub3(&local_6c, (rdVector3 *) &swrObjHang_cameraMatrix.vD,
+                      (rdVector3 *) &swrObjHang_holoCameraMatrix.vD);
         fVar9 = rdVector_Len3(&local_6c);
         swrObjHang_orbitDistance = (float) fVar9;
         rdVector_Normalize3Acc(&local_6c);
@@ -254,10 +255,12 @@ void swrObjHang_MainMenu_delta(swrObjHang *hang) {
             swrObjHang_cameraMoveMode = 0;
             if (swrControl_aPlayerAxisX[i] > 0.1f || swrControl_aPlayerAxisX[i] < -0.1) {
                 bVar1 = true;
-                swrObjHang_orbitYaw = swrObjHang_orbitYaw - swrControl_aPlayerAxisX[i] * swrRace_fdeltaTimeSecs * 105.0;
+                swrObjHang_orbitYaw = swrObjHang_orbitYaw -
+                                      swrControl_aPlayerAxisX[i] * swrRace_fdeltaTimeSecs * 105.0;
             }
             if (swrControl_aPlayerAxisY[i] > 0.1 || swrControl_aPlayerAxisY[i] < -0.1) {
-                swrObjHang_orbitPitch = swrObjHang_orbitPitch - swrControl_aPlayerAxisY[i] * swrRace_fdeltaTimeSecs * -67.5;
+                swrObjHang_orbitPitch = swrObjHang_orbitPitch -
+                                        swrControl_aPlayerAxisY[i] * swrRace_fdeltaTimeSecs * -67.5;
                 if (swrObjHang_orbitPitch > 45.0) {
                     swrObjHang_orbitPitch = 45.0;
                 }
@@ -273,7 +276,7 @@ void swrObjHang_MainMenu_delta(swrObjHang *hang) {
                                     -swrObjHang_orbitDistance, (rdVector3 *) &local_40.vB);
                 if (swrObjHang_orbitDistance != fVar2) {
                     fVar9 = rdVector_Dist3((rdVector3 *) &swrObjHang_cameraMatrix.vD,
-                                           (rdVector3*) &swrObjHang_holoCameraMatrix.vD);
+                                           (rdVector3 *) &swrObjHang_holoCameraMatrix.vD);
                     swrObjHang_orbitDistance = (float) fVar9;
                 }
                 rdMatrix_Copy44(&swrObjHang_cameraMatrixStart, &swrObjHang_cameraMatrix);
@@ -304,7 +307,8 @@ void swrObjHang_MainMenu_delta(swrObjHang *hang) {
                     }
 
                     swrObjHang_fadeState = 0xffffffff;
-                    iVar8 = FUN_004409d0(swrRace_aProfiles[0].name, swrObjHang_creditsCheatInitials);
+                    iVar8 =
+                        FUN_004409d0(swrRace_aProfiles[0].name, swrObjHang_creditsCheatInitials);
                     if ((iVar8 != 0) && ((swrUI_localPlayersInputDownBitset[0] & 4) != 0)) {
                         FUN_00440c10(hang);
                     }
@@ -613,7 +617,8 @@ void swrObjHang_DrawTracks_delta(swrObjHang *hang, uint8_t circuitIdx) {
             }
         }
 
-        const bool bIsPlayable = is_custom_circuit || swrObjHang_IsTrackPlayable(hang, circuitIdx, TrackIdx);
+        const bool bIsPlayable =
+            is_custom_circuit || swrObjHang_IsTrackPlayable(hang, circuitIdx, TrackIdx);
         if (!bIsPlayable) {
             B = 128;
             G = 128;
@@ -627,7 +632,8 @@ void swrObjHang_DrawTracks_delta(swrObjHang *hang, uint8_t circuitIdx) {
 
         char TxtTrackNum[16];
         sprintf(TxtTrackNum, "~f2~s%d", TrackIdx + 1);
-        if (is_custom_circuit || !hang->isTournamentMode || swrObjHang_IsTrackUnlocked(circuitIdx, TrackIdx)) {
+        if (is_custom_circuit || !hang->isTournamentMode ||
+            swrObjHang_IsTrackUnlocked(circuitIdx, TrackIdx)) {
             // Draw Track Number
             swrText_CreateTextEntry1(TrackPosX + 60 - (TrackIdx + 1 >= 10 ? 5 : 0), 109, R, G, B, A,
                                      TxtTrackNum);
@@ -719,13 +725,15 @@ void swrObjHang_CourseSelectionMenu_delta(void) {
     }
 
     if (swrRace_Transition > 0.0f && hang->track_index >= 0) {
-        swrObjHang_DrawHoloPlanet(hang, (int) swrObjHang_courseShownPlanet, swrRace_Transition * 0.5f);
+        swrObjHang_DrawHoloPlanet(hang, (int) swrObjHang_courseShownPlanet,
+                                  swrRace_Transition * 0.5f);
     }
     if (swrObjHang_courseTrackChosen != 0) {
         return;
     }
 
-    const int32_t SelectedTrackIdx = swrObjHang_VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem);
+    const int32_t SelectedTrackIdx =
+        swrObjHang_VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem);
     if (SelectedTrackIdx >= 0) {
         if (hang->circuitIdx < 4) {
             hang->track_index =
@@ -868,7 +876,8 @@ LAB_0043b5c4:
             swrRace_MenuSelectedItem != prevSelectedItem) {
             SnapSelectionToPlayable(hang, hang->circuitIdx,
                                     swrRace_MenuSelectedItem > prevSelectedItem ? 1 : -1);
-            if (!swrObjHang_IsTrackPlayable_delta(hang, hang->circuitIdx, (char) swrRace_MenuSelectedItem)) {
+            if (!swrObjHang_IsTrackPlayable_delta(hang, hang->circuitIdx,
+                                                  (char) swrRace_MenuSelectedItem)) {
                 swrRace_MenuSelectedItem = prevSelectedItem;
             }
         }
@@ -1007,7 +1016,8 @@ void swrObjHang_CourseInfoMenu_delta(swrObjHang *hang) {
             swrObjHang_courseInfoItemKinds[iVar3] = 3;
             swrObjHang_courseInfoItemKinds[swrObjHang_courseInfoItemCount] = 4;
         } else {
-            int32_t NumUnlockedTracks = swrObjHang_VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem);
+            int32_t NumUnlockedTracks =
+                swrObjHang_VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem);
             iVar6 = swrObjHang_IsTrackUnlocked(hang->circuitIdx, NumUnlockedTracks);
             iVar3 = swrObjHang_courseInfoItemCount;
             if (iVar6 == 0) {
@@ -1021,7 +1031,8 @@ void swrObjHang_CourseInfoMenu_delta(swrObjHang *hang) {
 LAB_0043b9b4:
 
     swrObjHang_courseInfoItemCount = iVar3;
-    const int32_t NumUnlockedTracks = swrObjHang_VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem);
+    const int32_t NumUnlockedTracks =
+        swrObjHang_VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem);
     const uint8_t ReqPlaceToProcceed =
         swrObjHang_GetRequiredPlaceToProceed(hang->circuitIdx, NumUnlockedTracks);
 
@@ -1040,7 +1051,8 @@ LAB_0043b9b4:
             switch (swrObjHang_courseInfoItemKinds[i]) {
                 case 0: {
                     pText = swrText_Translate(g_pTxtMirror);
-                    swrUI_Front_TextMenu(hang, 30, PosY, 10, swrObjHang_courseInfoSelectedRow, i, pText);
+                    swrUI_Front_TextMenu(hang, 30, PosY, 10, swrObjHang_courseInfoSelectedRow, i,
+                                         pText);
                     if (hang->bMirror != 0) {
                         pText = swrText_Translate(g_pTxtOn);
                         uVar13 = (int8_t) swrObjHang_courseInfoSelectedRow;
@@ -1064,16 +1076,18 @@ LAB_0043b9b4:
 
                     swrUI_Front_TextMenu(hang, 30, PosY, 10, swrObjHang_courseInfoSelectedRow, i,
                                          swrText_Translate(g_pTxtWinnings));
-                    swrUI_Front_TextMenu(hang, 85, PosY, 10, swrObjHang_courseInfoSelectedRow, i, pText);
+                    swrUI_Front_TextMenu(hang, 85, PosY, 10, swrObjHang_courseInfoSelectedRow, i,
+                                         pText);
 
-                    swrUI_Front_TextMenu(hang, 45, PosY + 10, 10, swrObjHang_courseInfoSelectedRow, i,
-                                         swrText_Translate(g_pTxt1st));
-                    swrUI_Front_TextMenu(hang, 45, PosY + 20, 10, swrObjHang_courseInfoSelectedRow, i,
-                                         swrText_Translate(g_pTxt2nd));
-                    swrUI_Front_TextMenu(hang, 45, PosY + 30, 10, swrObjHang_courseInfoSelectedRow, i,
-                                         swrText_Translate(g_pTxt3rd));
+                    swrUI_Front_TextMenu(hang, 45, PosY + 10, 10, swrObjHang_courseInfoSelectedRow,
+                                         i, swrText_Translate(g_pTxt1st));
+                    swrUI_Front_TextMenu(hang, 45, PosY + 20, 10, swrObjHang_courseInfoSelectedRow,
+                                         i, swrText_Translate(g_pTxt2nd));
+                    swrUI_Front_TextMenu(hang, 45, PosY + 30, 10, swrObjHang_courseInfoSelectedRow,
+                                         i, swrText_Translate(g_pTxt3rd));
                     if (ReqPlaceToProcceed == 4) {
-                        swrUI_Front_TextMenu(hang, 45, PosY + 40, 10, swrObjHang_courseInfoSelectedRow, i,
+                        swrUI_Front_TextMenu(hang, 45, PosY + 40, 10,
+                                             swrObjHang_courseInfoSelectedRow, i,
                                              swrText_Translate(g_pTxt4th));
                     }
 
@@ -1083,7 +1097,8 @@ LAB_0043b9b4:
                         fTruguts *= hang->winnings.truguts[hang->WinningsID - 1][j];
                         pText = swrText_Translate("~f0~r~s%d");
                         sprintf(local_40, pText, (int) fTruguts);
-                        swrUI_Front_TextMenu(hang, 105, PosYIt, 10, swrObjHang_courseInfoSelectedRow, i, local_40);
+                        swrUI_Front_TextMenu(hang, 105, PosYIt, 10,
+                                             swrObjHang_courseInfoSelectedRow, i, local_40);
                         PosYIt = PosYIt + 10;
                     }
 
@@ -1118,14 +1133,16 @@ LAB_0043b9b4:
 
                 LAB_0043bd30:
                     pText = swrText_Translate(pText);
-                    swrUI_Front_TextMenu(hang, 30, PosY, 10, swrObjHang_courseInfoSelectedRow, i, pText);
+                    swrUI_Front_TextMenu(hang, 30, PosY, 10, swrObjHang_courseInfoSelectedRow, i,
+                                         pText);
                     pText = local_40;
                     uVar13 = swrObjHang_courseInfoSelectedRow;
                     goto LAB_0043be29;
                 }
                 case 5: {
                     pText = swrText_Translate(g_pTxtDemoMode);
-                    swrUI_Front_TextMenu(hang, 30, PosY, 10, swrObjHang_courseInfoSelectedRow, i, pText);
+                    swrUI_Front_TextMenu(hang, 30, PosY, 10, swrObjHang_courseInfoSelectedRow, i,
+                                         pText);
                     if (hang->demo_mode != 0) {
                         pText = swrText_Translate(g_pTxtOn);
                         goto LAB_0043be20;
@@ -1146,7 +1163,8 @@ LAB_0043b9b4:
                 }
             }
             pText = swrText_Translate(pText);
-            swrUI_Front_TextMenu(hang, 30, PosY, 10, (char) swrObjHang_courseInfoSelectedRow, i, pText);
+            swrUI_Front_TextMenu(hang, 30, PosY, 10, (char) swrObjHang_courseInfoSelectedRow, i,
+                                 pText);
             pText = local_40;
 
         LAB_0043be20:
@@ -1190,7 +1208,8 @@ LAB_0043b9b4:
 
             // Record 3 Laps
             iVar6 = hang->bMirror + hang->track_index * 2;
-            if (hang->track_index < DEFAULT_NB_TRACKS && swrRace_saveData.record3LapTimes[iVar6] < 3599.0f) {
+            if (hang->track_index < DEFAULT_NB_TRACKS &&
+                swrRace_saveData.record3LapTimes[iVar6] < 3599.0f) {
 
                 uint8_t PilotIdx = swrRace_saveData.record3LapPilots[iVar6];
                 char *pNameFirst = swrText_Translate(swrRacer_PodData[PilotIdx].name);
@@ -1206,7 +1225,8 @@ LAB_0043b9b4:
 
             // Record Best Lap
             iVar6 = hang->bMirror + hang->track_index * 2;
-            if (hang->track_index < DEFAULT_NB_TRACKS && swrRace_saveData.recordLapTimes[iVar6] < 3599.0f) {
+            if (hang->track_index < DEFAULT_NB_TRACKS &&
+                swrRace_saveData.recordLapTimes[iVar6] < 3599.0f) {
                 uint8_t PilotIdx = swrRace_saveData.recordLapPilots[iVar6];
                 char *pNameFirst = swrText_Translate(swrRacer_PodData[PilotIdx].name);
                 char *pNameLast = swrText_Translate(swrRacer_PodData[PilotIdx].lastname);

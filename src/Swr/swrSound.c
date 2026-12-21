@@ -2,9 +2,9 @@
 
 #include "types.h"
 #include "globals.h"
-#include "swr.h"      // swr_noop2, swrSound_Play2D
+#include "swr.h" // swr_noop2, swrSound_Play2D
 #include "swrEvent.h" // swrEvent_GetEventCount
-#include "swrObj.h"   // swrObjJdge_NumLocalPlayers
+#include "swrObj.h" // swrObjJdge_NumLocalPlayers
 #include "swrConfig.h"
 #include "swrUI.h"
 #include "swrCam.h"
@@ -235,18 +235,14 @@ IA3dSource* swrSound_CreateSourceFromFile(char* wave_filename)
         return NULL;
 
     nSizeWaveData = swrSound_ParseWave(file, &samplesPerSec, (int*)&bitsPerSample, &isStereo, (char*)&dataOffset);
-    if (nSizeWaveData != 0)
-    {
+    if (nSizeWaveData != 0) {
         source = swrSound_NewSource(isStereo, samplesPerSec, bitsPerSample, nSizeWaveData, '\0');
-        if (source != NULL)
-        {
+        if (source != NULL) {
             // ParseWave left the file positioned at the first PCM sample.
             buffer = swrSound_WriteLocked(source, nSizeWaveData, &firstBlockLen);
-            if (buffer != NULL)
-            {
+            if (buffer != NULL) {
                 bytesRead = hs->fileRead(file, buffer, firstBlockLen);
-                if (swrSound_UnlockSource(source, buffer, bytesRead))
-                {
+                if (swrSound_UnlockSource(source, buffer, bytesRead)) {
                     hs->fileClose(file);
                     return source;
                 }
@@ -317,8 +313,7 @@ int swrSound_TerminateThread(void)
     ia3dSourceEventHandle2 = NULL;
     swrSound_ReleaseSource(iA3DSource_ptr);
     iA3DSource_ptr = NULL;
-    if (ia3dSourceEventHandle != NULL)
-    {
+    if (ia3dSourceEventHandle != NULL) {
         CloseHandle(ia3dSourceEventHandle);
     }
     ia3dSourceEventHandle = NULL;
@@ -348,8 +343,7 @@ void swrSound_SetPlayEvent(void)
 // 0x00423330
 DWORD swrSound_ThreadRoutine(LPVOID lpThreadParameter)
 {
-    do
-    {
+    do {
         WaitForSingleObject(ia3dSourceEventHandle2, 0xffffffff);
         EnterCriticalSection((LPCRITICAL_SECTION)&swrSound_criticalSection);
         swrSound_UpdateStreaming();
@@ -388,8 +382,7 @@ unsigned int swrSound_FillStreamBuffer(void* entry, unsigned int writeCursor, un
     hs->fileRead(swrSoundStream_file, buffer, nRead);
 
     // Wrap to the start of the chunk when the read came up short and looping.
-    if (nRead < nbBytes && swrSoundStream_loop != 0)
-    {
+    if (nRead < nbBytes && swrSoundStream_loop != 0) {
         hs->fseek(swrSoundStream_file, *(int*)((char*)entry + 0x3c), 0);
         swrSoundStream_bytesRemaining = *(int*)((char*)entry + 0x28);
         hs->fileRead(swrSoundStream_file, (char*)buffer + nRead, nbBytes - nRead);
@@ -416,8 +409,7 @@ void swrSound_UpdateStreaming(void)
     if (swrSoundStream_entry == NULL)
         return;
 
-    if (swrSoundStream_bytesRemaining == 0)
-    {
+    if (swrSoundStream_bytesRemaining == 0) {
         if (swrSoundStream_loop == 0)
             return;
         hs->fseek(swrSoundStream_file, *(int*)((char*)swrSoundStream_entry + 0x3c), 0);
@@ -451,18 +443,14 @@ int swrSound_Init(void)
 
     a3d_CoInitialize();
     hr = a3d_CoCreateInstance(NULL, &IA3d4_ptr, NULL, 0x80);
-    if (hr < 0 || IA3d4_ptr == NULL)
-    {
+    if (hr < 0 || IA3d4_ptr == NULL) {
         Sound_A3Dinitted = 0;
         Sound_enabled_3d = 0;
-        if (hr < 0)
-        {
+        if (hr < 0) {
             IA3d4_ptr = NULL;
             return 0;
         }
-    }
-    else
-    {
+    } else {
         Sound_enabled_3d = 1;
     }
 
@@ -472,8 +460,7 @@ int swrSound_Init(void)
     Sound_FirstReflexionsSupport = a3dCaps_hardware.dwFlags & 2;
 
     hwnd = Window_GetHWND();
-    if ((*IA3d4_ptr->lpVtbl->SetCooperativeLevel)(IA3d4_ptr, hwnd, 1) < 0)
-    {
+    if ((*IA3d4_ptr->lpVtbl->SetCooperativeLevel)(IA3d4_ptr, hwnd, 1) < 0) {
         (*IA3d4_ptr->lpVtbl->Release)(IA3d4_ptr);
         IA3d4_ptr = NULL;
         return 0;
@@ -484,10 +471,8 @@ int swrSound_Init(void)
     (*IA3d4_ptr->lpVtbl->GetOutputGain)(IA3d4_ptr, &a3dOutputGain);
     swrSound_SetOutputGain(Main_sound_gain_const);
 
-    if (Sound_enabled_3d != 0)
-    {
-        if ((*IA3d4_ptr->lpVtbl->QueryInterface)(IA3d4_ptr, &IID_IA3dListener_GUID, (void**)&IA3dListener_ptr) < 0)
-        {
+    if (Sound_enabled_3d != 0) {
+        if ((*IA3d4_ptr->lpVtbl->QueryInterface)(IA3d4_ptr, &IID_IA3dListener_GUID, (void**)&IA3dListener_ptr) < 0) {
             Sound_A3Dinitted = 0;
             Sound_enabled_3d = 0;
             IA3dListener_ptr = NULL;
@@ -527,8 +512,7 @@ void swrSound_Shutdown(void)
 // 0x00484a80
 void swrSound_SetOutputGain(float gain)
 {
-    if (IA3d4_ptr != NULL)
-    {
+    if (IA3d4_ptr != NULL) {
         (*IA3d4_ptr->lpVtbl->SetOutputGain)(IA3d4_ptr, gain);
     }
 }
@@ -568,8 +552,7 @@ IA3dSource* swrSound_NewSource(int mono_stereo, int samplesPerSec, uint32_t para
         goto fail;
 
     // When 3D output is unavailable, force the native (2D) render mode.
-    if (Sound_enabled_3d == 0)
-    {
+    if (Sound_enabled_3d == 0) {
         if ((*source->lpVtbl->SetRenderMode)(source, 0x20) < 0)
             goto fail;
     }
@@ -598,8 +581,7 @@ fail:
 // 0x00484bb0
 unsigned int swrSound_DuplicateSource(IA3dSource* source)
 {
-    if (IA3d4_ptr == NULL)
-    {
+    if (IA3d4_ptr == NULL) {
         return 0;
     }
 
@@ -629,37 +611,26 @@ void swrSound_SetPanValues(IA3dSource* source, float f)
 {
     float channels[2];
 
-    if (IA3d4_ptr != NULL)
-    {
+    if (IA3d4_ptr != NULL) {
         channels[0] = 1.0 - f;
         channels[1] = f - -1.0;
-        if (channels[0] <= 1.0)
-        {
-            if (1.0 < channels[1])
-            {
+        if (channels[0] <= 1.0) {
+            if (1.0 < channels[1]) {
                 channels[0] = channels[0] / channels[1];
                 channels[1] = 1.0;
             }
-        }
-        else
-        {
+        } else {
             channels[1] = channels[1] / channels[0];
             channels[0] = 1.0;
         }
-        if (channels[0] < -1.0)
-        {
+        if (channels[0] < -1.0) {
             channels[0] = -1.0;
-        }
-        else if (1.0 < channels[0])
-        {
+        } else if (1.0 < channels[0]) {
             channels[0] = 1.0;
         }
-        if (channels[1] < -1.0)
-        {
+        if (channels[1] < -1.0) {
             channels[1] = -1.0;
-        }
-        else if (1.0 < channels[1])
-        {
+        } else if (1.0 < channels[1]) {
             channels[1] = 1.0;
         }
         (*source->lpVtbl->SetPanValues)(source, 2, channels);
@@ -669,13 +640,11 @@ void swrSound_SetPanValues(IA3dSource* source, float f)
 // 0x00484d40
 void swrSound_SetMainGain(float gain)
 {
-    if (gain < 0.0)
-    {
+    if (gain < 0.0) {
         Main_sound_gain = 0.0;
         return;
     }
-    if (gain <= 10.0)
-    {
+    if (gain <= 10.0) {
         Main_sound_gain = gain;
         return;
     }
@@ -687,11 +656,9 @@ void swrSound_SetGain(IA3dSource* source, float gain)
 {
     unsigned int renderMode;
 
-    if (IA3d4_ptr != NULL)
-    {
+    if (IA3d4_ptr != NULL) {
         renderMode = swrSound_GetRenderMode(source);
-        if ((renderMode & 0x20) != 0)
-        {
+        if ((renderMode & 0x20) != 0) {
             gain = gain * Main_sound_gain_adjust;
         }
         (*source->lpVtbl->SetGain)(source, gain);
@@ -703,8 +670,7 @@ void swrSound_SetPitch(IA3dSource* source, int unused, float pitch)
 {
     (void)unused;
 
-    if (IA3d4_ptr != NULL)
-    {
+    if (IA3d4_ptr != NULL) {
         (*source->lpVtbl->SetPitch)(source, pitch);
     }
 }
@@ -728,42 +694,27 @@ void swrSound_SetVelocityClamped(IA3dSource* source, rdVector3* v)
     float y;
     A3DVAL z;
 
-    if (v->x < -340.0)
-    {
+    if (v->x < -340.0) {
         x = -340.0;
-    }
-    else if (340.0 < v->x)
-    {
+    } else if (340.0 < v->x) {
         x = 340.0;
-    }
-    else
-    {
+    } else {
         x = v->x;
     }
     v->x = x;
-    if (v->y < -10.0)
-    {
+    if (v->y < -10.0) {
         y = -10.0;
-    }
-    else if (10.0 < v->y)
-    {
+    } else if (10.0 < v->y) {
         y = 10.0;
-    }
-    else
-    {
+    } else {
         y = v->y;
     }
     v->y = y;
-    if (v->z < -340.0)
-    {
+    if (v->z < -340.0) {
         z = -340.0;
-    }
-    else if (340.0 < v->z)
-    {
+    } else if (340.0 < v->z) {
         z = 340.0;
-    }
-    else
-    {
+    } else {
         z = v->z;
     }
     v->z = z;
@@ -773,8 +724,7 @@ void swrSound_SetVelocityClamped(IA3dSource* source, rdVector3* v)
 // 0x00484f10
 void swrSound_SetVelocity(rdVector3* speed)
 {
-    if (IA3dListener_ptr != NULL)
-    {
+    if (IA3dListener_ptr != NULL) {
         (*IA3dListener_ptr->lpVtbl->SetVelocity3f)(IA3dListener_ptr, speed->x, speed->z, -speed->y);
     }
 }
@@ -782,8 +732,7 @@ void swrSound_SetVelocity(rdVector3* speed)
 // 0x00484f40
 void swrSound_SetTransforms(rdVector3* position, rdVector3* orientation1, rdVector3* orientation2)
 {
-    if (IA3dListener_ptr != NULL)
-    {
+    if (IA3dListener_ptr != NULL) {
         (*IA3dListener_ptr->lpVtbl->SetPosition3f)(IA3dListener_ptr, position->x, position->z, -position->y);
         (*IA3dListener_ptr->lpVtbl->SetOrientation6f)(IA3dListener_ptr, orientation1->x, orientation1->z, -orientation1->y, orientation2->x, orientation2->z, -orientation2->y);
     }
@@ -792,8 +741,7 @@ void swrSound_SetTransforms(rdVector3* position, rdVector3* orientation1, rdVect
 // 0x00484fa0
 void swrSound_Flush(void)
 {
-    if (IA3d4_ptr != NULL)
-    {
+    if (IA3d4_ptr != NULL) {
         (*IA3d4_ptr->lpVtbl->Flush)(IA3d4_ptr);
     }
 }
@@ -801,14 +749,10 @@ void swrSound_Flush(void)
 // 0x00484fb0
 void swrSound_SetDistanceModelScale(IA3dSource* source, float scale)
 {
-    if ((IA3d4_ptr != NULL) && (source != NULL))
-    {
-        if (scale < 0.0)
-        {
+    if ((IA3d4_ptr != NULL) && (source != NULL)) {
+        if (scale < 0.0) {
             scale = 0.0;
-        }
-        else if (10.0 < scale)
-        {
+        } else if (10.0 < scale) {
             (*source->lpVtbl->SetDistanceModelScale)(source, 10.0);
             return;
         }
@@ -835,8 +779,7 @@ int swrSound_GetRenderMode(IA3dSource* source)
 // 0x00485070
 int swrSound_Rewind(IA3dSource* source)
 {
-    if (IA3d4_ptr == NULL)
-    {
+    if (IA3d4_ptr == NULL) {
         return 0;
     }
     (*source->lpVtbl->Stop)(source);
@@ -847,8 +790,7 @@ int swrSound_Rewind(IA3dSource* source)
 // 0x004850a0
 void swrSound_ReleaseSource(IA3dSource* source)
 {
-    if (IA3d4_ptr != NULL)
-    {
+    if (IA3d4_ptr != NULL) {
         (*source->lpVtbl->Release)(source);
     }
     return;
@@ -905,8 +847,7 @@ void* swrSound_WriteLocked(IA3dSource* source, int nbBytes, int* firstBlockLen)
     void* outBlock = NULL;
     unsigned long secondBlockLen = 0; // dummy value for second parameter
     void* secondOutBlock = NULL; // dummy value for second out parameter
-    if ((*source->lpVtbl->Lock)(source, 0, nbBytes, &outBlock, (unsigned long*)firstBlockLen, &secondOutBlock, &secondBlockLen, 0) == 0)
-    {
+    if ((*source->lpVtbl->Lock)(source, 0, nbBytes, &outBlock, (unsigned long*)firstBlockLen, &secondOutBlock, &secondBlockLen, 0) == 0) {
         if (outBlock == NULL)
             return NULL;
         if (nbBytes == *firstBlockLen)
@@ -962,17 +903,16 @@ int swrSound_ParseWave(stdFile_t file, int* out_param2, int* out_param3, unsigne
     hs->fileRead(file, &chunkSize, 4);
     hs->fileRead(file, &fmt, 0x10);
 
-    *out_param2 = fmt.nSamplesPerSec;                     // sample rate
+    *out_param2 = fmt.nSamplesPerSec; // sample rate
     *out_param3 = (fmt.nBlockAlign / fmt.nChannels) << 3; // bits per sample
-    *out_param4 = (fmt.nChannels == 2);                   // 1 = stereo, 0 = mono
+    *out_param4 = (fmt.nChannels == 2); // 1 = stereo, 0 = mono
 
     if (chunkSize > 0x10)
         hs->fseek(file, chunkSize - 0x10, 1); // skip any extended fmt bytes
 
     // Walk the remaining sub-chunks until the "data" chunk is reached.
     hs->fileRead(file, magic, 4);
-    while (memcmp(magic, "data", 4) != 0)
-    {
+    while (memcmp(magic, "data", 4) != 0) {
         hs->fileRead(file, &chunkSize, 4);
         // Faithful to the original: it advances chunkSize + 4 here. The extra 4
         // is a quirk of the shipped code and is never exercised in practice
@@ -981,7 +921,7 @@ int swrSound_ParseWave(stdFile_t file, int* out_param2, int* out_param3, unsigne
         hs->fileRead(file, magic, 4);
     }
 
-    hs->fileRead(file, &chunkSize, 4);            // data chunk size
+    hs->fileRead(file, &chunkSize, 4); // data chunk size
     *(uint32_t*)out_dataOffset = hs->ftell(file); // PCM start offset
     return chunkSize;
 }
@@ -1023,42 +963,42 @@ int swrSound_ResolveSfxId(int category, int variant, int id)
     int16_t remapped;
     switch (category) {
     case 0:
-        if (variant < 0 || 0x16 < variant || id < 1 || 0x32 < (unsigned int) id)
+        if (variant < 0 || 0x16 < variant || id < 1 || 0x32 < (unsigned int)id)
             return -1;
         remapped = swrSound_sfxRemap0[id];
         break;
     case 1:
-        if (variant < 0 || 0x16 < variant || id < 1 || 0x25 < (unsigned int) id)
+        if (variant < 0 || 0x16 < variant || id < 1 || 0x25 < (unsigned int)id)
             return -1;
         remapped = swrSound_sfxRemap1[id];
         break;
     case 2:
-        if (id < 1 || 0x38 < (unsigned int) id)
+        if (id < 1 || 0x38 < (unsigned int)id)
             return -1;
         remapped = swrSound_sfxRemap2[id];
         break;
     case 3:
-        if (id < 1 || 4 < (unsigned int) id)
+        if (id < 1 || 4 < (unsigned int)id)
             return -1;
         remapped = swrSound_sfxRemap3[id];
         break;
     case 4:
-        if (id < 1 || 0x67 < (unsigned int) id)
+        if (id < 1 || 0x67 < (unsigned int)id)
             return -1;
         remapped = swrSound_sfxRemap4[id];
         break;
     case 5:
-        if (id < 1 || 0xa8 < (unsigned int) id)
+        if (id < 1 || 0xa8 < (unsigned int)id)
             return -1;
         remapped = swrSound_sfxRemap5[id];
         break;
     case 6:
-        if (id < 1 || 0x68 < (unsigned int) id)
+        if (id < 1 || 0x68 < (unsigned int)id)
             return -1;
         remapped = swrSound_sfxRemap6[id];
         break;
     case 7:
-        if (id < 1 || 0xa7 < (unsigned int) id)
+        if (id < 1 || 0xa7 < (unsigned int)id)
             return -1;
         remapped = swrSound_sfxRemap7[id];
         break;
@@ -1090,7 +1030,7 @@ int swrSound_ResolveSfxId(int category, int variant, int id)
     }
 
     if (found != NULL)
-        return *(int*) (found + 0x20);
+        return *(int*)(found + 0x20);
     return -1;
 }
 
@@ -1114,7 +1054,7 @@ int swrSound_PushRecentSfx(short soundId)
 {
     swrSound_recentSfxRing[swrSound_recentSfxWriteIndex] = soundId;
     int next = swrSound_recentSfxWriteIndex + 1;
-    swrSound_recentSfxWriteIndex = (short) (next % 3);
+    swrSound_recentSfxWriteIndex = (short)(next % 3);
     return next / 3;
 }
 
@@ -1195,7 +1135,7 @@ void swrSound_SetDefaultConfig(void)
     Main_sound_reverb = 0;
     swrRace_voices_enabled = swrSound_Ready;
     sound_sfx_volume = 0xe1;
-    *(unsigned char*) &sound_music_volume = 200; // original sets only the low byte
+    *(unsigned char*)&sound_music_volume = 200; // original sets only the low byte
 }
 
 // 0x004226c0
@@ -1226,14 +1166,14 @@ void swrSound_FreeBank(void)
 // 0x00422770
 int swrSound_AllocBank(int count)
 {
-    char* bank = (char*) swrSound_bank;
+    char* bank = (char*)swrSound_bank;
     void* entries = c_malloc(count * 0x4c);
-    *(void**) (bank + 0x28) = entries;
+    *(void**)(bank + 0x28) = entries;
     if (entries == NULL)
         return 0;
     memset(entries, 0, count * 0x4c);
-    *(int*) (bank + 0x24) = count;
-    *(int*) (bank + 0x20) = 0;
+    *(int*)(bank + 0x24) = count;
+    *(int*)(bank + 0x20) = 0;
     return 1;
 }
 
@@ -1320,9 +1260,9 @@ void* swrSound_RegisterSound(char* name, int load)
 // 0x00422a90
 void* swrSound_GetEntry(int index)
 {
-    char* bank = (char*) swrSound_bank;
-    if (-1 < index && index < *(int*) (bank + 0x20))
-        return (void*) (*(int*) (bank + 0x28) + index * 0x4c);
+    char* bank = (char*)swrSound_bank;
+    if (-1 < index && index < *(int*)(bank + 0x20))
+        return (void*)(*(int*)(bank + 0x28) + index * 0x4c);
     return NULL;
 }
 
@@ -1490,7 +1430,7 @@ float swrSound_GetSoundLengthSeconds(int soundId)
     void* entry = swrSound_GetEntry(soundId);
     if (entry == NULL)
         return 0.0f;
-    return (float) (*(unsigned int*) ((char*) entry + 0x38) / 1000);
+    return (float)(*(unsigned int*)((char*)entry + 0x38) / 1000);
 }
 
 // 0x0044a970
@@ -1763,12 +1703,11 @@ void swrSound_PlaySfxThrottled(int category, int variant, int id, rdVector3* pos
         return;
 
     for (int i = 0; i < 8; i++) {
-        if (swrSound_voicesLive[i].id == resolved &&
-            swrSound_GetWavePosition(swrSound_voicesLive[i].source, NULL) == 1)
+        if (swrSound_voicesLive[i].id == resolved && swrSound_GetWavePosition(swrSound_voicesLive[i].source, NULL) == 1)
             return; // this sound is already playing
     }
 
-    swrSound_PushRecentSfx((short) resolved);
+    swrSound_PushRecentSfx((short)resolved);
     if (position == NULL)
         swrSound_Play2D(resolved, 7, 0.25f, 1.0f, 0);
     else
@@ -1784,20 +1723,25 @@ int swrSound_PlayRandomSfx(int category, int variant, int sfx1, int sfx2, int sf
     int candidates[5];
     int count = 0;
     candidates[count] = sfx1;
-    if (swrSound_ResolveSfxId(category, variant, sfx1) != -1) count++;
+    if (swrSound_ResolveSfxId(category, variant, sfx1) != -1)
+        count++;
     candidates[count] = sfx2;
-    if (swrSound_ResolveSfxId(category, variant, sfx2) != -1) count++;
+    if (swrSound_ResolveSfxId(category, variant, sfx2) != -1)
+        count++;
     candidates[count] = sfx3;
-    if (swrSound_ResolveSfxId(category, variant, sfx3) != -1) count++;
+    if (swrSound_ResolveSfxId(category, variant, sfx3) != -1)
+        count++;
     candidates[count] = sfx4;
-    if (swrSound_ResolveSfxId(category, variant, sfx4) != -1) count++;
+    if (swrSound_ResolveSfxId(category, variant, sfx4) != -1)
+        count++;
     candidates[count] = sfx5;
-    if (swrSound_ResolveSfxId(category, variant, sfx5) != -1) count++;
+    if (swrSound_ResolveSfxId(category, variant, sfx5) != -1)
+        count++;
 
     if (count == 0)
         return -1;
 
-    int idx = (int) ((long double)swrUtils_Rand() * 4.6566129e-10f * (float) (count + 1));
+    int idx = (int)((long double)swrUtils_Rand() * 4.6566129e-10f * (float)(count + 1));
     if (idx < 0)
         idx = 0;
     int chosen = candidates[idx % count];
@@ -1850,7 +1794,7 @@ void swrSound_StopVoiceById(int soundId)
 // 0x00449e00
 void swrSound_ResetChannel(void* channel)
 {
-    swrSound* c = (swrSound*) channel;
+    swrSound* c = (swrSound*)channel;
     c->activeSoundId = -1;
     c->id = -1;
     c->unk08 = 0;
@@ -2238,8 +2182,7 @@ void swrSound_SelectTrackMusic(int planet, int subtrack, int restore)
             swrSound_savedTrackMusicId = 0x96;
             swrSound_queuedMusicId = 0x96;
         }
-    }
-    else {
+    } else {
         swrSound_queuedMusicId = swrSound_savedTrackMusicId;
     }
 }

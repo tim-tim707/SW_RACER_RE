@@ -55,8 +55,8 @@ constexpr uintptr_t kMinMappableAddress = 0x10000;// Win32 never maps the first 
 
 // Returns specs[i], or nullptr when the slot holds a value below the first mappable page. Crash
 // reports show in-race textures with specs[0] == 0x3 / 0xf, which a plain null check dereferences.
-inline const swrModel_MaterialTextureChild *material_texture_spec(const swrModel_MaterialTexture *tex,
-                                                                   int i) {
+inline const swrModel_MaterialTextureChild *
+material_texture_spec(const swrModel_MaterialTexture *tex, int i) {
     const swrModel_MaterialTextureChild *spec = tex->specs[i];
     return (uintptr_t) spec >= kMinMappableAddress ? spec : nullptr;
 }

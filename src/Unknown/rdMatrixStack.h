@@ -40,10 +40,10 @@ void rdMatrixStack_SetField(int selector, int value);
 // Returns the collision-descent node mask for selector 3 / 5 (see SetField), -1 otherwise.
 int rdMatrixStack_GetField(int selector);
 rdMatrix44* rdMatrix44_ringBuffer_Get(void);
-void swrViewport_SetModelMVPAndTranslation(const rdMatrix44 *mvp, const rdVector3* translation);
+void swrViewport_SetModelMVPAndTranslation(const rdMatrix44* mvp, const rdVector3* translation);
 void rdMatrixStack34_Push(const rdMatrix34* mat);
-void rdMatrixStack34_PushMultiply(const rdMatrix34 *a1);
-void rdMatrixStack34_Peek(rdMatrix34 *a1);
+void rdMatrixStack34_PushMultiply(const rdMatrix34* a1);
+void rdMatrixStack34_Peek(rdMatrix34* a1);
 void rdMatrixStack34_Pop();
 
 void rdMatrixStack34_Init();

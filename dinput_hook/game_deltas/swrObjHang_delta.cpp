@@ -66,8 +66,8 @@ void __cdecl swrObjHang_UpdateVehicleSelectIntro_delta(swrObjHang *hang) {
         swrControl_cancelPressedEdge = 1;
     else
         swrControl_NormalizeSceneAdvance();
-    hook_call_original((swrObjHang_UpdateVehicleSelectIntroFn) swrObjHang_UpdateVehicleSelectIntro_ADDR,
-                       hang);
+    hook_call_original(
+        (swrObjHang_UpdateVehicleSelectIntroFn) swrObjHang_UpdateVehicleSelectIntro_ADDR, hang);
 }
 
 // State 16: the "Circuit Winner Scene" -- the podium of winning characters shown after completing a
@@ -80,8 +80,8 @@ void __cdecl swrObjHang_UpdateVehicleSelectIntro_delta(swrObjHang *hang) {
 void __cdecl swrObjHang_UpdatePlanetSelectIntro_delta(swrObjHang *hang) {
     if (cutscene_skip_effective(imgui_state.skip_circuit_winner) || g_cutscene_skip_edge)
         swrObjHang_planetIntroTimer = swrObjHang_cutsceneTimerEnd;
-    hook_call_original((swrObjHang_UpdatePlanetSelectIntroFn) swrObjHang_UpdatePlanetSelectIntro_ADDR,
-                       hang);
+    hook_call_original(
+        (swrObjHang_UpdatePlanetSelectIntroFn) swrObjHang_UpdatePlanetSelectIntro_ADDR, hang);
 }
 
 // Pre-race camera sweep skip lives in swrObjJdge_F0_delta (swrObjJdge_delta.cpp): the race manager

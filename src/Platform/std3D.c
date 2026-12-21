@@ -128,14 +128,12 @@ int std3D_Open(unsigned int deviceNum)
     std3D_RGBAKeyTextureFormat = std3D_FindClosestMode(&std3D_cfRGB5551);
     std3D_RGBA_TextureFormat = std3D_FindClosestMode(&std3D_cfRGB4444);
 
-    if (!std3D_aTextureFormats[std3D_RGBAKeyTextureFormat].texFormat.alphaBPP && std3D_pCurDevice->caps.bColorkeyTextureSupported)
-    {
+    if (!std3D_aTextureFormats[std3D_RGBAKeyTextureFormat].texFormat.alphaBPP && std3D_pCurDevice->caps.bColorkeyTextureSupported) {
         std3D_aTextureFormats[std3D_RGBAKeyTextureFormat].bColorKey = 1;
         std3D_aTextureFormats[std3D_RGBAKeyTextureFormat].pColorKey = 0;
     }
 
-    if (!std3D_aTextureFormats[std3D_RGBA_TextureFormat].texFormat.alphaBPP && std3D_pCurDevice->caps.bColorkeyTextureSupported)
-    {
+    if (!std3D_aTextureFormats[std3D_RGBA_TextureFormat].texFormat.alphaBPP && std3D_pCurDevice->caps.bColorkeyTextureSupported) {
         std3D_aTextureFormats[std3D_RGBA_TextureFormat].bColorKey = 1;
         std3D_aTextureFormats[std3D_RGBA_TextureFormat].pColorKey = 0;
     }
@@ -154,18 +152,15 @@ int std3D_Open(unsigned int deviceNum)
 void std3D_Close(void)
 {
     std3D_ClearCacheList();
-    if (std3D_pDDPalette)
-    {
+    if (std3D_pDDPalette) {
         std3D_pDDPalette->lpVtbl->Release(std3D_pDDPalette);
         std3D_pDDPalette = 0;
     }
-    if (std3D_lpD3DViewPort)
-    {
+    if (std3D_lpD3DViewPort) {
         std3D_lpD3DViewPort->lpVtbl->Release(std3D_lpD3DViewPort);
         std3D_lpD3DViewPort = 0;
     }
-    if (std3D_pD3Device)
-    {
+    if (std3D_pD3Device) {
         std3D_pD3Device->lpVtbl->Release(std3D_pD3Device);
         std3D_pD3Device = 0;
     }
@@ -278,20 +273,14 @@ void std3D_SetRenderState(Std3DRenderState rdflags)
         return;
 
     // blend settings
-    if (std3D_renderState ^ (rdflags & (STD3D_RS_BLEND_MODULATE | STD3D_RS_BLEND_MODULATEALPHA)))
-    {
-        if (rdflags & STD3D_RS_BLEND_MODULATEALPHA)
-        {
+    if (std3D_renderState ^ (rdflags & (STD3D_RS_BLEND_MODULATE | STD3D_RS_BLEND_MODULATEALPHA))) {
+        if (rdflags & STD3D_RS_BLEND_MODULATEALPHA) {
             IDirect3DDevice3_SetRenderState(std3D_pD3Device, D3DRENDERSTATE_ALPHABLENDENABLE, 1);
             IDirect3DDevice3_SetRenderState(std3D_pD3Device, D3DRENDERSTATE_TEXTUREMAPBLEND, D3DTBLEND_MODULATEALPHA);
-        }
-        else if (rdflags & STD3D_RS_BLEND_MODULATE)
-        {
+        } else if (rdflags & STD3D_RS_BLEND_MODULATE) {
             IDirect3DDevice3_SetRenderState(std3D_pD3Device, D3DRENDERSTATE_ALPHABLENDENABLE, 1);
             IDirect3DDevice3_SetRenderState(std3D_pD3Device, D3DRENDERSTATE_TEXTUREMAPBLEND, D3DTBLEND_MODULATE);
-        }
-        else
-        {
+        } else {
             IDirect3DDevice3_SetRenderState(std3D_pD3Device, D3DRENDERSTATE_ALPHABLENDENABLE, 0);
         }
     }
@@ -340,8 +329,7 @@ void std3D_AllocSystemTexture(tSystemTexture* pTexture, tVBuffer** apVBuffers, u
     surface_desc.dwWidth = apVBuffers[0]->rasterInfo.width;
     surface_desc.dwHeight = apVBuffers[0]->rasterInfo.height;
     surface_desc.ddpfPixelFormat = std3D_aTextureFormats[format_index].pixelFormat;
-    if (numMipLevels > 1)
-    {
+    if (numMipLevels > 1) {
         surface_desc.dwFlags |= DDSD_MIPMAPCOUNT;
         surface_desc.ddsCaps.dwCaps |= DDSCAPS_COMPLEX | DDSCAPS_MIPMAP;
         surface_desc.dwMipMapCount = numMipLevels;
@@ -356,8 +344,7 @@ void std3D_AllocSystemTexture(tSystemTexture* pTexture, tVBuffer** apVBuffers, u
     if (IDirectDrawSurface4_QueryInterface(surface, &IID_IDirect3DTexture2, (void**)&texture) != S_OK)
         goto error;
 
-    for (int level = 0; level < numMipLevels; level++)
-    {
+    for (int level = 0; level < numMipLevels; level++) {
         DDSURFACEDESC2 surface_desc2 = {};
         surface_desc2.dwSize = sizeof(DDSURFACEDESC2);
         if (IDirectDrawSurface4_Lock(surface, 0, &surface_desc2, 1, 0) != S_OK)
@@ -365,8 +352,7 @@ void std3D_AllocSystemTexture(tSystemTexture* pTexture, tVBuffer** apVBuffers, u
 
         // copy data
         tVBuffer* buff = apVBuffers[level];
-        if (buff->rasterInfo.colorInfo.colorMode == T_STDCOLOR_RGB || buff->rasterInfo.colorInfo.colorMode == T_STDCOLOR_RGBA)
-        {
+        if (buff->rasterInfo.colorInfo.colorMode == T_STDCOLOR_RGB || buff->rasterInfo.colorInfo.colorMode == T_STDCOLOR_RGBA) {
             stdDisplay_VBufferLock(buff);
             for (int y = 0; y < surface_desc2.dwHeight; y++)
                 memcpy(surface_desc2.lpSurface + y * surface_desc2.lPitch, buff->pPixels + y * buff->rasterInfo.rowSize, 2 * surface_desc2.dwWidth);
@@ -378,8 +364,7 @@ void std3D_AllocSystemTexture(tSystemTexture* pTexture, tVBuffer** apVBuffers, u
             goto error;
 
         // retrieve next mip surface:
-        if (level < numMipLevels - 1)
-        {
+        if (level < numMipLevels - 1) {
             DDSCAPS2 caps = {};
             caps.dwCaps = DDSCAPS_MIPMAP | DDSCAPS_TEXTURE;
             if (IDirectDrawSurface4_GetAttachedSurface(surface, &caps, &surface) != S_OK)
@@ -420,16 +405,13 @@ void std3D_GetValidDimensions(unsigned int width, unsigned int height, unsigned 
     if (height > std3D_pCurDevice->caps.maxTexHeight)
         height = std3D_pCurDevice->caps.maxTexHeight;
 
-    if (std3D_pCurDevice->caps.bSqareOnlyTexture)
-    {
+    if (std3D_pCurDevice->caps.bSqareOnlyTexture) {
         if (width > height)
             height = width;
 
         *pOutWidth = height;
         *pOutHeight = height;
-    }
-    else
-    {
+    } else {
         *pOutWidth = width;
         *pOutHeight = height;
     }
@@ -438,13 +420,11 @@ void std3D_GetValidDimensions(unsigned int width, unsigned int height, unsigned 
 // 0x0048aa40
 void std3D_ClearTexture(tSystemTexture* pTex)
 {
-    if (pTex->pD3DSrcTexture)
-    {
+    if (pTex->pD3DSrcTexture) {
         IDirect3DTexture2_Release(pTex->pD3DSrcTexture);
     }
 
-    if (pTex->pD3DCachedTex)
-    {
+    if (pTex->pD3DCachedTex) {
         std3D_RemoveTextureFromCacheList(pTex);
         IDirect3DTexture2_Release(pTex->pD3DCachedTex);
     }
@@ -508,12 +488,10 @@ error:
 void std3D_ClearCacheList(void)
 {
     tSystemTexture* curr = std3D_pFirstTexCache;
-    while (curr)
-    {
+    while (curr) {
         tSystemTexture* next = curr->pNextCachedTexture;
 
-        if (curr->pD3DCachedTex)
-        {
+        if (curr->pD3DCachedTex) {
             IDirect3DTexture2_Release(curr->pD3DCachedTex);
             curr->pD3DCachedTex = NULL;
         }
@@ -556,22 +534,18 @@ int std3D_FindMatching3DDevice(const Device3DCaps* caps)
 {
     int best_matching_index = 0;
     int best_match = 0;
-    for (int i = 0; i < std3D_numDevices; i++)
-    {
+    for (int i = 0; i < std3D_numDevices; i++) {
         const Device3DCaps* device_caps = &std3D_aDevices[i].caps;
         int match = 0;
-        if (!caps->bTexturePerspectiveSupported || device_caps->bTexturePerspectiveSupported == caps->bTexturePerspectiveSupported)
-        {
+        if (!caps->bTexturePerspectiveSupported || device_caps->bTexturePerspectiveSupported == caps->bTexturePerspectiveSupported) {
             match = 1;
-            if (!caps->hasZBuffer || device_caps->hasZBuffer == caps->hasZBuffer)
-            {
+            if (!caps->hasZBuffer || device_caps->hasZBuffer == caps->hasZBuffer) {
                 match = 2;
                 if (device_caps->bHAL == caps->bHAL)
                     return i; // this is the best we can get.
             }
         }
-        if (match > best_match)
-        {
+        if (match > best_match) {
             best_match = match;
             best_matching_index = i;
         }
@@ -585,35 +559,26 @@ int std3D_FindClosestMode(const ColorInfo* mode)
 {
     int best_matching_index = 0;
     int best_match = 0;
-    for (int i = 0; i < std3D_numTextureFormats; i++)
-    {
+    for (int i = 0; i < std3D_numTextureFormats; i++) {
         const ColorInfo* mode1 = &std3D_aTextureFormats[i].texFormat;
         int match = 0;
-        if (mode1->colorMode == mode->colorMode)
-        {
+        if (mode1->colorMode == mode->colorMode) {
             match = 1;
-            if (mode1->bpp == mode->bpp)
-            {
+            if (mode1->bpp == mode->bpp) {
                 match = 2;
-                if (mode1->colorMode == T_STDCOLOR_RGB)
-                {
+                if (mode1->colorMode == T_STDCOLOR_RGB) {
                     if (mode1->redBPP == mode->redBPP && mode1->greenBPP == mode->greenBPP && mode1->blueBPP == mode->blueBPP)
                         return i;
-                }
-                else if (mode->colorMode == T_STDCOLOR_RGBA)
-                {
+                } else if (mode->colorMode == T_STDCOLOR_RGBA) {
                     match = 3;
                     if (mode1->redBPP == mode->redBPP && mode1->greenBPP == mode->greenBPP && mode1->blueBPP == mode->blueBPP && mode1->alphaBPP == mode->alphaBPP)
                         return i;
-                }
-                else
-                {
+                } else {
                     return i;
                 }
             }
         }
-        if (match > best_match)
-        {
+        if (match > best_match) {
             best_match = match;
             best_matching_index = i;
         }
@@ -762,15 +727,12 @@ HRESULT __stdcall std3D_EnumZBufferFormatsCallback(LPDDPIXELFORMAT lpDDPixFmt, v
 // 0x0048ba20
 void std3D_AddTextureToCacheList(tSystemTexture* pTexture)
 {
-    if (std3D_pFirstTexCache)
-    {
+    if (std3D_pFirstTexCache) {
         std3D_pLastTexCache->pNextCachedTexture = pTexture;
         pTexture->pPrevCachedTexture = std3D_pLastTexCache;
         pTexture->pNextCachedTexture = 0;
         std3D_pLastTexCache = pTexture;
-    }
-    else
-    {
+    } else {
         std3D_pLastTexCache = pTexture;
         std3D_pFirstTexCache = pTexture;
         pTexture->pPrevCachedTexture = 0;
@@ -783,30 +745,21 @@ void std3D_AddTextureToCacheList(tSystemTexture* pTexture)
 // 0x0048ba90
 void std3D_RemoveTextureFromCacheList(tSystemTexture* pCacheTexture)
 {
-    if (pCacheTexture == std3D_pFirstTexCache)
-    {
+    if (pCacheTexture == std3D_pFirstTexCache) {
         std3D_pFirstTexCache = pCacheTexture->pNextCachedTexture;
-        if (std3D_pFirstTexCache)
-        {
+        if (std3D_pFirstTexCache) {
             std3D_pFirstTexCache->pPrevCachedTexture = 0;
             if (!std3D_pFirstTexCache->pNextCachedTexture)
                 std3D_pLastTexCache = std3D_pFirstTexCache;
-        }
-        else
-        {
+        } else {
             std3D_pLastTexCache = 0;
         }
-    }
-    else
-    {
+    } else {
         tSystemTexture* pPrevCachedTexture = pCacheTexture->pPrevCachedTexture;
-        if (pCacheTexture == std3D_pLastTexCache)
-        {
+        if (pCacheTexture == std3D_pLastTexCache) {
             std3D_pLastTexCache = pCacheTexture->pPrevCachedTexture;
             pPrevCachedTexture->pNextCachedTexture = 0;
-        }
-        else
-        {
+        } else {
             pPrevCachedTexture->pNextCachedTexture = pCacheTexture->pNextCachedTexture;
             pCacheTexture->pNextCachedTexture->pPrevCachedTexture = pCacheTexture->pPrevCachedTexture;
         }
@@ -827,10 +780,8 @@ int std3D_PurgeTextureCache(unsigned int size)
     // first try to find an exact match...
     {
         tSystemTexture* curr = std3D_pFirstTexCache;
-        while (curr && curr->frameNum != std3D_frameCount)
-        {
-            if (curr->textureSize == size)
-            {
+        while (curr && curr->frameNum != std3D_frameCount) {
+            if (curr->textureSize == size) {
                 IDirect3DTexture2_Release(curr->pD3DCachedTex);
                 curr->pD3DCachedTex = NULL;
                 std3D_RemoveTextureFromCacheList(curr);
@@ -844,10 +795,8 @@ int std3D_PurgeTextureCache(unsigned int size)
     int purged_size = 0;
     {
         tSystemTexture* curr = std3D_pFirstTexCache;
-        while (curr && purged_size < size)
-        {
-            if (curr->frameNum != std3D_frameCount)
-            {
+        while (curr && purged_size < size) {
+            if (curr->frameNum != std3D_frameCount) {
                 purged_size += curr->textureSize;
                 IDirect3DTexture2_Release(curr->pD3DCachedTex);
                 curr->pD3DCachedTex = NULL;
@@ -874,8 +823,7 @@ StdDisplayEnvironment* std3D_BuildDisplayEnvironment(void)
     if (env->numInfos != 0)
         env->aDisplayInfos = stdPlatform_hostServices.alloc(sizeof(StdDisplayInfo) * env->numInfos);
 
-    for (int device = 0; device < env->numInfos; device++)
-    {
+    for (int device = 0; device < env->numInfos; device++) {
         StdDisplayInfo* info = &env->aDisplayInfos[device];
         *info = (StdDisplayInfo){ 0 };
 
@@ -890,29 +838,24 @@ StdDisplayEnvironment* std3D_BuildDisplayEnvironment(void)
             info->aModes = stdPlatform_hostServices.alloc(sizeof(StdVideoMode) * info->numModes);
 
         StdVideoMode* mode_ptr = info->aModes;
-        for (int mode = 0; mode < info->numModes; mode++)
-        {
+        for (int mode = 0; mode < info->numModes; mode++) {
             // TODO: this seems like a bug. goto error seems more appropriate.
             if (!stdDisplay_CopyVideoMode(mode, mode_ptr))
                 mode_ptr++;
         }
 
-        if (info->displayDevice.b3DAccel)
-        {
+        if (info->displayDevice.b3DAccel) {
             if (!std3D_Startup())
                 goto error;
 
             info->numDevices = std3D_GetNumDevices();
-            if (info->numDevices != 0)
-            {
+            if (info->numDevices != 0) {
                 info->aDevices = stdPlatform_hostServices.alloc(sizeof(Device3D) * info->numDevices);
                 memcpy(info->aDevices, std3D_GetAllDevices(), sizeof(Device3D) * info->numDevices);
             }
 
             std3D_Shutdown();
-        }
-        else
-        {
+        } else {
             info->numDevices = 0;
             info->aDevices = NULL;
         }
@@ -929,18 +872,14 @@ error:
 // 0x0048be20
 void std3D_FreeDisplayEnvironment(StdDisplayEnvironment* pEnv)
 {
-    if (pEnv->aDisplayInfos)
-    {
-        for (int i = 0; i < pEnv->numInfos; i++)
-        {
+    if (pEnv->aDisplayInfos) {
+        for (int i = 0; i < pEnv->numInfos; i++) {
             StdDisplayInfo* info = &pEnv->aDisplayInfos[i];
-            if (info->aModes)
-            {
+            if (info->aModes) {
                 stdPlatform_hostServices.free(info->aModes);
                 info->aModes = NULL;
             }
-            if (info->aDevices)
-            {
+            if (info->aDevices) {
                 stdPlatform_hostServices.free(info->aDevices);
                 info->aDevices = NULL;
             }

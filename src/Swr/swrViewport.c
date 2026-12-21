@@ -227,8 +227,7 @@ void swrViewport_ProjectToScreen(swrViewport* viewport, rdVector4* worldPos, flo
         *outZ = clip.z / clip.w;
         *outDepth = clip.w;
         // keep the point only if it lands inside the viewport rect padded by 8px
-        if (centerX - 8.0f < screenX && screenX < (centerX + (float)halfW) + 8.0f &&
-            centerY - 8.0f < screenY && screenY < (centerY + (float)halfH) + 8.0f) {
+        if (centerX - 8.0f < screenX && screenX < (centerX + (float)halfW) + 8.0f && centerY - 8.0f < screenY && screenY < (centerY + (float)halfH) + 8.0f) {
             *outScreenX = screenX;
             *outScreenY = screenY;
         }
@@ -276,8 +275,7 @@ void swrViewport_SetRootNode(swrViewport* a1, swrModel_Node* a2)
 // 0x00431a10
 void swrViewport_SetNodeFlags(swrViewport* a1, int flag, int value)
 {
-    switch (flag)
-    {
+    switch (flag) {
     case 3:
         a1->unk164 = value;
         break;

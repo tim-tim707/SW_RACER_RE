@@ -93,9 +93,10 @@ std::vector<PodNodeOwner> pod_node_owners;
 
 std::optional<MODELID> find_model_id_for_node(const swrModel_Node *node) {
     char *raw_ptr = (char *) node;
-    auto it = std::upper_bound(
-        asset_pointer_to_model.begin(), asset_pointer_to_model.end(), raw_ptr,
-        [](char *raw_ptr, const AssetPointerToModel &elem) { return raw_ptr < elem.asset_pointer_end; });
+    auto it = std::upper_bound(asset_pointer_to_model.begin(), asset_pointer_to_model.end(),
+                               raw_ptr, [](char *raw_ptr, const AssetPointerToModel &elem) {
+                                   return raw_ptr < elem.asset_pointer_end;
+                               });
 
     // Not part of any loaded asset: a static/structural node that lives outside the asset buffer.
     // Below the highest range (between ranges) OR past all ranges -- the latter covers delta-owned
@@ -137,7 +138,8 @@ static const swrModel_Node *first_node_in_asset_range(const swrModel_Node *node,
     // Not in a range: descend. NODE_MESH_GROUP's children union holds meshes, not nodes, so skip it.
     if (node->type != NODE_MESH_GROUP) {
         for (uint32_t i = 0; i < node->num_children; i++) {
-            const swrModel_Node *found = first_node_in_asset_range(node->children.nodes[i], depth + 1);
+            const swrModel_Node *found =
+                first_node_in_asset_range(node->children.nodes[i], depth + 1);
             if (found != nullptr)
                 return found;
         }

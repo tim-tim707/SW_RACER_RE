@@ -18,13 +18,11 @@ void sithMulti_InitializeConnection(int connectionIndex)
     int res;
 
     res = stdComm_InitializeConnection(connectionIndex);
-    if (res == -0x7788ff06)
-    {
+    if (res == -0x7788ff06) {
         sprintf(unknownError_buffer, "Not_available.\n%s", std_output_buffer);
         return;
     }
-    if (res != 0)
-    {
+    if (res != 0) {
         sprintf(unknownError_buffer, "Did_not_connect.\n_%s", std_output_buffer);
     }
 }
@@ -110,8 +108,7 @@ int sithMulti_RunCallback(tSithMessage* message)
 {
     int res;
 
-    if (((true) && ((unsigned short)message->callbackId < 100)) && (swrCallback_multiplayer[message->callbackId] != NULL))
-    {
+    if (((true) && ((unsigned short)message->callbackId < 100)) && (swrCallback_multiplayer[message->callbackId] != NULL)) {
         res = (*swrCallback_multiplayer[message->callbackId])(message);
         return res;
     }

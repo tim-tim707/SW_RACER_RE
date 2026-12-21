@@ -5,6 +5,7 @@ usage: python scripts/lockstep_diff.py <a.bin> <b.bin> [--max N]
 Words either side flagged as pointers are skipped unless only one side is a pointer.
 Offsets are within swrRace (src/types.h, sizeof 0x1f28) / swrObjJdge (0x1e8).
 """
+
 import struct
 import sys
 
@@ -18,9 +19,9 @@ def read_dump(path):
     p = 4
     racers = []
     for _ in range(n):
-        racers.append((data[p:p + RACE_SIZE], data[p + RACE_SIZE:p + RACE_SIZE + RACE_SIZE // 4]))
+        racers.append((data[p : p + RACE_SIZE], data[p + RACE_SIZE : p + RACE_SIZE + RACE_SIZE // 4]))
         p += RACE_SIZE + RACE_SIZE // 4
-    jdge = (data[p:p + JDGE_SIZE], data[p + JDGE_SIZE:p + JDGE_SIZE + JDGE_SIZE // 4])
+    jdge = (data[p : p + JDGE_SIZE], data[p + JDGE_SIZE : p + JDGE_SIZE + JDGE_SIZE // 4])
     return racers, jdge
 
 
@@ -38,8 +39,10 @@ def diff(label, a, b, limit, counts):
         fa = struct.unpack_from('<f', ra, i * 4)[0]
         fb = struct.unpack_from('<f', rb, i * 4)[0]
         counts[i * 4] = counts.get(i * 4, 0) + 1
-        out.append(f'  {label} +0x{i * 4:04x}: {wa:08x} ({fa:.6g}) vs {wb:08x} ({fb:.6g})'
-                   + ('  [ptr one side]' if pa != pb else ''))
+        out.append(
+            f'  {label} +0x{i * 4:04x}: {wa:08x} ({fa:.6g}) vs {wb:08x} ({fb:.6g})'
+            + ('  [ptr one side]' if pa != pb else '')
+        )
     for line in out[:limit]:
         print(line)
     if len(out) > limit:

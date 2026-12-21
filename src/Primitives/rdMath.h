@@ -21,7 +21,7 @@ long double rdMath_DistancePointToPlane(rdVector3* light, rdVector3* normal, rdV
 void rdMath_ClampVector(rdVector3* out, float minVal);
 int rdMath_PointsCollinear(rdVector3* a1, rdVector3* a2, rdVector3* a3);
 void rdMath_SlerpQuaternions(const rdVector4* a, const rdVector4* b, float t, rdVector4* result);
-void rdMath_QuaternionToAxisAngle(rdVector4 *axis_angle, const rdVector4* quaternion);
-void rdMath_AxisAngleToQuaternion(rdVector4 *quaternion, const rdVector4* axis_angle);
+void rdMath_QuaternionToAxisAngle(rdVector4* axis_angle, const rdVector4* quaternion);
+void rdMath_AxisAngleToQuaternion(rdVector4* quaternion, const rdVector4* axis_angle);
 
 #endif // RD_MATH_H

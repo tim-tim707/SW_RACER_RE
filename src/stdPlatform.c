@@ -162,7 +162,7 @@ void stdPlatform_InitServices(HostServices* handlers)
     handlers->alloc = daAlloc;
     handlers->free = daFree;
     handlers->realloc = daRealloc;
-    handlers->getTimerTick = (uint32_t(*)(void))timeGetTime; // stdcall without args can be safely converted to cdecl
+    handlers->getTimerTick = (uint32_t (*)(void))timeGetTime; // stdcall without args can be safely converted to cdecl
     handlers->fileOpen = stdFileOpen;
     handlers->fileClose = stdFileClose;
     handlers->fileRead = stdFileRead;

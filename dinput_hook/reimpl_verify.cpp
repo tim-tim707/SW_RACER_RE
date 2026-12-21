@@ -175,9 +175,9 @@ namespace {
             std::snprintf(s.first_fail, sizeof(s.first_fail),
                           "%s -> ours=%.17g (%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x) "
                           "retail=%.17g (%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x)",
-                          input_desc, (double) ours, ob[9], ob[8], ob[7], ob[6], ob[5], ob[4], ob[3],
-                          ob[2], ob[1], ob[0], (double) retail, rb[9], rb[8], rb[7], rb[6], rb[5],
-                          rb[4], rb[3], rb[2], rb[1], rb[0]);
+                          input_desc, (double) ours, ob[9], ob[8], ob[7], ob[6], ob[5], ob[4],
+                          ob[3], ob[2], ob[1], ob[0], (double) retail, rb[9], rb[8], rb[7], rb[6],
+                          rb[5], rb[4], rb[3], rb[2], rb[1], rb[0]);
         }
     }
 
@@ -308,7 +308,7 @@ namespace {
         report(s);
     }
 
-    template <typename Fn>
+    template<typename Fn>
     void run_f_vv(const char *name, uint32_t retail_addr, Fn ours, float lo, float hi,
                   int tolerance) {
         if (!testable(name, retail_addr))
@@ -486,7 +486,7 @@ namespace {
         report(s);
     }
 
-    template <typename Fn>
+    template<typename Fn>
     void run_f_vvv(const char *name, uint32_t retail_addr, Fn ours, float lo, float hi,
                    int tolerance) {
         if (!testable(name, retail_addr))
@@ -924,7 +924,7 @@ namespace {
         report(s);
     }
 
-    template <typename Fn>
+    template<typename Fn>
     void run_f_f(const char *name, uint32_t retail_addr, Fn ours, float lo, float hi,
                  int tolerance) {
         if (!testable(name, retail_addr))
@@ -943,7 +943,7 @@ namespace {
         report(s);
     }
 
-    template <typename Fn>
+    template<typename Fn>
     void run_f_ff(const char *name, uint32_t retail_addr, Fn ours, float lo, float hi,
                   int tolerance) {
         if (!testable(name, retail_addr))
@@ -2011,9 +2011,9 @@ namespace {
 
     // stdFnames: string in, pointer-into-buffer or mutated buffer out. Both sides get their own
     // copy of the same input, and a returned pointer is compared as an offset into that copy.
-    const char *const fname_parts[] = {"data",  "", "\\",   "\\\\",  "track", ".",   "..",
-                                       "a.b",   "file.txt", "x",  "dir\\", "\\sub", "ext.",
-                                       ".bin",  "mod.bmp.bak", "C:", "C:\\", "wav",  "a\\\\b"};
+    const char *const fname_parts[] = {
+        "data",  "",      "\\",   "\\\\", "track",       ".",  "..",   "a.b", "file.txt", "x",
+        "dir\\", "\\sub", "ext.", ".bin", "mod.bmp.bak", "C:", "C:\\", "wav", "a\\\\b"};
     const int fname_part_count = (int) (sizeof(fname_parts) / sizeof(fname_parts[0]));
 
     void random_path(char *out, size_t n) {
@@ -2243,7 +2243,8 @@ namespace {
             rdVector2 o[4], r[4];
             for (int k = 0; k < 4; k++)
                 o[k] = r[k] = rdVector2{-12345.0f, -12345.0f};
-            const float ot = swrRace_ClosestApproach2D(&a0, a1, &b0, b1, &o[0], &o[1], &o[2], &o[3]);
+            const float ot =
+                swrRace_ClosestApproach2D(&a0, a1, &b0, b1, &o[0], &o[1], &o[2], &o[3]);
             const float rt = retail(&a0, a1, &b0, b1, &r[0], &r[1], &r[2], &r[3]);
             char desc[96];
             std::snprintf(desc, sizeof(desc), "a0=(%.9g, %.9g) da=(%.9g, %.9g)", a0.x, a0.y, da.x,
@@ -2339,7 +2340,7 @@ namespace {
         active_log->sfx_flags &= ~mask;
     }
     int stub_play_random_sfx(int category, int variant, int s1, int s2, int s3, int s4, int s5,
-                                    rdVector3 *pos) {
+                             rdVector3 *pos) {
         log_word(0xd0000000u | (uint32_t) category);
         log_word((uint32_t) variant), log_word((uint32_t) s1), log_word((uint32_t) s2);
         log_word((uint32_t) s3), log_word((uint32_t) s4), log_word((uint32_t) s5);
@@ -2347,7 +2348,7 @@ namespace {
         return 0;
     }
     void stub_play_spatial(int id, short p2, float p3, float gain, rdVector3 *pos, int p6,
-                                  unsigned int flags, float min_dist, float max_dist) {
+                           unsigned int flags, float min_dist, float max_dist) {
         log_word(0xd1000000u | (uint32_t) id);
         log_word((uint32_t) p2), log_word(float_bits(p3)), log_word(float_bits(gain));
         log_word(racer_offset(pos)), log_word((uint32_t) p6), log_word(flags);
@@ -2530,11 +2531,13 @@ namespace {
             ours->boostIndicatorStatus = next_u32() % 4u;
             const uint32_t status0 = ours->boostIndicatorStatus;
             // Near 1.0 so a single tick's add straddles the ready threshold.
-            ours->boostChargeTimer = next_u32() % 2u ? next_float(0.9f, 1.0f) : next_float(0.0f, 1.0f);
+            ours->boostChargeTimer =
+                next_u32() % 2u ? next_float(0.9f, 1.0f) : next_float(0.0f, 1.0f);
             std::memcpy(ret, ours, sizeof(swrRace));
             swrRace_ThrustInput = next_u32() % 2u ? 0.0f : 1.0f;
             swrRace_ThrottleInput = throttles[next_u32() % 4u];
-            swrRace_PitchInput = next_u32() % 3u ? pitches[next_u32() % 6u] : next_float(-1.0f, 1.0f);
+            swrRace_PitchInput =
+                next_u32() % 3u ? pitches[next_u32() % 6u] : next_float(-1.0f, 1.0f);
             swrRace_BoostInput = next_u32() % 2u ? 0.0f : next_float(0.0f, 2.0f);
             const uint32_t seed = next_u32();
 
@@ -2602,7 +2605,7 @@ namespace {
 
     // Shared driver for racer-state functions: `fill` randomises a zeroed racer (and any
     // per-case arguments it captures), `invoke` calls one side and writes its outputs.
-    template <typename Fn, typename Fill, typename Invoke>
+    template<typename Fn, typename Fill, typename Invoke>
     void run_racer(const char *name, uint32_t retail_addr, Fn ours_fn, Fill fill, Invoke invoke) {
         if (!testable(name, retail_addr))
             return;
@@ -2628,7 +2631,9 @@ namespace {
             std::memcpy(ret, ours, sizeof(swrRace));
             const uint32_t seed = next_u32();
 
-            RacerOut our_out = {-12345.0f, {-12345.0f, -12345.0f, -12345.0f, -12345.0f, -12345.0f, -12345.0f}, 0.0L};
+            RacerOut our_out = {-12345.0f,
+                                {-12345.0f, -12345.0f, -12345.0f, -12345.0f, -12345.0f, -12345.0f},
+                                0.0L};
             RacerOut ret_out = our_out;
             CallLog our_log, ret_log;
             begin_log(our_log, ours, seed, 0);
@@ -2737,9 +2742,11 @@ namespace {
                 r.surfaceSpeedFactor = next_u32() % 2u ? 1.0f : next_float(0.3f, 1.2f);
                 r.surfaceSpeedBonus = next_u32() % 3u ? 0.0f : next_float(-50.0f, 50.0f);
                 r.pitch = next_u32() % 2u ? -1.0f : next_float(-1.0f, 1.0f);
-                r.flags0 = (swrObjTest_FLAG0) random_bits(swrObjTest_FLAG0_BOOSTING | swrObjTest_FLAG0_BRAKING |
-                                                          swrObjTest_FLAG0_ZOFF | swrObjTest_FLAG0_AI);
-                r.flags1 = (swrObjTest_FLAG1) random_bits(swrObjTest_FLAG1_BOOST_START | swrObjTest_FLAG1_GROUNDED |
+                r.flags0 = (swrObjTest_FLAG0) random_bits(
+                    swrObjTest_FLAG0_BOOSTING | swrObjTest_FLAG0_BRAKING | swrObjTest_FLAG0_ZOFF |
+                    swrObjTest_FLAG0_AI);
+                r.flags1 = (swrObjTest_FLAG1) random_bits(swrObjTest_FLAG1_BOOST_START |
+                                                          swrObjTest_FLAG1_GROUNDED |
                                                           swrObjTest_FLAG1_FINISHED);
             },
             [](F_racer_speed fn, swrRace *r, RacerOut &o) { o.ret = fn(r); });
@@ -2749,7 +2756,8 @@ namespace {
             [](swrRace &r, int, char *) {
                 random_podstats(r);
                 r.boostValue = next_u32() % 4u ? next_float(0.0f, 3.0f) : next_float(0.0f, 0.002f);
-                r.flags0 = (swrObjTest_FLAG0) random_bits(swrObjTest_FLAG0_BOOSTING | swrObjTest_FLAG0_BRAKING);
+                r.flags0 = (swrObjTest_FLAG0) random_bits(swrObjTest_FLAG0_BOOSTING |
+                                                          swrObjTest_FLAG0_BRAKING);
             },
             [](LD_racer fn, swrRace *r, RacerOut &o) { o.ret_ld = fn(r); });
 
@@ -2766,7 +2774,8 @@ namespace {
                 r.flags0 = (swrObjTest_FLAG0) random_bits(swrObjTest_FLAG0_BOOSTING);
             },
             [](V_racer_only fn, swrRace *r, RacerOut &o) {
-                active_log->sfx_flags = (active_log->rng_state & 1) ? swrSound_SFXFLAG_ENGINE_FIRE : 0;
+                active_log->sfx_flags =
+                    (active_log->rng_state & 1) ? swrSound_SFXFLAG_ENGINE_FIRE : 0;
                 fn(r);
                 o.ret = 0.0f;
             });
@@ -2804,7 +2813,8 @@ namespace {
                 r.speedValue = next_float(-100.0f, 600.0f);
                 r.pitch = next_float(-1.0f, 1.0f);
                 r.flags0 = (swrObjTest_FLAG0) random_bits(swrObjTest_FLAG0_HIT_BOTTOM);
-                r.flags1 = (swrObjTest_FLAG1) random_bits(swrObjTest_FLAG1_MAGNET | swrObjTest_FLAG1_AIRBORNE);
+                r.flags1 = (swrObjTest_FLAG1) random_bits(swrObjTest_FLAG1_MAGNET |
+                                                          swrObjTest_FLAG1_AIRBORNE);
                 std::snprintf(desc + std::strlen(desc), 40, " b=%.9g", gravity_b);
             },
             [](V_gravity fn, swrRace *r, RacerOut &o) {
@@ -2827,7 +2837,8 @@ namespace {
                 r.speedValue = next_float(0.0f, 600.0f);
                 r.accelThrust = next_float(0.0f, 10.0f);
                 r.velocityCollision = random_vec3(i + 9, -50.0f, 50.0f);
-                r.flags0 = (swrObjTest_FLAG0) random_bits(swrObjTest_FLAG0_THROTTLE_SETTLED | swrObjTest_FLAG0_RESPAWN |
+                r.flags0 = (swrObjTest_FLAG0) random_bits(swrObjTest_FLAG0_THROTTLE_SETTLED |
+                                                          swrObjTest_FLAG0_RESPAWN |
                                                           swrObjTest_FLAG0_DEAD);
                 r.flags1 = (swrObjTest_FLAG1) random_bits(swrObjTest_FLAG1_MAGNET);
             },
@@ -2850,7 +2861,8 @@ namespace {
                     spline_pos.z = r.transform.vD.z;
                 use_clearance = (int) (next_u32() % 2u);
                 static const float clearances[] = {400.0f, 400.00003f, 399.99997f, 0.0f};
-                r.groundToPodMeasure = next_u32() % 2u ? clearances[next_u32() % 4u] : next_float(0.0f, 800.0f);
+                r.groundToPodMeasure =
+                    next_u32() % 2u ? clearances[next_u32() % 4u] : next_float(0.0f, 800.0f);
                 r.flags1 = (swrObjTest_FLAG1) random_bits(swrObjTest_FLAG1_AIRBORNE);
             },
             [](V_glide fn, swrRace *r, RacerOut &o) {
@@ -2880,8 +2892,9 @@ namespace {
             });
 
         static int reset_index;
-        const int saved_inputs[4] = {inRaceLocalPlayerInputBitset3[0], inRaceLocalPlayerInputBitset3[1],
-                                     inRaceLocalPlayerInputBitset3[2], inRaceLocalPlayerInputBitset3[3]};
+        const int saved_inputs[4] = {
+            inRaceLocalPlayerInputBitset3[0], inRaceLocalPlayerInputBitset3[1],
+            inRaceLocalPlayerInputBitset3[2], inRaceLocalPlayerInputBitset3[3]};
         run_racer(
             "swrRace_CheckResetInput", swrRace_CheckResetInput_ADDR,
             (V_reset_input) swrRace_CheckResetInput,
@@ -2889,7 +2902,8 @@ namespace {
                 reset_index = (int) (next_u32() % 4u);
                 for (int k = 0; k < 4; k++)
                     inRaceLocalPlayerInputBitset3[k] = (int) next_u32();
-                r.flags0 = (swrObjTest_FLAG0) random_bits(swrObjTest_FLAG0_RESPAWN | swrObjTest_FLAG0_LOCAL);
+                r.flags0 = (swrObjTest_FLAG0) random_bits(swrObjTest_FLAG0_RESPAWN |
+                                                          swrObjTest_FLAG0_LOCAL);
             },
             [](V_reset_input fn, swrRace *r, RacerOut &o) {
                 fn(r, reset_index);
@@ -3002,7 +3016,8 @@ namespace {
                 d.x -= k * n.x, d.y -= k * n.y, d.z -= k * n.z;
                 d.x += next_float(-0.0002f, 0.0002f);
             }
-            float ray[7] = {o.x, o.y, o.z, d.x, d.y, d.z, next_u32() % 4u ? 1.0e9f : next_float(0.0f, 2.0f)};
+            float ray[7] = {
+                o.x, o.y, o.z, d.x, d.y, d.z, next_u32() % 4u ? 1.0e9f : next_float(0.0f, 2.0f)};
             rdVector3 our_p = {-9.0f, -9.0f, -9.0f}, ret_p = our_p;
             const long double ours = rdMath_IntersectRayPlane(plane, ray, &our_p);
             const long double ret = retail(plane, ray, &ret_p);
@@ -3050,7 +3065,7 @@ namespace {
         const rdVector3 e2 = random_vec3(i + 5, -50.0f, 50.0f);
         b.x += e1.x, b.y += e1.y, b.z += e1.z;
         if (i % 11 == 0) {
-            c = b;  // zero-area
+            c = b;// zero-area
         } else if (i % 7 == 0) {
             c.x += e1.x * 0.5f, c.y += e1.y * 0.5f, c.z += e1.z * 0.5f + next_float(-0.01f, 0.01f);
         } else {
@@ -3072,14 +3087,17 @@ namespace {
     using V_project_plane = void (*)(float *, rdVector3 *, rdVector3 *);
     using V_closest_seg = void (*)(rdVector3 *, rdVector3 *, rdVector3 *, rdVector3 *);
     using V_seg_plane = void (*)(rdVector3 *, rdVector3 *, rdVector3 *, rdVector3 *, float);
-    using I_point_in_tri2 = int (*)(float *, float *, float *, float *, rdVector3 *, rdVector3 *, rdVector3 *);
-    using LD_closest_tri = long double (*)(float *, float *, float *, float *, float, float *, float *);
+    using I_point_in_tri2 = int (*)(float *, float *, float *, float *, rdVector3 *, rdVector3 *,
+                                    rdVector3 *);
+    using LD_closest_tri = long double (*)(float *, float *, float *, float *, float, float *,
+                                           float *);
 
     void run_triangle_suite() {
         {
             const char *name = "rdMath_ProjectPointOntoPlane";
             if (testable(name, rdMath_ProjectPointOntoPlane_ADDR)) {
-                const V_project_plane retail = (V_project_plane) hook_retail_ptr(rdMath_ProjectPointOntoPlane_ADDR);
+                const V_project_plane retail =
+                    (V_project_plane) hook_retail_ptr(rdMath_ProjectPointOntoPlane_ADDR);
                 Stats s;
                 stats_init(s, name);
                 for (int i = 0; i < VERIFY_ITERATIONS; i++) {
@@ -3101,7 +3119,8 @@ namespace {
         {
             const char *name = "rdMath_ClosestPointOnSegment";
             if (testable(name, rdMath_ClosestPointOnSegment_ADDR)) {
-                const V_closest_seg retail = (V_closest_seg) hook_retail_ptr(rdMath_ClosestPointOnSegment_ADDR);
+                const V_closest_seg retail =
+                    (V_closest_seg) hook_retail_ptr(rdMath_ClosestPointOnSegment_ADDR);
                 Stats s;
                 stats_init(s, name);
                 for (int i = 0; i < VERIFY_ITERATIONS; i++) {
@@ -3124,7 +3143,8 @@ namespace {
         {
             const char *name = "rdMath_IntersectSegmentPlane";
             if (testable(name, rdMath_IntersectSegmentPlane_ADDR)) {
-                const V_seg_plane retail = (V_seg_plane) hook_retail_ptr(rdMath_IntersectSegmentPlane_ADDR);
+                const V_seg_plane retail =
+                    (V_seg_plane) hook_retail_ptr(rdMath_IntersectSegmentPlane_ADDR);
                 Stats s;
                 stats_init(s, name);
                 for (int i = 0; i < VERIFY_ITERATIONS; i++) {
@@ -3139,7 +3159,8 @@ namespace {
                     if (len == 0.0f || std::fabs(along) < len * 0.01f)
                         continue;
                     rdVector3 a1 = {a0.x + d.x, a0.y + d.y, a0.z + d.z};
-                    const float dist = (a0.x * n.x + a0.y * n.y + a0.z * n.z) + along * next_float(0.0f, 1.0f);
+                    const float dist =
+                        (a0.x * n.x + a0.y * n.y + a0.z * n.z) + along * next_float(0.0f, 1.0f);
                     rdVector3 o = {-9.0f, -9.0f, -9.0f}, r = o;
                     rdMath_IntersectSegmentPlane(&o, &a0, &a1, &n, dist);
                     retail(&r, &a0, &a1, &n, dist);
@@ -3153,7 +3174,8 @@ namespace {
         {
             const char *name = "swrModel_PointInTriangle2";
             if (testable(name, swrModel_PointInTriangle2_ADDR)) {
-                const I_point_in_tri2 retail = (I_point_in_tri2) hook_retail_ptr(swrModel_PointInTriangle2_ADDR);
+                const I_point_in_tri2 retail =
+                    (I_point_in_tri2) hook_retail_ptr(swrModel_PointInTriangle2_ADDR);
                 Stats s;
                 stats_init(s, name);
                 for (int i = 0; i < VERIFY_ITERATIONS; i++) {
@@ -3165,7 +3187,8 @@ namespace {
                     rdVector3 eab = {b.x - a.x, b.y - a.y, b.z - a.z};
                     rdVector3 ebc = {c.x - b.x, c.y - b.y, c.z - b.z};
                     rdVector3 eca = {a.x - c.x, a.y - c.y, a.z - c.z};
-                    const int o = swrModel_PointInTriangle2(&pt.x, &a.x, &b.x, &c.x, &eab, &ebc, &eca);
+                    const int o =
+                        swrModel_PointInTriangle2(&pt.x, &a.x, &b.x, &c.x, &eab, &ebc, &eca);
                     const int r = retail(&pt.x, &a.x, &b.x, &c.x, &eab, &ebc, &eca);
                     char desc[48];
                     std::snprintf(desc, sizeof(desc), "case %d", i);
@@ -3177,7 +3200,8 @@ namespace {
         {
             const char *name = "swrModel_ClosestPointOnTriangleImpl";
             if (testable(name, swrModel_ClosestPointOnTriangleImpl_ADDR)) {
-                const LD_closest_tri retail = (LD_closest_tri) hook_retail_ptr(swrModel_ClosestPointOnTriangleImpl_ADDR);
+                const LD_closest_tri retail =
+                    (LD_closest_tri) hook_retail_ptr(swrModel_ClosestPointOnTriangleImpl_ADDR);
                 Stats s;
                 stats_init(s, name);
                 for (int i = 0; i < VERIFY_ITERATIONS; i++) {
@@ -3186,7 +3210,8 @@ namespace {
                     rdVector3 q = near_point(i, a, b, c);
                     const float maxDistSq = (i % 3 == 0) ? 0.0f : next_float(1.0f, 900.0f);
                     rdVector3 op = {-9.0f, -9.0f, -9.0f}, rp = op, on = op, rn = op;
-                    const long double o = swrModel_ClosestPointOnTriangleImpl(&q.x, &a.x, &b.x, &c.x, maxDistSq, &op.x, &on.x);
+                    const long double o = swrModel_ClosestPointOnTriangleImpl(
+                        &q.x, &a.x, &b.x, &c.x, maxDistSq, &op.x, &on.x);
                     const long double r = retail(&q.x, &a.x, &b.x, &c.x, maxDistSq, &rp.x, &rn.x);
                     char desc[48];
                     std::snprintf(desc, sizeof(desc), "case %d", i);
@@ -3199,14 +3224,16 @@ namespace {
         }
     }
 
-    using V_closest_tri = void (*)(short *, short *, short *, rdMatrix44 *, float *, rdVector3 *, rdVector3 *, rdVector3 *);
+    using V_closest_tri = void (*)(short *, short *, short *, rdMatrix44 *, float *, rdVector3 *,
+                                   rdVector3 *, rdVector3 *);
 
     // Depth -1 stops before the node-chain bookkeeping, which needs a live model walk.
     void run_closest_point_on_triangle() {
         const char *name = "swrModel_ClosestPointOnTriangle";
         if (!testable(name, swrModel_ClosestPointOnTriangle_ADDR))
             return;
-        const V_closest_tri retail = (V_closest_tri) hook_retail_ptr(swrModel_ClosestPointOnTriangle_ADDR);
+        const V_closest_tri retail =
+            (V_closest_tri) hook_retail_ptr(swrModel_ClosestPointOnTriangle_ADDR);
         const int saved_depth = swrModel_closestPointDepth;
         swrModel_closestPointDepth = -1;
         Stats s;
@@ -3229,7 +3256,8 @@ namespace {
             const float start_min = (i % 2) ? 1.0e12f : next_float(1.0f, 400000.0f);
             float our_min = start_min, ret_min = start_min;
             rdVector3 our_p = {-1, -1, -1}, ret_p = our_p, our_n = our_p, ret_n = our_p;
-            swrModel_ClosestPointOnTriangle(v[0], v[1], v[2], &xf, &our_min, &query, &our_p, &our_n);
+            swrModel_ClosestPointOnTriangle(v[0], v[1], v[2], &xf, &our_min, &query, &our_p,
+                                            &our_n);
             retail(v[0], v[1], v[2], &xf, &ret_min, &query, &ret_p, &ret_n);
             char desc[48];
             std::snprintf(desc, sizeof(desc), "case %d", i);
@@ -3281,7 +3309,8 @@ namespace {
                                               (next_u32() % 4u ? 0 : STDCONTROL_AXIS_UNKNOWN_8));
         st.axis.xOffset = (int) (next_u32() % 2001u) - 1000;
         st.axis.yOffset = (i % 3 == 0) ? 0 : (int) (next_u32() % 3000u);
-        st.axis.fltMedian = (i % 5 == 0) ? next_float(1.0e-9f, 1.0e-6f) : next_float(1.0e-6f, 0.002f);
+        st.axis.fltMedian =
+            (i % 5 == 0) ? next_float(1.0e-9f, 1.0e-6f) : next_float(1.0e-6f, 0.002f);
         st.axisPos = st.axis.xOffset + ((i % 9 == 0) ? 0 : (int) (next_u32() % 70001u) - 35000);
         st.keyIdle = (i % 4 == 0) ? 0 : (int) (next_u32() % 300u);
         st.keyInfo = (int) (next_u32() & 1u);
@@ -3289,7 +3318,7 @@ namespace {
         st.secFPS = next_float(0.0001f, 0.06f);
     }
 
-    template <typename Fn, typename Arg, typename Rec>
+    template<typename Fn, typename Arg, typename Rec>
     void run_control_reader(const char *name, uint32_t retail_addr, Fn ours, Arg arg, Rec rec) {
         if (!testable(name, retail_addr))
             return;
@@ -3317,9 +3346,12 @@ namespace {
     }
 
     void run_stdcontrol_readers() {
-        auto ld = [](Stats &s, long double o, long double r, const char *d) { record_ld(s, o, r, d); };
+        auto ld = [](Stats &s, long double o, long double r, const char *d) {
+            record_ld(s, o, r, d);
+        };
         auto in = [](Stats &s, int o, int r, const char *d) { record_int(s, o, r, d); };
-        run_control_reader("stdControl_ReadAxis", stdControl_ReadAxis_ADDR, (LD_int) stdControl_ReadAxis, 0, ld);
+        run_control_reader("stdControl_ReadAxis", stdControl_ReadAxis_ADDR,
+                           (LD_int) stdControl_ReadAxis, 0, ld);
         run_control_reader("stdControl_ReadKeyAsAxis", stdControl_ReadKeyAsAxis_ADDR,
                            (LD_uint) stdControl_ReadKeyAsAxis, 0u, ld);
         run_control_reader("stdControl_ReadAxisAsKeyEx", stdControl_ReadAxisAsKeyEx_ADDR,
@@ -3364,8 +3396,8 @@ namespace {
         *start = (float) elmo->unk88 * 0.37f + 0.05f;
         *end = *start + 1.25f;
     }
-    void stub_anim_settings(swrModel_Animation **anims, float time, float start, float end, int loop,
-                            float transition, float loopTransition) {
+    void stub_anim_settings(swrModel_Animation **anims, float time, float start, float end,
+                            int loop, float transition, float loopTransition) {
         log_word(0xb2000000u | ((uint32_t) loop & 0xffu));
         log_word(float_bits(time)), log_word(float_bits(start)), log_word(float_bits(end));
         log_word(float_bits(transition)), log_word(float_bits(loopTransition));
@@ -3388,7 +3420,8 @@ namespace {
         static const int commands[] = {0x14, 0x14, 0x14, 0x14, 0x13, 0x18, 0, 5, 0x1b};
         static const swrObjElmo_KIND kinds[] = {swrObjElmo_KIND_PIT_DROID, swrObjElmo_KIND_PILOT,
                                                 swrObjElmo_KIND_WATTO, swrObjElmo_KIND_BARTENDER};
-        static const float thresholds[] = {5.0f, -5.0f, 85.0f, -85.0f, 175.0f, -175.0f, 180.0f, -180.0f};
+        static const float thresholds[] = {5.0f,   -5.0f,   85.0f,  -85.0f,
+                                           175.0f, -175.0f, 180.0f, -180.0f};
         CalleePatches patches;
         patches.both((void *) swrObjElmo_GetAnimTiming, swrObjElmo_GetAnimTiming_ADDR,
                      (void *) stub_elmo_anim_timing);
@@ -3503,21 +3536,21 @@ namespace {
         uint32_t addr, size;
     };
     const InputRegion input_regions[] = {
-        {0x004b2940, 0xb0},  // uiInputActive .. actionEdgeOnly
-        {0x004d5e30, 0xd40}, // *AxisInput, *ButtonPressedInput, bindings, edge state
-        {0x00e98ee0, 0x60},  // inRaceLocalPlayerInputRecord
-        {0x00ec8790, 0x150}, // flips, joystick/mouse/keyboard axes, analog inputs, button state
+        {0x004b2940, 0xb0}, // uiInputActive .. actionEdgeOnly
+        {0x004d5e30, 0xd40},// *AxisInput, *ButtonPressedInput, bindings, edge state
+        {0x00e98ee0, 0x60}, // inRaceLocalPlayerInputRecord
+        {0x00ec8790, 0x150},// flips, joystick/mouse/keyboard axes, analog inputs, button state
     };
     constexpr uint32_t input_region_bytes = 0xb0 + 0xd40 + 0x60 + 0x150;
 
     void capture_inputs(uint8_t *out) {
-        for (const InputRegion &r : input_regions) {
+        for (const InputRegion &r: input_regions) {
             std::memcpy(out, (const void *) (uintptr_t) r.addr, r.size);
             out += r.size;
         }
     }
     void apply_inputs(const uint8_t *in) {
-        for (const InputRegion &r : input_regions) {
+        for (const InputRegion &r: input_regions) {
             std::memcpy((void *) (uintptr_t) r.addr, in, r.size);
             in += r.size;
         }
@@ -3528,18 +3561,18 @@ namespace {
         for (int k = 0; k < count; k++) {
             uint32_t flags;
             switch (next_u32() % 5u) {
-            case 0:
-                flags = swrControlBinding_FLAG_BUTTON | swrControlBinding_FLAG_ANALOG;
-                break;
-            case 1:
-                flags = swrControlBinding_FLAG_BUTTON | swrControlBinding_FLAG_DIGITAL;
-                break;
-            case 2:
-                flags = swrControlBinding_FLAG_AXIS | swrControlBinding_FLAG_ANALOG;
-                break;
-            default:
-                flags = swrControlBinding_FLAG_AXIS | swrControlBinding_FLAG_DIGITAL;
-                break;
+                case 0:
+                    flags = swrControlBinding_FLAG_BUTTON | swrControlBinding_FLAG_ANALOG;
+                    break;
+                case 1:
+                    flags = swrControlBinding_FLAG_BUTTON | swrControlBinding_FLAG_DIGITAL;
+                    break;
+                case 2:
+                    flags = swrControlBinding_FLAG_AXIS | swrControlBinding_FLAG_ANALOG;
+                    break;
+                default:
+                    flags = swrControlBinding_FLAG_AXIS | swrControlBinding_FLAG_DIGITAL;
+                    break;
             }
             const uint32_t sign = next_u32() % 3u;
             if (sign == 1)
@@ -3548,8 +3581,9 @@ namespace {
                 flags |= swrControlBinding_FLAG_NEGATIVE;
             table[k].flags = (unsigned char) flags;
             const bool analog = (flags & swrControlBinding_FLAG_ANALOG) != 0;
-            table[k].input = (flags & swrControlBinding_FLAG_AXIS) ? (int) (next_u32() % (uint32_t) axis_limit)
-                                                                   : (int) (next_u32() % 256u);
+            table[k].input = (flags & swrControlBinding_FLAG_AXIS)
+                                 ? (int) (next_u32() % (uint32_t) axis_limit)
+                                 : (int) (next_u32() % 256u);
             table[k].action = analog ? (int) (next_u32() % SWR_CONTROL_NUM_ANALOG_ACTIONS)
                                      : (int) (next_u32() % SWR_CONTROL_NUM_ACTIONS);
         }
@@ -3562,8 +3596,10 @@ namespace {
             return;
         const V_void retail = (V_void) hook_retail_ptr(swrControl_ProcessInputs_ADDR);
         CalleePatches patches;
-        patches.both((void *) stdControl_ReadControls, stdControl_ReadControls_ADDR, (void *) stub_noop);
-        patches.both((void *) stdControl_ReadAxis, stdControl_ReadAxis_ADDR, (void *) stub_read_axis);
+        patches.both((void *) stdControl_ReadControls, stdControl_ReadControls_ADDR,
+                     (void *) stub_noop);
+        patches.both((void *) stdControl_ReadAxis, stdControl_ReadAxis_ADDR,
+                     (void *) stub_read_axis);
         patches.both((void *) stdControl_ReadKeyAsAxis, stdControl_ReadKeyAsAxis_ADDR,
                      (void *) stub_read_key_as_axis);
         patches.both((void *) stdControl_ReadKey, stdControl_ReadKey_ADDR, (void *) stub_read_key);
@@ -3573,8 +3609,10 @@ namespace {
                      (void *) stub_text_entry_active);
         patches.both((void *) swrControl_SnapshotKeyboard, swrControl_SnapshotKeyboard_ADDR,
                      (void *) stub_noop);
-        patches.both((void *) swrUI_GetCurrentPage, swrUI_GetCurrentPage_ADDR, (void *) stub_current_page);
-        patches.both((void *) swrSound_PlayUISound, swrSound_PlayUISound_ADDR, (void *) stub_ui_sound);
+        patches.both((void *) swrUI_GetCurrentPage, swrUI_GetCurrentPage_ADDR,
+                     (void *) stub_current_page);
+        patches.both((void *) swrSound_PlayUISound, swrSound_PlayUISound_ADDR,
+                     (void *) stub_ui_sound);
         patches.both((void *) swr_noop2, swr_noop2_ADDR, (void *) stub_noop);
 
         static uint8_t saved[input_region_bytes], init[input_region_bytes];
@@ -3644,8 +3682,8 @@ namespace {
                 }
             }
             char desc[128];
-            std::snprintf(desc, sizeof(desc), "case %d seed=%08x first diff byte=%d", i, script_seed,
-                          (int) first);
+            std::snprintf(desc, sizeof(desc), "case %d seed=%08x first diff byte=%d", i,
+                          script_seed, (int) first);
             record_int(s, first == 0xffffffffu, 1, desc);
             record_calls(s, logs[0], logs[1], desc);
         }
@@ -3671,7 +3709,8 @@ namespace {
         for (int i = 0; i < VERIFY_ITERATIONS; i++) {
             std::memset(cam[0], 0, sizeof(rdCamera) + 16);
             // 128 itself writes past the struct (UB in C), so it is left out; 129+ is rejected.
-            cam[0]->numLights = (int) (next_u32() % 4u ? next_u32() % 128u : 129u + next_u32() % 3u);
+            cam[0]->numLights =
+                (int) (next_u32() % 4u ? next_u32() % 128u : 129u + next_u32() % 3u);
             cam[0]->attenuationMin = next_float(0.01f, 5.0f);
             cam[0]->attenuationMax = next_float(0.01f, 5.0f);
             std::memcpy(cam[1], cam[0], sizeof(rdCamera) + 16);
@@ -3711,7 +3750,8 @@ namespace {
         const char *name = "swrModel_CollideRayTriangle";
         if (!testable(name, swrModel_CollideRayTriangle_ADDR))
             return;
-        const V_collide_tri retail = (V_collide_tri) hook_retail_ptr(swrModel_CollideRayTriangle_ADDR);
+        const V_collide_tri retail =
+            (V_collide_tri) hook_retail_ptr(swrModel_CollideRayTriangle_ADDR);
         GlobalSet g;
         g.add(&swrModel_collisionResultDist, 4);
         g.add(&swrModel_collisionHitPoint, 12);
@@ -3737,11 +3777,13 @@ namespace {
                 continue;
             float plane[4] = {nrm.x, nrm.y, nrm.z, -(nrm.x * a.x + nrm.y * a.y + nrm.z * a.z)};
             const float u = next_float(-0.2f, 1.2f), v = next_float(-0.2f, 1.2f);
-            rdVector3 target = {a.x + e1.x * u + e2.x * v * (1.0f - u), a.y + e1.y * u + e2.y * v * (1.0f - u),
+            rdVector3 target = {a.x + e1.x * u + e2.x * v * (1.0f - u),
+                                a.y + e1.y * u + e2.y * v * (1.0f - u),
                                 a.z + e1.z * u + e2.z * v * (1.0f - u)};
             rdVector3 origin = random_vec3(i + 17, -200.0f, 200.0f);
-            float ray[6] = {origin.x, origin.y, origin.z, target.x - origin.x, target.y - origin.y,
-                            target.z - origin.z};
+            float ray[6] = {
+                origin.x,           origin.y, origin.z, target.x - origin.x, target.y - origin.y,
+                target.z - origin.z};
             float ta[3] = {a.x, a.y, a.z}, tb[3] = {b.x, b.y, b.z}, tc[3] = {c.x, c.y, c.z};
             uint8_t start[512];
             swrModel_collisionResultDist = next_u32() % 4u ? 1.0e9f : next_float(0.0f, 2.0f);
@@ -3762,14 +3804,16 @@ namespace {
         report(s);
     }
 
-    using V_node_closest = void (*)(swrModel_Node *, rdMatrix44 *, int, float *, rdVector3 *, rdVector3 *, rdVector3 *);
+    using V_node_closest = void (*)(swrModel_Node *, rdMatrix44 *, int, float *, rdVector3 *,
+                                    rdVector3 *, rdVector3 *);
 
     // Mode 1 (raw vertices) only: mode 0 walks display lists through an unverified callee.
     void run_node_closest_point() {
         const char *name = "swrModel_NodeClosestPoint";
         if (!testable(name, swrModel_NodeClosestPoint_ADDR))
             return;
-        const V_node_closest retail = (V_node_closest) hook_retail_ptr(swrModel_NodeClosestPoint_ADDR);
+        const V_node_closest retail =
+            (V_node_closest) hook_retail_ptr(swrModel_NodeClosestPoint_ADDR);
         static Vtx verts[2][24];
         static swrModel_Mesh meshes[2];
         static swrModel_Mesh *mesh_ptrs[2];
@@ -3810,13 +3854,15 @@ namespace {
         report(s);
     }
 
-    using V_face_intensity = void (*)(rdLight **, rdVector3 *, int, RdFace *, rdVector3 *, rdVector3 *, float, void *);
+    using V_face_intensity = void (*)(rdLight **, rdVector3 *, int, RdFace *, rdVector3 *,
+                                      rdVector3 *, float, void *);
 
     void run_calc_face_intensity() {
         const char *name = "rdLight_CalcFaceIntensity";
         if (!testable(name, rdLight_CalcFaceIntensity_ADDR))
             return;
-        const V_face_intensity retail = (V_face_intensity) hook_retail_ptr(rdLight_CalcFaceIntensity_ADDR);
+        const V_face_intensity retail =
+            (V_face_intensity) hook_retail_ptr(rdLight_CalcFaceIntensity_ADDR);
         static rdLight lights[6];
         static rdLight *light_ptrs[6];
         Stats s;
@@ -3827,7 +3873,8 @@ namespace {
             for (int k = 0; k < n; k++) {
                 std::memset(&lights[k], 0, sizeof(rdLight));
                 lights[k].active = next_u32() % 5u != 0;
-                lights[k].type = (next_u32() % 2u) ? RD_LIGHT_TYPE_POINT : RD_LIGHT_TYPE_DIRECTIONAL;
+                lights[k].type =
+                    (next_u32() % 2u) ? RD_LIGHT_TYPE_POINT : RD_LIGHT_TYPE_DIRECTIONAL;
                 lights[k].color.x = next_float(0.0f, 2.0f);
                 lights[k].color.y = next_float(0.0f, 2.0f);
                 lights[k].color.z = next_float(0.0f, 2.0f);
@@ -3835,7 +3882,8 @@ namespace {
                 light_ptrs[k] = &lights[k];
                 poses[k] = random_vec3(i + 7 * k, -200.0f, 200.0f);
             }
-            rdVector3 verts[3] = {random_vec3(i, -100.0f, 100.0f), random_vec3(i + 1, -100.0f, 100.0f),
+            rdVector3 verts[3] = {random_vec3(i, -100.0f, 100.0f),
+                                  random_vec3(i + 1, -100.0f, 100.0f),
                                   random_vec3(i + 2, -100.0f, 100.0f)};
             int idx[3] = {(int) (next_u32() % 3u), 1, 2};
             RdFace face;
@@ -3845,7 +3893,8 @@ namespace {
             rdVector_Normalize3Acc(&normal);
             const float scalar = next_float(0.0f, 0.05f);
             rdVector4 our_out = {-1, -1, -1, -1}, ret_out = our_out;
-            rdLight_CalcFaceIntensity(light_ptrs, poses, n, &face, &normal, verts, scalar, &our_out);
+            rdLight_CalcFaceIntensity(light_ptrs, poses, n, &face, &normal, verts, scalar,
+                                      &our_out);
             retail(light_ptrs, poses, n, &face, &normal, verts, scalar, &ret_out);
             char desc[48];
             std::snprintf(desc, sizeof(desc), "case %d lights=%d", i, n);
@@ -3854,13 +3903,15 @@ namespace {
         report(s);
     }
 
-    using I_step_camera = int (*)(swrObjHang *, float *, rdVector3 *, rdVector3 *, rdVector3 *, float);
+    using I_step_camera = int (*)(swrObjHang *, float *, rdVector3 *, rdVector3 *, rdVector3 *,
+                                  float);
 
     void run_step_camera_toward() {
         const char *name = "swrObjHang_StepCameraToward";
         if (!testable(name, swrObjHang_StepCameraToward_ADDR))
             return;
-        const I_step_camera retail = (I_step_camera) hook_retail_ptr(swrObjHang_StepCameraToward_ADDR);
+        const I_step_camera retail =
+            (I_step_camera) hook_retail_ptr(swrObjHang_StepCameraToward_ADDR);
         GlobalSet g;
         g.add(&swrObjHang_inspectCameraTimer, 4);
         g.add(&swrObjHang_fadeState, 4);
@@ -3870,8 +3921,9 @@ namespace {
         g.save();
         swrObjHang *hang = (swrObjHang *) std::calloc(1, sizeof(swrObjHang));
         static const swrObjHang_STATE screens[] = {
-            swrObjHang_STATE_MAIN_MENU, swrObjHang_STATE_LOOK_AT_VEHICLE, swrObjHang_STATE_RESULTS_INTRO,
-            swrObjHang_STATE_VEHICLE_SELECT_INTRO, swrObjHang_STATE_PLANET_SELECT_INTRO, swrObjHang_STATE_LEGAL};
+            swrObjHang_STATE_MAIN_MENU,           swrObjHang_STATE_LOOK_AT_VEHICLE,
+            swrObjHang_STATE_RESULTS_INTRO,       swrObjHang_STATE_VEHICLE_SELECT_INTRO,
+            swrObjHang_STATE_PLANET_SELECT_INTRO, swrObjHang_STATE_LEGAL};
         Stats s;
         stats_init(s, name);
         for (int i = 0; i < VERIFY_ITERATIONS; i++) {
@@ -3890,12 +3942,14 @@ namespace {
             const float speed = next_float(0.1f, 3.0f);
             float our_prog = next_float(0.0f, 2000.0f), ret_prog = our_prog;
             rdVector3 our_from = from, ret_from = from;
-            const int our_r = swrObjHang_StepCameraToward(hang, &our_prog, &target, &our_from, &to, speed);
+            const int our_r =
+                swrObjHang_StepCameraToward(hang, &our_prog, &target, &our_from, &to, speed);
             g.copy_out(g.ours);
             g.copy_in(start);
             const int ret_r = retail(hang, &ret_prog, &target, &ret_from, &to, speed);
             char desc[80];
-            std::snprintf(desc, sizeof(desc), "case %d screen=%d speed=%.9g", i, (int) hang->menuScreen, speed);
+            std::snprintf(desc, sizeof(desc), "case %d screen=%d speed=%.9g", i,
+                          (int) hang->menuScreen, speed);
             record_int(s, our_r, ret_r, desc);
             record(s, our_prog, ret_prog, 0, desc);
             record_vec3(s, our_from, ret_from, 0, desc);
@@ -3934,7 +3988,8 @@ extern "C" void reimpl_verify_run(FILE *hook_log) {
             2000.0f, 0);
     run_f_f("stdMath_NormalizeAngleAcute", stdMath_NormalizeAngleAcute_ADDR,
             stdMath_NormalizeAngleAcute, -2000.0f, 2000.0f, 0);
-    run_ld_ff("stdMath_Decelerator", stdMath_Decelerator_ADDR, stdMath_Decelerator, -100.0f, 100.0f);
+    run_ld_ff("stdMath_Decelerator", stdMath_Decelerator_ADDR, stdMath_Decelerator, -100.0f,
+              100.0f);
     run_f_fi("stdMath_FlexPower", stdMath_FlexPower_ADDR, stdMath_FlexPower, -10.0f, 10.0f, 8, 0);
     run_v_pffff("stdMath_MultiplyAddClamped", stdMath_MultiplyAddClamped_ADDR,
                 stdMath_MultiplyAddClamped, -1000.0f, 1000.0f, 0);
@@ -4002,9 +4057,11 @@ extern "C" void reimpl_verify_run(FILE *hook_log) {
     // Pure integer arithmetic -> exact. isPrime trial-divides up to its argument, so keep the
     // range small enough that 20000 cases stay quick.
     std::fprintf(verify_log, "\nstdHashtbl\n");
-    run_u_si("stdHashTable_CalculateHash", stdHashTable_CalculateHash_ADDR, stdHashTable_CalculateHash);
+    run_u_si("stdHashTable_CalculateHash", stdHashTable_CalculateHash_ADDR,
+             stdHashTable_CalculateHash);
     run_i_i("stdHashTable_isPrime", stdHashTable_isPrime_ADDR, stdHashTable_isPrime, -50, 400);
-    run_i_i("stdHashTable_nextPrime", stdHashTable_nextPrime_ADDR, stdHashTable_nextPrime, -50, 400);
+    run_i_i("stdHashTable_nextPrime", stdHashTable_nextPrime_ADDR, stdHashTable_nextPrime, -50,
+            400);
 
     std::fprintf(verify_log, "\nrdMatrix\n");
     run_v_m44("rdMatrix_SetIdentity44", rdMatrix_SetIdentity44_ADDR, rdMatrix_SetIdentity44, 0);
@@ -4081,8 +4138,8 @@ extern "C" void reimpl_verify_run(FILE *hook_log) {
 
     std::fprintf(verify_log, "\nswrUtils / swrObjHang\n");
     run_rand_float();
-    run_f_ff("swrObjHang_CosineEase", swrObjHang_CosineEase_ADDR, swrObjHang_CosineEase,
-             -10.0f, 10.0f, 0);
+    run_f_ff("swrObjHang_CosineEase", swrObjHang_CosineEase_ADDR, swrObjHang_CosineEase, -10.0f,
+             10.0f, 0);
     std::fprintf(verify_log, "\nST0 callers\n");
     run_add_light();
     run_calc_face_intensity();

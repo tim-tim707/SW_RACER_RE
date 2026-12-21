@@ -37,8 +37,7 @@ void Window_AddKeyEvent(WPARAM virtual_key_code, USHORT flags, uint8_t pressed)
         return;
 
     EnterCriticalSection(&WindowsInputCritSection);
-    if (WindowsInputStackSize < 64u)
-    {
+    if (WindowsInputStackSize < 64u) {
         WindowsInputStack[WindowsInputStackSize++] = (WindowsInputItem){
             .virtualKeyCode = virtual_key_code,
             .keystrokeMessageFlags = flags,
@@ -107,10 +106,8 @@ void Window_Activate(HWND hwnd, int active, LPARAM unused, WPARAM unused2)
 // 0x00423ae0
 void Window_SetActivated(HWND hwnd, WPARAM activated)
 {
-    if (activated != 0)
-    {
-        if (Window_Active == 0)
-        {
+    if (activated != 0) {
+        if (Window_Active == 0) {
             swrDisplay_SetWindowSize();
             stdDisplay_Refresh(1);
             std3D_ClearCacheList();
@@ -141,8 +138,7 @@ void Window_Resize(HWND hwnd, WPARAM edgeOfWindow, struct tagRECT* dragRectangle
     GetClientRect(hwnd, &clientRect);
     clientRect.right = (windowRect.right - windowRect.left) - clientRect.right;
     clientRect.bottom = (windowRect.bottom - windowRect.top) - clientRect.bottom;
-    switch (edgeOfWindow)
-    {
+    switch (edgeOfWindow) {
     case 1:
     case 2:
         width = (dragRectangle->right - clientRect.right) - dragRectangle->left;
@@ -159,13 +155,11 @@ void Window_Resize(HWND hwnd, WPARAM edgeOfWindow, struct tagRECT* dragRectangle
     Windows_windowWidth = (int)hwnd * 3;
     Windows_windowHeight = (int)hwnd * 4;
     width = Windows_windowWidth;
-    if (Windows_windowWidth < 0x50)
-    {
+    if (Windows_windowWidth < 0x50) {
         width = 0x50;
     }
     height = Windows_windowHeight;
-    if (Windows_windowHeight < 0x3c)
-    {
+    if (Windows_windowHeight < 0x3c) {
         height = 0x3c;
     }
     dragRectangle->bottom = dragRectangle->top + width + clientRect.bottom;
@@ -179,8 +173,7 @@ void Window_ResizeExit(HWND unused)
     int set;
 
     set = swrDisplay_SetWindowSize();
-    if (set == 0)
-    {
+    if (set == 0) {
         swrDisplay_Resize(&swrMainDisplaySettings_g, Windows_windowWidth, Windows_windowHeight);
     }
 }
@@ -691,25 +684,19 @@ int Window_Main(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR pCmdLine, int
     iVar2 = GetSystemMetrics(0xf);
     Window_border_height = iVar2 + iVar1 * 2;
     iVar1 = Main_Startup((char*)pCmdLine);
-    if (iVar1 == 0)
-    {
+    if (iVar1 == 0) {
         return 0;
     }
-    do
-    {
-        while (msg_res = PeekMessageA(&msg, NULL, 0, 0, PM_NOREMOVE), msg_res == 0)
-        {
+    do {
+        while (msg_res = PeekMessageA(&msg, NULL, 0, 0, PM_NOREMOVE), msg_res == 0) {
             swrMain2_GuiAdvance();
         }
-        do
-        {
+        do {
             msg_res = GetMessageA(&msg, NULL, 0, 0);
-            if (msg_res == -1)
-            {
+            if (msg_res == -1) {
                 return -1;
             }
-            if (msg_res == 0)
-            {
+            if (msg_res == 0) {
                 return msg.wParam;
             }
             TranslateMessage(&msg);
@@ -754,13 +741,11 @@ int Window_CreateMainWindow(HINSTANCE hInstance, int unused, const char* window_
     // long int (__attribute__((stdcall)) *)(HWND__*, unsigned int, unsigned int, long int)
     wndClass.style = 0;
     wndClass.hIcon = LoadIconA(hInstance, "APPICON");
-    if (wndClass.hIcon == NULL)
-    {
+    if (wndClass.hIcon == NULL) {
         wndClass.hIcon = LoadIconA(NULL, IDI_APPLICATION);
     }
     wndClass.hIconSm = LoadIconA(hInstance, "APPICON");
-    if (wndClass.hIconSm == NULL)
-    {
+    if (wndClass.hIconSm == NULL) {
         wndClass.hIconSm = LoadIconA(NULL, IDI_APPLICATION);
     }
     wndClass.hCursor = LoadCursorA(NULL, IDC_ARROW);
@@ -768,13 +753,11 @@ int Window_CreateMainWindow(HINSTANCE hInstance, int unused, const char* window_
     wndClass.cbWndExtra = 0;
     wndClass.hbrBackground = (HBRUSH)GetStockObject(4);
     register_class_res = RegisterClassExA(&wndClass);
-    if (register_class_res == 0)
-    {
+    if (register_class_res == 0) {
         return 0;
     }
     hWnd = FindWindowA("wKernelJones3D", window_name);
-    if (hWnd != NULL)
-    {
+    if (hWnd != NULL) {
         exit(-1);
     }
     lpParam = NULL;
@@ -783,8 +766,7 @@ int Window_CreateMainWindow(HINSTANCE hInstance, int unused, const char* window_
     nHeight = GetSystemMetrics(SM_CYSCREEN);
     nWidth = GetSystemMetrics(SM_CXSCREEN);
     g_hWnd = CreateWindowExA(8, "wKernelJones3D", window_name, WS_VISIBLE | WS_POPUP, 0, 0, nWidth, nHeight, hWnd, hMenu, hInstance, lpParam);
-    if (g_hWnd == NULL)
-    {
+    if (g_hWnd == NULL) {
         return 0;
     }
     ShowWindow(g_hWnd, 1);
@@ -803,16 +785,12 @@ LRESULT __stdcall Window_msg_main_handler(HWND hWnd, UINT uMsg, WPARAM wParam, L
     lParam_ = lParam;
     wParam_ = wParam;
     uMsg_ = uMsg;
-    if (uMsg == 2)
-    {
+    if (uMsg == 2) {
         Main_Shutdown();
         PostQuitMessage(0);
-    }
-    else if (g_WndProc != NULL)
-    {
+    } else if (g_WndProc != NULL) {
         window_proc_res = (*g_WndProc)(hWnd, uMsg, wParam, lParam, &uMsg);
-        if (window_proc_res != 0)
-        {
+        if (window_proc_res != 0) {
             return uMsg;
         }
         goto end;

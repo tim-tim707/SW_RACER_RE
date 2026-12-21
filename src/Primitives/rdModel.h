@@ -30,6 +30,6 @@ void rdModel3_DrawHNode(rdModel3HNode* pNode);
 void rdModel3_DrawMesh(rdModel3Mesh* pMesh, rdMatrix34* pOrient, rdMatrix34* pOrient2, int numVerts2);
 int rdModel3_DrawFace(RdFace* pFace, int bIsBackFace, rdVector4* pMeshColor, float uvOffsetU, float uvOffsetV);
 
-void  rdModel3_SetFogFlags(int);
+void rdModel3_SetFogFlags(int);
 
 #endif // RDMODEL_H

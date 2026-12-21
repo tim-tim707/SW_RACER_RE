@@ -179,19 +179,7 @@ no_profile:
 void swrConfig_BuildReservedSettingsMenu(swrUI_unk* page)
 {
     static char* const keyLines[] = {
-        "/MONDOTEXT_H_0326/~sCAPSLOCK       Cycle Map Indicator",
-        "/MONDOTEXT_H_0327/~sF1             Camera View 1",
-        "/MONDOTEXT_H_0328/~sF2             Camera View 2",
-        "/MONDOTEXT_H_0329/~sF3             Camera View 3",
-        "/MONDOTEXT_H_0330/~sF4             Camera View 4",
-        "/MONDOTEXT_H_0331/~sF5             Cyle Taunts and Send",
-        "/MONDOTEXT_H_0332/~sF6             Random Taunt and Send",
-        "/MONDOTEXT_H_0333/~sF7             Enable Chat Prompt",
-        "/MONDOTEXT_H_0335/~sF12            Save Screenshot",
-        "/MONDOTEXT_H_0336/~sCTRL-F         Toggle Force Feedback On/Off",
-        "/MONDOTEXT_H_0337/~sCTRL-J         Toggle Joystick On/Off",
-        "/MONDOTEXT_H_0338/~sCTRL-M         Toggle Mouse On/Off",
-        "/MONDOTEXT_H_0522/Net play: Press CTRL-Q to quit race.",
+        "/MONDOTEXT_H_0326/~sCAPSLOCK       Cycle Map Indicator", "/MONDOTEXT_H_0327/~sF1             Camera View 1", "/MONDOTEXT_H_0328/~sF2             Camera View 2", "/MONDOTEXT_H_0329/~sF3             Camera View 3", "/MONDOTEXT_H_0330/~sF4             Camera View 4", "/MONDOTEXT_H_0331/~sF5             Cyle Taunts and Send", "/MONDOTEXT_H_0332/~sF6             Random Taunt and Send", "/MONDOTEXT_H_0333/~sF7             Enable Chat Prompt", "/MONDOTEXT_H_0335/~sF12            Save Screenshot", "/MONDOTEXT_H_0336/~sCTRL-F         Toggle Force Feedback On/Off", "/MONDOTEXT_H_0337/~sCTRL-J         Toggle Joystick On/Off", "/MONDOTEXT_H_0338/~sCTRL-M         Toggle Mouse On/Off", "/MONDOTEXT_H_0522/Net play: Press CTRL-Q to quit race.",
     };
     swrUI_unk* element;
     char title[256];
@@ -825,58 +813,49 @@ int swrRace_InRace_EscMenu(int textIndex, char* textBuffer, char* unk, int* c, f
 // 0x0042a9f0
 void swrRace_DebugSetGameValue(int id, float value)
 {
-    switch (id)
-    {
+    switch (id) {
     case 0:
         stdMath_AddScaledValueAndClamp_i32(&swrRace_DebugLevel, value, 1.0, 0, 6);
         return;
     case 1:
-        if ((swrRace_DebugFlag & 4U) != 0)
-        {
+        if ((swrRace_DebugFlag & 4U) != 0) {
             swrRace_IsInvincible = (unsigned int)(swrRace_IsInvincible == 0);
             return;
         }
         break;
     case 2:
-        if ((swrRace_DebugFlag & 8U) != 0)
-        {
+        if ((swrRace_DebugFlag & 8U) != 0) {
             stdMath_MultiplyAddClamped((float*)&swrRace_AILevel, value, 0.001, 0.2, 2.0);
             return;
         }
         break;
     case 3:
-        if ((swrRace_DebugFlag & 8U) != 0)
-        {
+        if ((swrRace_DebugFlag & 8U) != 0) {
             stdMath_MultiplyAddClamped(&ai_spread, value, 0.5, 2.0, 200.0);
             return;
         }
         break;
     case 4:
-        if ((swrRace_DebugFlag & 8U) != 0)
-        {
+        if ((swrRace_DebugFlag & 8U) != 0) {
             stdMath_MultiplyAddClamped(&swrRace_DeathSpeedMin, value, 1.0, 20.0, 1000.0);
             return;
         }
         break;
     case 5:
-        if ((swrRace_DebugFlag & 8U) != 0)
-        {
+        if ((swrRace_DebugFlag & 8U) != 0) {
             stdMath_MultiplyAddClamped(&swrRace_DeathSpeedDrop, value, 1.0, 20.0, 500.0);
             return;
         }
         break;
     case 6:
-        if ((swrRace_DebugFlag & 0x10U) != 0)
-        {
+        if ((swrRace_DebugFlag & 0x10U) != 0) {
             debug_showSplineMarkers = (unsigned int)(debug_showSplineMarkers == 0);
             return;
         }
         break;
     case 7:
-        if ((swrRace_DebugFlag & 0x20U) != 0)
-        {
-            if ((GameSettingFlags & 0x4000) != 0)
-            {
+        if ((swrRace_DebugFlag & 0x20U) != 0) {
+            if ((GameSettingFlags & 0x4000) != 0) {
                 GameSettingFlags = GameSettingFlags & 0xffffbfff;
                 return;
             }
@@ -3569,7 +3548,7 @@ float swrRace_RaycastModel(swrModel_Node* model, float* ray, rdVector3* outHit, 
     if (model == NULL) {
         swrModel_collisionResultDist = -1.0;
     } else {
-        swrModel_collisionResultDist = ray[6] + 200.0f;// closest-hit accumulator, init past maxDist
+        swrModel_collisionResultDist = ray[6] + 200.0f; // closest-hit accumulator, init past maxDist
         swrModel_collisionResultNode = NULL;
         swrModel_collisionRayMaxDist = ray[6];
         swrModel_collisionRayDir.x = ray[3];
@@ -3584,7 +3563,7 @@ float swrRace_RaycastModel(swrModel_Node* model, float* ray, rdVector3* outHit, 
         swrModel_collisionUnkE70 = 0;
         swrModel_collisionUnk250 = 0;
         rdMatrixStack44_Init();
-        swrModel_CollideNodeRecursiveRay((swrModel_NodeTransformed*) model, ray, 0);
+        swrModel_CollideNodeRecursiveRay((swrModel_NodeTransformed*)model, ray, 0);
         if (swrModel_collisionResultDist <= ray[6]) {
             outHit->x = swrModel_collisionHitPoint.x;
             outHit->y = swrModel_collisionHitPoint.y;
@@ -3658,8 +3637,7 @@ RETAIL_FP void swrRace_ApplyUpgradesToStats(PodHandlingData* pActiveStats, PodHa
     memcpy(pActiveStats, pBaseStats, 0x3Cu);
 
     i = 0;
-    do
-    {
+    do {
         swrRace_CalculateUpgradedStat(pActiveStats, i, (int)pUpgradeLevels[i], (float)(unsigned int)(uint8_t)(pUpgradeLevels + i)[(int)pUpgradeHealths - (int)pUpgradeLevels] * (float)0.003921569f);
         i = i + 1;
     } while (i < 7);
@@ -3671,479 +3649,373 @@ RETAIL_FP void swrRace_CalculateUpgradedStat(PodHandlingData* podHandlingData, i
     // Retail tests the unrounded sum against the upper bound, then the stored float against the lower.
     long double tmp;
 
-    switch (upgradeCategory)
-    {
+    switch (upgradeCategory) {
     case 0:
-        if (upgradeLevel == 1)
-        {
+        if (upgradeLevel == 1) {
             tmp = upgradeHealth * (float)0.05f + podHandlingData->antiSkid;
             podHandlingData->antiSkid = tmp;
-            if (1.0f < tmp)
-            {
+            if (1.0f < tmp) {
                 podHandlingData->antiSkid = 1.0f;
             }
-            if (podHandlingData->antiSkid < (float)0.01f)
-            {
+            if (podHandlingData->antiSkid < (float)0.01f) {
                 podHandlingData->antiSkid = (float)0.01f;
             }
         }
-        if (upgradeLevel == 2)
-        {
+        if (upgradeLevel == 2) {
             tmp = upgradeHealth * (float)0.1f + podHandlingData->antiSkid;
             podHandlingData->antiSkid = tmp;
-            if (1.0f < tmp)
-            {
+            if (1.0f < tmp) {
                 podHandlingData->antiSkid = 1.0f;
             }
-            if (podHandlingData->antiSkid < (float)0.01f)
-            {
+            if (podHandlingData->antiSkid < (float)0.01f) {
                 podHandlingData->antiSkid = (float)0.01f;
             }
         }
-        if (upgradeLevel == 3)
-        {
+        if (upgradeLevel == 3) {
             tmp = upgradeHealth * (float)0.15f + podHandlingData->antiSkid;
             podHandlingData->antiSkid = tmp;
-            if (1.0f < tmp)
-            {
+            if (1.0f < tmp) {
                 podHandlingData->antiSkid = 1.0f;
             }
-            if (podHandlingData->antiSkid < (float)0.01f)
-            {
+            if (podHandlingData->antiSkid < (float)0.01f) {
                 podHandlingData->antiSkid = (float)0.01f;
             }
         }
-        if (upgradeLevel == 4)
-        {
+        if (upgradeLevel == 4) {
             tmp = upgradeHealth * (float)0.2f + podHandlingData->antiSkid;
             podHandlingData->antiSkid = tmp;
-            if (1.0f < tmp)
-            {
+            if (1.0f < tmp) {
                 podHandlingData->antiSkid = 1.0f;
             }
-            if (podHandlingData->antiSkid < (float)0.01f)
-            {
+            if (podHandlingData->antiSkid < (float)0.01f) {
                 podHandlingData->antiSkid = (float)0.01f;
             }
         }
-        if (upgradeLevel == 5)
-        {
+        if (upgradeLevel == 5) {
             tmp = upgradeHealth * 0.25f + podHandlingData->antiSkid;
             podHandlingData->antiSkid = tmp;
-            if (1.0f < tmp)
-            {
+            if (1.0f < tmp) {
                 podHandlingData->antiSkid = 1.0f;
             }
-            if (podHandlingData->antiSkid < (float)0.01f)
-            {
+            if (podHandlingData->antiSkid < (float)0.01f) {
                 podHandlingData->antiSkid = (float)0.01f;
                 return;
             }
         }
         break;
     case 1:
-        if (upgradeLevel == 1)
-        {
+        if (upgradeLevel == 1) {
             tmp = upgradeHealth * 116.0f + podHandlingData->turnResponse;
             podHandlingData->turnResponse = tmp;
-            if (1000.0f < tmp)
-            {
+            if (1000.0f < tmp) {
                 podHandlingData->turnResponse = 1000.0f;
             }
-            if (podHandlingData->turnResponse < 50.0f)
-            {
+            if (podHandlingData->turnResponse < 50.0f) {
                 podHandlingData->turnResponse = 50.0f;
             }
         }
-        if (upgradeLevel == 2)
-        {
+        if (upgradeLevel == 2) {
             tmp = upgradeHealth * 232.0f + podHandlingData->turnResponse;
             podHandlingData->turnResponse = tmp;
-            if (1000.0f < tmp)
-            {
+            if (1000.0f < tmp) {
                 podHandlingData->turnResponse = 1000.0f;
             }
-            if (podHandlingData->turnResponse < 50.0f)
-            {
+            if (podHandlingData->turnResponse < 50.0f) {
                 podHandlingData->turnResponse = 50.0f;
             }
         }
-        if (upgradeLevel == 3)
-        {
+        if (upgradeLevel == 3) {
             tmp = upgradeHealth * 348.0f + podHandlingData->turnResponse;
             podHandlingData->turnResponse = tmp;
-            if (1000.0f < tmp)
-            {
+            if (1000.0f < tmp) {
                 podHandlingData->turnResponse = 1000.0f;
             }
-            if (podHandlingData->turnResponse < 50.0f)
-            {
+            if (podHandlingData->turnResponse < 50.0f) {
                 podHandlingData->turnResponse = 50.0f;
             }
         }
-        if (upgradeLevel == 4)
-        {
+        if (upgradeLevel == 4) {
             tmp = upgradeHealth * 464.0f + podHandlingData->turnResponse;
             podHandlingData->turnResponse = tmp;
-            if (1000.0f < tmp)
-            {
+            if (1000.0f < tmp) {
                 podHandlingData->turnResponse = 1000.0f;
             }
-            if (podHandlingData->turnResponse < 50.0f)
-            {
+            if (podHandlingData->turnResponse < 50.0f) {
                 podHandlingData->turnResponse = 50.0f;
             }
         }
-        if (upgradeLevel == 5)
-        {
+        if (upgradeLevel == 5) {
             tmp = upgradeHealth * 578.0f + podHandlingData->turnResponse;
             podHandlingData->turnResponse = tmp;
-            if (1000.0f < tmp)
-            {
+            if (1000.0f < tmp) {
                 podHandlingData->turnResponse = 1000.0f;
             }
-            if (podHandlingData->turnResponse < 50.0f)
-            {
+            if (podHandlingData->turnResponse < 50.0f) {
                 podHandlingData->turnResponse = 50.0f;
                 return;
             }
         }
         break;
     case 2:
-        if (upgradeLevel == 1)
-        {
+        if (upgradeLevel == 1) {
             tmp = ((1.0f - upgradeHealth) * (float)0.13999999f - -(float)0.86f) * podHandlingData->acceleration;
             podHandlingData->acceleration = tmp;
-            if (5.0f < tmp)
-            {
+            if (5.0f < tmp) {
                 podHandlingData->acceleration = 5.0f;
             }
-            if (podHandlingData->acceleration < (float)0.1f)
-            {
+            if (podHandlingData->acceleration < (float)0.1f) {
                 podHandlingData->acceleration = (float)0.1f;
             }
         }
-        if (upgradeLevel == 2)
-        {
+        if (upgradeLevel == 2) {
             tmp = ((1.0f - upgradeHealth) * (float)0.27999997f - -(float)0.72f) * podHandlingData->acceleration;
             podHandlingData->acceleration = tmp;
-            if (5.0f < tmp)
-            {
+            if (5.0f < tmp) {
                 podHandlingData->acceleration = 5.0f;
             }
-            if (podHandlingData->acceleration < (float)0.1f)
-            {
+            if (podHandlingData->acceleration < (float)0.1f) {
                 podHandlingData->acceleration = (float)0.1f;
             }
         }
-        if (upgradeLevel == 3)
-        {
+        if (upgradeLevel == 3) {
             tmp = ((1.0f - upgradeHealth) * (float)0.42000002f - -(float)0.58f) * podHandlingData->acceleration;
             podHandlingData->acceleration = tmp;
-            if (5.0f < tmp)
-            {
+            if (5.0f < tmp) {
                 podHandlingData->acceleration = 5.0f;
             }
-            if (podHandlingData->acceleration < (float)0.1f)
-            {
+            if (podHandlingData->acceleration < (float)0.1f) {
                 podHandlingData->acceleration = (float)0.1f;
             }
         }
-        if (upgradeLevel == 4)
-        {
+        if (upgradeLevel == 4) {
             tmp = ((1.0f - upgradeHealth) * (float)0.56f - -(float)0.44f) * podHandlingData->acceleration;
             podHandlingData->acceleration = tmp;
-            if (5.0f < tmp)
-            {
+            if (5.0f < tmp) {
                 podHandlingData->acceleration = 5.0f;
             }
-            if (podHandlingData->acceleration < (float)0.1f)
-            {
+            if (podHandlingData->acceleration < (float)0.1f) {
                 podHandlingData->acceleration = (float)0.1f;
             }
         }
-        if (upgradeLevel == 5)
-        {
+        if (upgradeLevel == 5) {
             tmp = ((1.0f - upgradeHealth) * (float)0.7f - -(float)0.3f) * podHandlingData->acceleration;
             podHandlingData->acceleration = tmp;
-            if (5.0f < tmp)
-            {
+            if (5.0f < tmp) {
                 podHandlingData->acceleration = 5.0f;
             }
-            if (podHandlingData->acceleration < (float)0.1f)
-            {
+            if (podHandlingData->acceleration < (float)0.1f) {
                 podHandlingData->acceleration = (float)0.1f;
                 return;
             }
         }
         break;
     case 3:
-        if (upgradeLevel == 1)
-        {
+        if (upgradeLevel == 1) {
             tmp = upgradeHealth * 40.0f + podHandlingData->maxSpeed;
             podHandlingData->maxSpeed = tmp;
-            if (650.0f < tmp)
-            {
+            if (650.0f < tmp) {
                 podHandlingData->maxSpeed = 650.0f;
             }
-            if (podHandlingData->maxSpeed < 450.0f)
-            {
+            if (podHandlingData->maxSpeed < 450.0f) {
                 podHandlingData->maxSpeed = 450.0f;
             }
         }
-        if (upgradeLevel == 2)
-        {
+        if (upgradeLevel == 2) {
             tmp = upgradeHealth * 80.0f + podHandlingData->maxSpeed;
             podHandlingData->maxSpeed = tmp;
-            if (650.0f < tmp)
-            {
+            if (650.0f < tmp) {
                 podHandlingData->maxSpeed = 650.0f;
             }
-            if (podHandlingData->maxSpeed < 450.0f)
-            {
+            if (podHandlingData->maxSpeed < 450.0f) {
                 podHandlingData->maxSpeed = 450.0f;
             }
         }
-        if (upgradeLevel == 3)
-        {
+        if (upgradeLevel == 3) {
             tmp = upgradeHealth * 120.0f + podHandlingData->maxSpeed;
             podHandlingData->maxSpeed = tmp;
-            if (650.0f < tmp)
-            {
+            if (650.0f < tmp) {
                 podHandlingData->maxSpeed = 650.0f;
             }
-            if (podHandlingData->maxSpeed < 450.0f)
-            {
+            if (podHandlingData->maxSpeed < 450.0f) {
                 podHandlingData->maxSpeed = 450.0f;
             }
         }
-        if (upgradeLevel == 4)
-        {
+        if (upgradeLevel == 4) {
             tmp = upgradeHealth * 160.0f + podHandlingData->maxSpeed;
             podHandlingData->maxSpeed = tmp;
-            if (650.0f < tmp)
-            {
+            if (650.0f < tmp) {
                 podHandlingData->maxSpeed = 650.0f;
             }
-            if (podHandlingData->maxSpeed < 450.0f)
-            {
+            if (podHandlingData->maxSpeed < 450.0f) {
                 podHandlingData->maxSpeed = 450.0f;
             }
         }
-        if (upgradeLevel == 5)
-        {
+        if (upgradeLevel == 5) {
             tmp = upgradeHealth * 200.0f + podHandlingData->maxSpeed;
             podHandlingData->maxSpeed = tmp;
-            if (650.0f < tmp)
-            {
+            if (650.0f < tmp) {
                 podHandlingData->maxSpeed = 650.0f;
             }
-            if (podHandlingData->maxSpeed < 450.0f)
-            {
+            if (podHandlingData->maxSpeed < 450.0f) {
                 podHandlingData->maxSpeed = 450.0f;
                 return;
             }
         }
         break;
     case 4:
-        if (upgradeLevel == 1)
-        {
+        if (upgradeLevel == 1) {
             tmp = ((1.0f - upgradeHealth) * (float)0.07999998f - -(float)0.92f) * podHandlingData->airBrakeInv;
             podHandlingData->airBrakeInv = tmp;
-            if (1000.0f < tmp)
-            {
+            if (1000.0f < tmp) {
                 podHandlingData->airBrakeInv = 1000.0f;
             }
-            if (podHandlingData->airBrakeInv < 1.0f)
-            {
+            if (podHandlingData->airBrakeInv < 1.0f) {
                 podHandlingData->airBrakeInv = 1.0f;
             }
         }
-        if (upgradeLevel == 2)
-        {
+        if (upgradeLevel == 2) {
             tmp = ((1.0f - upgradeHealth) * (float)0.17000002f - -(float)0.83f) * podHandlingData->airBrakeInv;
             podHandlingData->airBrakeInv = tmp;
-            if (1000.0f < tmp)
-            {
+            if (1000.0f < tmp) {
                 podHandlingData->airBrakeInv = 1000.0f;
             }
-            if (podHandlingData->airBrakeInv < 1.0f)
-            {
+            if (podHandlingData->airBrakeInv < 1.0f) {
                 podHandlingData->airBrakeInv = 1.0f;
             }
         }
-        if (upgradeLevel == 3)
-        {
+        if (upgradeLevel == 3) {
             tmp = ((1.0f - upgradeHealth) * (float)0.26f - -(float)0.74f) * podHandlingData->airBrakeInv;
             podHandlingData->airBrakeInv = tmp;
-            if (1000.0f < tmp)
-            {
+            if (1000.0f < tmp) {
                 podHandlingData->airBrakeInv = 1000.0f;
             }
-            if (podHandlingData->airBrakeInv < 1.0f)
-            {
+            if (podHandlingData->airBrakeInv < 1.0f) {
                 podHandlingData->airBrakeInv = 1.0f;
             }
         }
-        if (upgradeLevel == 4)
-        {
+        if (upgradeLevel == 4) {
             tmp = ((1.0f - upgradeHealth) * (float)0.35000002f - -(float)0.65f) * podHandlingData->airBrakeInv;
             podHandlingData->airBrakeInv = tmp;
-            if (1000.0f < tmp)
-            {
+            if (1000.0f < tmp) {
                 podHandlingData->airBrakeInv = 1000.0f;
             }
-            if (podHandlingData->airBrakeInv < 1.0f)
-            {
+            if (podHandlingData->airBrakeInv < 1.0f) {
                 podHandlingData->airBrakeInv = 1.0f;
             }
         }
-        if (upgradeLevel == 5)
-        {
+        if (upgradeLevel == 5) {
             tmp = ((1.0f - upgradeHealth) * (float)0.44f - -(float)0.56f) * podHandlingData->airBrakeInv;
             podHandlingData->airBrakeInv = tmp;
-            if (1000.0f < tmp)
-            {
+            if (1000.0f < tmp) {
                 podHandlingData->airBrakeInv = 1000.0f;
             }
-            if (podHandlingData->airBrakeInv < 1.0f)
-            {
+            if (podHandlingData->airBrakeInv < 1.0f) {
                 podHandlingData->airBrakeInv = 1.0f;
                 return;
             }
         }
         break;
     case 5:
-        if (upgradeLevel == 1)
-        {
+        if (upgradeLevel == 1) {
             tmp = upgradeHealth * (float)1.6f + podHandlingData->coolRate;
             podHandlingData->coolRate = tmp;
-            if (20.0f < tmp)
-            {
+            if (20.0f < tmp) {
                 podHandlingData->coolRate = 20.0f;
             }
-            if (podHandlingData->coolRate < 1.0f)
-            {
+            if (podHandlingData->coolRate < 1.0f) {
                 podHandlingData->coolRate = 1.0f;
             }
         }
-        if (upgradeLevel == 2)
-        {
+        if (upgradeLevel == 2) {
             tmp = upgradeHealth * (float)3.2f + podHandlingData->coolRate;
             podHandlingData->coolRate = tmp;
-            if (20.0f < tmp)
-            {
+            if (20.0f < tmp) {
                 podHandlingData->coolRate = 20.0f;
             }
-            if (podHandlingData->coolRate < 1.0f)
-            {
+            if (podHandlingData->coolRate < 1.0f) {
                 podHandlingData->coolRate = 1.0f;
             }
         }
-        if (upgradeLevel == 3)
-        {
+        if (upgradeLevel == 3) {
             tmp = upgradeHealth * (float)4.8f + podHandlingData->coolRate;
             podHandlingData->coolRate = tmp;
-            if (20.0f < tmp)
-            {
+            if (20.0f < tmp) {
                 podHandlingData->coolRate = 20.0f;
             }
-            if (podHandlingData->coolRate < 1.0f)
-            {
+            if (podHandlingData->coolRate < 1.0f) {
                 podHandlingData->coolRate = 1.0f;
             }
         }
-        if (upgradeLevel == 4)
-        {
+        if (upgradeLevel == 4) {
             tmp = upgradeHealth * (float)6.4f + podHandlingData->coolRate;
             podHandlingData->coolRate = tmp;
-            if (20.0f < tmp)
-            {
+            if (20.0f < tmp) {
                 podHandlingData->coolRate = 20.0f;
             }
-            if (podHandlingData->coolRate < 1.0f)
-            {
+            if (podHandlingData->coolRate < 1.0f) {
                 podHandlingData->coolRate = 1.0f;
             }
         }
-        if (upgradeLevel == 5)
-        {
+        if (upgradeLevel == 5) {
             tmp = upgradeHealth * 8.0f + podHandlingData->coolRate;
             podHandlingData->coolRate = tmp;
-            if (20.0f < tmp)
-            {
+            if (20.0f < tmp) {
                 podHandlingData->coolRate = 20.0f;
             }
-            if (podHandlingData->coolRate < 1.0f)
-            {
+            if (podHandlingData->coolRate < 1.0f) {
                 podHandlingData->coolRate = 1.0f;
                 return;
             }
         }
         break;
     case 6:
-        if (upgradeLevel == 1)
-        {
+        if (upgradeLevel == 1) {
             tmp = upgradeHealth * (float)0.1f + podHandlingData->repairRate;
             podHandlingData->repairRate = tmp;
-            if (1.0f < tmp)
-            {
+            if (1.0f < tmp) {
                 podHandlingData->repairRate = 1.0f;
             }
-            if (podHandlingData->repairRate < 0.0f)
-            {
+            if (podHandlingData->repairRate < 0.0f) {
                 podHandlingData->repairRate = 0.0f;
             }
         }
-        if (upgradeLevel == 2)
-        {
+        if (upgradeLevel == 2) {
             tmp = upgradeHealth * (float)0.2f + podHandlingData->repairRate;
             podHandlingData->repairRate = tmp;
-            if (1.0f < tmp)
-            {
+            if (1.0f < tmp) {
                 podHandlingData->repairRate = 1.0f;
             }
-            if (podHandlingData->repairRate < 0.0f)
-            {
+            if (podHandlingData->repairRate < 0.0f) {
                 podHandlingData->repairRate = 0.0f;
             }
         }
-        if (upgradeLevel == 3)
-        {
+        if (upgradeLevel == 3) {
             tmp = upgradeHealth * (float)0.3f + podHandlingData->repairRate;
             podHandlingData->repairRate = tmp;
-            if (1.0f < tmp)
-            {
+            if (1.0f < tmp) {
                 podHandlingData->repairRate = 1.0f;
             }
-            if (podHandlingData->repairRate < 0.0f)
-            {
+            if (podHandlingData->repairRate < 0.0f) {
                 podHandlingData->repairRate = 0.0f;
             }
         }
-        if (upgradeLevel == 4)
-        {
+        if (upgradeLevel == 4) {
             tmp = upgradeHealth * (float)0.4f + podHandlingData->repairRate;
             podHandlingData->repairRate = tmp;
-            if (1.0f < tmp)
-            {
+            if (1.0f < tmp) {
                 podHandlingData->repairRate = 1.0f;
             }
-            if (podHandlingData->repairRate < 0.0f)
-            {
+            if (podHandlingData->repairRate < 0.0f) {
                 podHandlingData->repairRate = 0.0f;
             }
         }
-        if (upgradeLevel == 5)
-        {
+        if (upgradeLevel == 5) {
             tmp = upgradeHealth * (float)0.45f + podHandlingData->repairRate;
             podHandlingData->repairRate = tmp;
-            if (1.0f < tmp)
-            {
+            if (1.0f < tmp) {
                 podHandlingData->repairRate = 1.0f;
             }
-            if (podHandlingData->repairRate < 0.0f)
-            {
+            if (podHandlingData->repairRate < 0.0f) {
                 podHandlingData->repairRate = 0.0f;
             }
         }
@@ -4197,12 +4069,10 @@ RETAIL_FP void swrRace_SetAngleFromTurnRate(float* out_tilt, float cur_turnrate,
     long double tilt;
 
     tilt = -(cur_turnrate / max_turnrate) * max_angle;
-    if (80.0f < tilt)
-    {
+    if (80.0f < tilt) {
         tilt = 80.0f;
     }
-    if (tilt < -80.0f)
-    {
+    if (tilt < -80.0f) {
         tilt = -80.0f;
     }
     *out_tilt = *out_tilt - (tilt - *out_tilt) * swrRace_deltaTimeSecs * -5.0;
@@ -4215,8 +4085,8 @@ void swrRace_GetEngineNodeOffsetPos(void** nodePair, rdVector3* outPos)
         rdVector_Set3(outPos, 0.0f, 0.0f, 0.0f);
         return;
     }
-    swrModel_NodeTransformed* node = (swrModel_NodeTransformed*) nodePair[0];
-    swrModel_NodeTransformed* offsetNode = (swrModel_NodeTransformed*) nodePair[1];
+    swrModel_NodeTransformed* node = (swrModel_NodeTransformed*)nodePair[0];
+    swrModel_NodeTransformed* offsetNode = (swrModel_NodeTransformed*)nodePair[1];
     if (node == NULL) {
         rdVector_Set3(outPos, 0.0f, 0.0f, 0.0f);
         return;
@@ -4230,7 +4100,7 @@ void swrRace_GetEngineNodeOffsetPos(void** nodePair, rdVector3* outPos)
         rdMatrix44 offsetMat;
         swrModel_NodeGetTransform(offsetNode, &offsetMat);
         // offset the node position along the node's own second axis by the offset node's height
-        rdVector_Scale3Add3(outPos, outPos, offsetMat.vD.y, (rdVector3*) &nodeMat.vB);
+        rdVector_Scale3Add3(outPos, outPos, offsetMat.vD.y, (rdVector3*)&nodeMat.vB);
     }
 }
 
@@ -4268,8 +4138,8 @@ void swrRace_SetEngineNodeTranslation(void** nodePair, rdVector3* pos)
 {
     if (nodePair == NULL)
         return;
-    swrModel_NodeTransformed* node = (swrModel_NodeTransformed*) nodePair[0];
-    swrModel_NodeTransformed* offsetNode = (swrModel_NodeTransformed*) nodePair[1];
+    swrModel_NodeTransformed* node = (swrModel_NodeTransformed*)nodePair[0];
+    swrModel_NodeTransformed* offsetNode = (swrModel_NodeTransformed*)nodePair[1];
     if (node == NULL)
         return;
 
@@ -4277,7 +4147,7 @@ void swrRace_SetEngineNodeTranslation(void** nodePair, rdVector3* pos)
     swrModel_NodeGetTransform(node, &nodeMat);
     rdMatrix44 out;
     rdMatrix_Copy44(&out, &nodeMat);
-    rdVector_Copy3((rdVector3*) &out.vD, pos);
+    rdVector_Copy3((rdVector3*)&out.vD, pos);
     if (offsetNode == NULL) {
         swrModel_NodeSetTransform(node, &out);
         return;
@@ -4285,7 +4155,7 @@ void swrRace_SetEngineNodeTranslation(void** nodePair, rdVector3* pos)
     rdMatrix44 offsetMat;
     swrModel_NodeGetTransform(offsetNode, &offsetMat);
     // remove the engine-height offset applied by swrRace_GetEngineNodeOffsetPos
-    rdVector_Scale3Add3((rdVector3*) &out.vD, (rdVector3*) &out.vD, -offsetMat.vD.y, (rdVector3*) &out.vB);
+    rdVector_Scale3Add3((rdVector3*)&out.vD, (rdVector3*)&out.vD, -offsetMat.vD.y, (rdVector3*)&out.vB);
     swrModel_NodeSetTransform(node, &out);
 }
 
@@ -4567,7 +4437,7 @@ RETAIL_FP void swrRace_InRaceTimer(swrScore* score, swrObjJdge* jdge)
     float speed;
     float lastLapTime;
     float fade;
-    long double flicker;// truncated straight from ST in retail
+    long double flicker; // truncated straight from ST in retail
     int numLocal;
     int isPlayer2;
     int dialY;
@@ -4655,7 +4525,7 @@ RETAIL_FP void swrRace_InRaceTimer(swrScore* score, swrObjJdge* jdge)
             if (lap + 1 == jdge->num_laps) {
                 if (numLocalPlayers < 2) {
                     // FINAL LAP banner, fading in over the second half of the popup window
-                    long double bannerFade = (fade - 0.5f) * 2.0f;// unrounded in retail
+                    long double bannerFade = (fade - 0.5f) * 2.0f; // unrounded in retail
                     if (0.0f < bannerFade) {
                         alpha = (int)(bannerFade * 255.0f) * 4;
                         if (255 < alpha)
@@ -5369,8 +5239,7 @@ RETAIL_FP void swrRace_Repair(swrRace* player)
             float healRate = (player->engineHealthMin[i] * SWR_CTL_HALF - player->engineHealthMin[i]) * player->podStats.repairRate * SWR_CTL_HALF;
             player->engineHealth[i] = swrRace_deltaTimeSecs * healRate + player->engineHealth[i];
         }
-        if ((player->engineStatus[i] & swrRace_ENGINESTATUS_EXTINGUISHING) &&
-            (long double)swrUtils_Rand() * (float)SWR_CTL_RAND_NORM < (double)SWR_REPAIR_EXTINGUISH_CHANCE) {
+        if ((player->engineStatus[i] & swrRace_ENGINESTATUS_EXTINGUISHING) && (long double)swrUtils_Rand() * (float)SWR_CTL_RAND_NORM < (double)SWR_REPAIR_EXTINGUISH_CHANCE) {
             player->engineStatus[i] &= ~swrRace_ENGINESTATUS_ON_FIRE;
         }
     }
@@ -5382,8 +5251,7 @@ RETAIL_FP void swrRace_Repair(swrRace* player)
             swrControl_StopForceEffect(swrForceEffect_REPAIR);
         }
         if (repairing) {
-            if ((long double)swrUtils_Rand() * (float)SWR_CTL_RAND_NORM < (float)SWR_REPAIR_VOICE_CHANCE &&
-                swrSound_TestSfxFlag((char)player->score_ptr->sfxChannel, swrSound_SFXFLAG_REPAIRING) == 0) {
+            if ((long double)swrUtils_Rand() * (float)SWR_CTL_RAND_NORM < (float)SWR_REPAIR_VOICE_CHANCE && swrSound_TestSfxFlag((char)player->score_ptr->sfxChannel, swrSound_SFXFLAG_REPAIRING) == 0) {
                 swrSound_PlayRandomSfx(1, *player->score_ptr->pilotId, 10, 10, 10, 10, 10, (rdVector3*)&player->transform.vD);
                 swrSound_SetSfxFlag((char)player->score_ptr->sfxChannel, swrSound_SFXFLAG_REPAIRING);
             }
@@ -5632,25 +5500,20 @@ void swrRace_Tilt(swrRace* player, float b)
         b = 0.0f;
 
     // Ease tiltManualMult toward the target at 3.2/sec, snapping on overshoot.
-    if (b <= player->tiltManualMult)
-    {
-        if (b < player->tiltManualMult)
-        {
+    if (b <= player->tiltManualMult) {
+        if (b < player->tiltManualMult) {
             player->tiltManualMult -= swrRace_deltaTimeSecs * 3.2f;
             if (player->tiltManualMult < b)
                 player->tiltManualMult = b;
         }
-    }
-    else
-    {
+    } else {
         player->tiltManualMult += swrRace_deltaTimeSecs * 3.2f;
         if (b < player->tiltManualMult)
             player->tiltManualMult = b;
     }
 
     // Near neutral, damp the residual so the pod settles level.
-    if (b == 0.0f)
-    {
+    if (b == 0.0f) {
         float mag = (player->tiltManualMult < 0.0f) ? -player->tiltManualMult : player->tiltManualMult;
         if (mag < 0.1)
             player->tiltManualMult *= 0.5;
@@ -5669,7 +5532,7 @@ void swrRace_Tilt(swrRace* player, float b)
 // 0x0046b670
 RETAIL_FP void swrRace_AI(int player)
 {
-    swrRace* p = (swrRace*) player;
+    swrRace* p = (swrRace*)player;
 
     // Start from the track/difficulty-wide base level.
     p->aiSpeedTarget = swrRace_AILevel;
@@ -5696,14 +5559,14 @@ RETAIL_FP void swrRace_AI(int player)
             // 1.06x while leading, 1.4x when local player 1 is far ahead (catch back
             // up to the player), 1.1x otherwise (pull ahead of the player).
             p->aiPaceOffsetTarget = 0.0f;
-            if ((short) p->score_ptr->results_P1_Position == 1) {
+            if ((short)p->score_ptr->results_P1_Position == 1) {
                 p->aiSpeedTarget *= (float)1.06f;
             } else if (spreadBand * 3.0f < p->gapToLocalPlayer1) {
                 p->aiSpeedTarget *= (float)1.4f;
             } else {
                 p->aiSpeedTarget *= (float)1.1f;
             }
-        } else if ((short) p->score_ptr->results_P1_Position == 1) {
+        } else if ((short)p->score_ptr->results_P1_Position == 1) {
             // Leading the race: cruise at the base level.
             p->aiPaceOffsetTarget = 0.0f;
         } else {
@@ -5713,9 +5576,9 @@ RETAIL_FP void swrRace_AI(int player)
             p->aiDecisionTimer = timer;
             if (timer < 0.0f) {
                 // rand() * 2^-31 gives [0,1); next reroll in ~8..18 seconds.
-                p->aiDecisionTimer = (long double) swrUtils_Rand() * (float) SWR_CTL_RAND_NORM * 10.0f + 8.0f;
+                p->aiDecisionTimer = (long double)swrUtils_Rand() * (float)SWR_CTL_RAND_NORM * 10.0f + 8.0f;
 
-                long double r = (long double) swrUtils_Rand() * (float) SWR_CTL_RAND_NORM;
+                long double r = (long double)swrUtils_Rand() * (float)SWR_CTL_RAND_NORM;
                 if (r < (float)0.15f) {
                     int newRank = p->aiRankTarget - 1; // try to move up a place
                     p->aiRankTarget = newRank;
@@ -5735,8 +5598,7 @@ RETAIL_FP void swrRace_AI(int player)
                 // Simplified rank-only pacing. Disabled in the shipped game:
                 // ai_rank_speed_factor has no writer and stays 0.
                 long double base = p->aiSpeedTarget * (float)1.06f;
-                p->aiSpeedTarget =
-                    (1.0f - ((float) p->aiRankTarget - 1.0f) * ai_rank_speed_factor) * base;
+                p->aiSpeedTarget = (1.0f - ((float)p->aiRankTarget - 1.0f) * ai_rank_speed_factor) * base;
             } else {
                 // Full model: hold a rank-derived station behind the pace-setter, unless
                 // this pod is tethered to a local player, in which case pace directly on
@@ -5874,7 +5736,7 @@ void swrRace_UpdateCatchup(swrRace* player)
 
     if ((player->flags0 & swrObjTest_FLAG0_LOCAL) == 0 || score->localPlayerProfile == NULL) {
         if ((player->flags0 & swrObjTest_FLAG0_AI) != 0) {
-            swrRace_AI((int) player);
+            swrRace_AI((int)player);
         } else {
             player->paceMultiplier = 1.0f;
         }
@@ -5895,8 +5757,7 @@ void swrRace_UpdateCatchup(swrRace* player)
 // 0x0046a990
 void swrRace_CheckResetInput(swrRace* player, int playerIndex)
 {
-    if ((inRaceLocalPlayerInputBitset3[playerIndex] & swrRace_INRACE_INPUT_RESPAWN) != 0 &&
-        (player->flags0 & swrObjTest_FLAG0_RESPAWN) == 0) {
+    if ((inRaceLocalPlayerInputBitset3[playerIndex] & swrRace_INRACE_INPUT_RESPAWN) != 0 && (player->flags0 & swrObjTest_FLAG0_RESPAWN) == 0) {
         player->flags0 |= swrObjTest_FLAG0_RESPAWN;
     }
 }
@@ -5981,8 +5842,8 @@ void swrRace_UpdatePlayerControl(swrRace* player)
     player->turnRateTarget = 0.0f;
 
     swrScore* score = player->score_ptr;
-    int playerIndex = *(int8_t*) &score->sfxChannel; // score+0x10 low byte = local-player slot
-    int controlType = *((int8_t*) score->localPlayerProfile + 0x23);
+    int playerIndex = *(int8_t*)&score->sfxChannel; // score+0x10 low byte = local-player slot
+    int controlType = *((int8_t*)score->localPlayerProfile + 0x23);
     score->flag &= ~0x4;
     player->score_ptr->flag &= ~0x8;
 
@@ -5995,19 +5856,19 @@ void swrRace_UpdatePlayerControl(swrRace* player)
     if (controlType == 0 || controlType == 9) {
         if (mirror) {
             steerInput = -swrRace_SteeringInput;
-            bankRight = (int) swrControl_rollLeftButton;
-            bankLeft = (int) swrControl_rollRightButton;
+            bankRight = (int)swrControl_rollLeftButton;
+            bankLeft = (int)swrControl_rollRightButton;
         } else {
             steerInput = swrRace_SteeringInput;
-            bankLeft = (int) swrControl_rollLeftButton;
-            bankRight = (int) swrControl_rollRightButton;
+            bankLeft = (int)swrControl_rollLeftButton;
+            bankRight = (int)swrControl_rollRightButton;
         }
-        thrustDigital = (int) swrRace_ThrustInput;
-        brakeDigital = (int) swrControl_brakeButton;
-        viewButtonInput = (int) swrControl_viewButton;
-        lookBackInput = (int) swrControl_inputStateButton;
-        flameTaunt = (int) swrControl_tauntButton;
-        repairHold = swrControl_repairButton != 0.0f && swrControl_repairHoldTime > (float) SWR_CTL_HALF_HOLD;
+        thrustDigital = (int)swrRace_ThrustInput;
+        brakeDigital = (int)swrControl_brakeButton;
+        viewButtonInput = (int)swrControl_viewButton;
+        lookBackInput = (int)swrControl_inputStateButton;
+        flameTaunt = (int)swrControl_tauntButton;
+        repairHold = swrControl_repairButton != 0.0f && swrControl_repairHoldTime > (float)SWR_CTL_HALF_HOLD;
         slideInput = (int)swrControl_slideButton;
         throttleRaw = swrRace_ThrottleInput;
 
@@ -6039,25 +5900,25 @@ void swrRace_UpdatePlayerControl(swrRace* player)
             bankRight = bitset3 & 0x20;
         }
         pitchForward = swrControl_aPlayerAxisY[playerIndex];
-        thrustDigital = (int) swrRace_ThrustInput;
+        thrustDigital = (int)swrRace_ThrustInput;
         brakeDigital = bitset3 & 0x2;
         lookBackInput = bitset3 & 0x8;
         viewButtonInput = inRaceLocalPlayerInputBitset1[playerIndex] & 0x4;
         if ((inRaceLocalPlayerInputBitset1[playerIndex] & 0x80) != 0) {
-            if ((float) timetotal - player->tauntTapTime > (float) SWR_CTL_BOOST_TAP_TIMEOUT) {
-                *((char*) &player->tauntTapState + 1) = 0;
+            if ((float)timetotal - player->tauntTapTime > (float)SWR_CTL_BOOST_TAP_TIMEOUT) {
+                *((char*)&player->tauntTapState + 1) = 0;
             }
-            char taps = *((char*) &player->tauntTapState + 1) + 1;
-            player->tauntTapTime = (float) timetotal;
-            *((char*) &player->tauntTapState + 1) = taps;
+            char taps = *((char*)&player->tauntTapState + 1) + 1;
+            player->tauntTapTime = (float)timetotal;
+            *((char*)&player->tauntTapState + 1) = taps;
             if (taps > 1) {
                 flameTaunt = 1;
             }
         }
-        if ((*(char*) &inRaceLocalPlayerInputBitset2[playerIndex] & 0x80) != 0) {
-            player->tauntTapTime = (float) timetotal;
+        if ((*(char*)&inRaceLocalPlayerInputBitset2[playerIndex] & 0x80) != 0) {
+            player->tauntTapTime = (float)timetotal;
         }
-        if ((bitset3 & 0x80) != 0 && (float) timetotal - player->tauntTapTime > (float) SWR_CTL_HALF_HOLD) {
+        if ((bitset3 & 0x80) != 0 && (float)timetotal - player->tauntTapTime > (float)SWR_CTL_HALF_HOLD) {
             repairHold = true;
         }
         slideInput = (bitset3 & 0x100) != 0;
@@ -6066,12 +5927,12 @@ void swrRace_UpdatePlayerControl(swrRace* player)
         }
     }
 
-    int boostCharge = swrRace_BoostCharge((int) player);
+    int boostCharge = swrRace_BoostCharge((int)player);
 
     // ---- dual-control mode (N64 leftover): one pod driven by two controllers, one stick per engine.
     // Throttle = either stick forward, steer = difference between the sticks, brake = both back. ----
     if ((swrRace_DebugFlag & swrRace_DEBUGFLAG_DUAL_CONTROL) != 0) {
-        int dualIndex = (char) player->score_ptr->sfxChannel != '\0';
+        int dualIndex = (char)player->score_ptr->sfxChannel != '\0';
         float steerA = swrControl_aPlayerAxisX[dualIndex];
         float pitchA = swrControl_aPlayerAxisY[dualIndex];
         float steerB = swrControl_aPlayerAxisX[2 + dualIndex];
@@ -6091,21 +5952,20 @@ void swrRace_UpdatePlayerControl(swrRace* player)
         viewButtonInput = inRaceLocalPlayerInputBitset1[dualIndex] & 0x4;
         lookBackInput = inRaceLocalPlayerInputBitset3[dualIndex] & 0x8;
         if ((inRaceLocalPlayerInputBitset1[dualIndex] & 0x80) != 0) {
-            if ((float) timetotal - player->tauntTapTime > (float) SWR_CTL_BOOST_TAP_TIMEOUT) {
-                *((char*) &player->tauntTapState + 1) = 0;
+            if ((float)timetotal - player->tauntTapTime > (float)SWR_CTL_BOOST_TAP_TIMEOUT) {
+                *((char*)&player->tauntTapState + 1) = 0;
             }
-            char taps = *((char*) &player->tauntTapState + 1) + 1;
-            player->tauntTapTime = (float) timetotal;
-            *((char*) &player->tauntTapState + 1) = taps;
+            char taps = *((char*)&player->tauntTapState + 1) + 1;
+            player->tauntTapTime = (float)timetotal;
+            *((char*)&player->tauntTapState + 1) = taps;
             if (taps > 1) {
                 flameTaunt = 1;
             }
         }
-        if ((*(char*) &inRaceLocalPlayerInputBitset2[dualIndex] & 0x80) != 0) {
-            player->tauntTapTime = (float) timetotal;
+        if ((*(char*)&inRaceLocalPlayerInputBitset2[dualIndex] & 0x80) != 0) {
+            player->tauntTapTime = (float)timetotal;
         }
-        if ((*(char*) &inRaceLocalPlayerInputBitset3[dualIndex] & 0x80) != 0 &&
-            (float) timetotal - player->tauntTapTime > (float) SWR_CTL_HALF_HOLD) {
+        if ((*(char*)&inRaceLocalPlayerInputBitset3[dualIndex] & 0x80) != 0 && (float)timetotal - player->tauntTapTime > (float)SWR_CTL_HALF_HOLD) {
             repairHold = true;
         }
         slideInput = steerA > SWR_CTL_HALF && steerB < SWR_CTL_NEG_HALF;
@@ -6135,9 +5995,7 @@ void swrRace_UpdatePlayerControl(swrRace* player)
     }
 
     // ---- engine-damage steering pull + force feedback ----
-    if ((player->flags0 & swrObjTest_FLAG0_THROTTLE_SETTLED) != 0 &&
-        (player->flags0 & swrObjTest_FLAG0_BRAKING) == 0 &&
-        (player->flags1 & swrObjTest_FLAG1_FINISHED) == 0) {
+    if ((player->flags0 & swrObjTest_FLAG0_THROTTLE_SETTLED) != 0 && (player->flags0 & swrObjTest_FLAG0_BRAKING) == 0 && (player->flags1 & swrObjTest_FLAG1_FINISHED) == 0) {
         float penalty = swrRace_GetEngineDamagePenalty(player);
         if ((damagedSides & 1) != 0) {
             penalty -= SWR_CTL_DMG_PEN_LEFT;
@@ -6149,7 +6007,7 @@ void swrRace_UpdatePlayerControl(swrRace* player)
             swrControl_StopForceEffect(1);
         } else {
             int direction = penalty >= 0.0f ? 0x5a + 0xb4 : 0x5a;
-            int magnitude = (int) (SWR_CTL_FF_MAG_BASE - penalty * SWR_CTL_FF_MAG_SLOPE);
+            int magnitude = (int)(SWR_CTL_FF_MAG_BASE - penalty * SWR_CTL_FF_MAG_SLOPE);
             swrControl_PlayForceEffect(1, magnitude, direction, -1);
             swrControl_damageForceEffectPreempted = 1;
         }
@@ -6173,29 +6031,24 @@ void swrRace_UpdatePlayerControl(swrRace* player)
     // ---- flame attack / taunt ----
     if (flameTaunt != 0 || swrRace_debugTauntRequest != 0) {
         swrRace_debugTauntRequest = 0;
-        if (((uint8_t) player->flags0 & 0xf) == swrObjTest_FLAG0_RACING &&
-            (player->flags0 & (swrObjTest_FLAG0_RESET | swrObjTest_FLAG0_DEAD | swrObjTest_FLAG0_POD_HIDDEN)) == 0 &&
-            (player->flags1 & swrObjTest_FLAG1_EXPLODING) == 0) {
+        if (((uint8_t)player->flags0 & 0xf) == swrObjTest_FLAG0_RACING && (player->flags0 & (swrObjTest_FLAG0_RESET | swrObjTest_FLAG0_DEAD | swrObjTest_FLAG0_POD_HIDDEN)) == 0 && (player->flags1 & swrObjTest_FLAG1_EXPLODING) == 0) {
             int soundSource = *score->pilotId;
             if (soundSource == 2) {
                 swrRace_SpawnFlameAttack(player);
                 // retail passes only the timestamp; the reconstructed 5-arg prototype's extra params are fillers.
-                swrRace_SendFlameAttackEvent((int) score->time_unk, 0.0, NULL, NULL, 0);
+                swrRace_SendFlameAttackEvent((int)score->time_unk, 0.0, NULL, NULL, 0);
             }
             int rng = swrUtils_Rand();
             int sfxRet;
             int to;
-            if ((float) SWR_CTL_HALF_HOLD <= (float) rng * SWR_CTL_RAND_NORM) {
-                sfxRet = swrSound_PlayRandomSfx(1, soundSource, 0x15, 0x16, 0x17, 0x18, 0x19,
-                                                (rdVector3*) &player->transform.vD);
+            if ((float)SWR_CTL_HALF_HOLD <= (float)rng * SWR_CTL_RAND_NORM) {
+                sfxRet = swrSound_PlayRandomSfx(1, soundSource, 0x15, 0x16, 0x17, 0x18, 0x19, (rdVector3*)&player->transform.vD);
                 to = -1;
             } else if (soundSource == 0xe) {
-                sfxRet = swrSound_PlayRandomSfx(1, 0xe, 3, 0x12, 0x12, 0x13, 0x14,
-                                                (rdVector3*) &player->transform.vD);
+                sfxRet = swrSound_PlayRandomSfx(1, 0xe, 3, 0x12, 0x12, 0x13, 0x14, (rdVector3*)&player->transform.vD);
                 to = -1;
             } else {
-                sfxRet = swrSound_PlayRandomSfx(1, soundSource, 3, 0x11, 0x12, 0x13, 0x14,
-                                                (rdVector3*) &player->transform.vD);
+                sfxRet = swrSound_PlayRandomSfx(1, soundSource, 3, 0x11, 0x12, 0x13, 0x14, (rdVector3*)&player->transform.vD);
                 to = 1;
             }
             swrMultiplayer_SendEvent(to, 0, 'taun', 1, soundSource, sfxRet);
@@ -6203,26 +6056,24 @@ void swrRace_UpdatePlayerControl(swrRace* player)
     }
 
     // ---- flags0 write-back: INPUT_STATE (0x100000), REPAIRING (0x400), clear high bit ----
-    player->flags0 = lookBackInput != 0 ? (player->flags0 | swrObjTest_FLAG0_LOOK_BACK)
-                                        : (player->flags0 & ~swrObjTest_FLAG0_LOOK_BACK);
-    player->flags0 = repairHold ? (player->flags0 | swrObjTest_FLAG0_REPAIRING)
-                                : (player->flags0 & ~swrObjTest_FLAG0_REPAIRING);
+    player->flags0 = lookBackInput != 0 ? (player->flags0 | swrObjTest_FLAG0_LOOK_BACK) : (player->flags0 & ~swrObjTest_FLAG0_LOOK_BACK);
+    player->flags0 = repairHold ? (player->flags0 | swrObjTest_FLAG0_REPAIRING) : (player->flags0 & ~swrObjTest_FLAG0_REPAIRING);
     player->flags0 &= 0x7fffffff;
 
     // ---- camera ('cMan') event: view button held -> 'CBut', else a pending debug camera event ----
-    if (((uint8_t) player->flags0 & 0xf) != 0 && (player->flags0 & swrObjTest_FLAG0_DEAD) == 0) {
+    if (((uint8_t)player->flags0 & 0xf) != 0 && (player->flags0 & swrObjTest_FLAG0_DEAD) == 0) {
         if (viewButtonInput == 0) {
             if (swrRace_pendingCameraEvent != 0) {
                 int event[2];
                 event[0] = swrRace_pendingCameraEvent;
-                event[1] = (int) player;
+                event[1] = (int)player;
                 swrEvent_CallF4(0x634d616e, event); // 'cMan'
                 swrRace_pendingCameraEvent = 0;
             }
         } else {
             int event[2];
             event[0] = 0x43427574; // 'CBut'
-            event[1] = (int) player;
+            event[1] = (int)player;
             swrEvent_CallF4(0x634d616e, event); // 'cMan'
         }
     }
@@ -6245,11 +6096,7 @@ void swrRace_UpdatePlayerControl(swrRace* player)
     }
 
     // ---- boost-start window (flags1 0x800 -> 0x1000 -> 0x2000) ----
-    if ((swrRace_ThrustInput != 0.0f && swrControl_thrustHoldTime < (float) SWR_CTL_BOOST_WINDOW &&
-         (float) SWR_CTL_BOOST_WINDOW_LO < swrControl_thrustHoldTime) ||
-        (swrRace_ThrottleInput > (float) SWR_CTL_BOOST_THROTTLE && swrRace_BoostInput != 0.0f &&
-         swrControl_boostHoldTime < (float) SWR_CTL_BOOST_WINDOW &&
-         (float) SWR_CTL_BOOST_WINDOW_LO < swrControl_boostHoldTime)) {
+    if ((swrRace_ThrustInput != 0.0f && swrControl_thrustHoldTime < (float)SWR_CTL_BOOST_WINDOW && (float)SWR_CTL_BOOST_WINDOW_LO < swrControl_thrustHoldTime) || (swrRace_ThrottleInput > (float)SWR_CTL_BOOST_THROTTLE && swrRace_BoostInput != 0.0f && swrControl_boostHoldTime < (float)SWR_CTL_BOOST_WINDOW && (float)SWR_CTL_BOOST_WINDOW_LO < swrControl_boostHoldTime)) {
         if ((player->flags1 & swrObjTest_FLAG1_BOOST_START_CANCEL) == 0) {
             player->flags1 |= swrObjTest_FLAG1_BOOST_START_CANCEL;
             if ((player->flags1 & swrObjTest_FLAG1_BOOST_START_WINDOW) != 0) {
@@ -6259,16 +6106,15 @@ void swrRace_UpdatePlayerControl(swrRace* player)
     }
     if ((player->flags1 & swrObjTest_FLAG1_BOOST_START) != 0) {
         if (swrSound_TestSfxFlag(0, 0x80000) == 0) {
-            swrSound_PlayRandomSfx(1, *score->pilotId, 2, 2, 2, 2, 2, (rdVector3*) &player->transform.vD);
+            swrSound_PlayRandomSfx(1, *score->pilotId, 2, 2, 2, 2, 2, (rdVector3*)&player->transform.vD);
             swrSound_SetSfxFlag(0, 0x80000);
         }
-        if ((swrRace_ThrustInput == 0.0f && swrRace_ThrottleInput <= (float) SWR_CTL_BOOST_THROTTLE) ||
-            player->speedValue > SWR_CTL_BOOST_CANCEL_SPEED) {
+        if ((swrRace_ThrustInput == 0.0f && swrRace_ThrottleInput <= (float)SWR_CTL_BOOST_THROTTLE) || player->speedValue > SWR_CTL_BOOST_CANCEL_SPEED) {
             player->flags1 &= ~swrObjTest_FLAG1_BOOST_START;
         }
     }
 
-    if (((uint8_t) player->flags0 & 0xf) != swrObjTest_FLAG0_RACING) {
+    if (((uint8_t)player->flags0 & 0xf) != swrObjTest_FLAG0_RACING) {
         return;
     }
     if ((player->flags0 & swrObjTest_FLAG0_DEAD) != 0) {
@@ -6280,7 +6126,7 @@ void swrRace_UpdatePlayerControl(swrRace* player)
         player->flags0 &= ~swrObjTest_FLAG0_BRAKING;
     } else {
         player->flags0 |= swrObjTest_FLAG0_BRAKING;
-        if (player->speedValue < (float) SWR_CTL_BRAKE_SETTLE_SPEED) {
+        if (player->speedValue < (float)SWR_CTL_BRAKE_SETTLE_SPEED) {
             player->flags0 = (player->flags0 & ~swrObjTest_FLAG0_THROTTLE_SETTLED) | swrObjTest_FLAG0_BRAKING;
         }
     }
@@ -6296,7 +6142,7 @@ void swrRace_UpdatePlayerControl(swrRace* player)
             player->throttle = -1.0f;
         }
     } else if (thrustDigital == 0) {
-        if (pitchForward >= SWR_CTL_NEG_HALF || player->speedValue >= (float) SWR_CTL_IDLE_SPEED) {
+        if (pitchForward >= SWR_CTL_NEG_HALF || player->speedValue >= (float)SWR_CTL_IDLE_SPEED) {
             player->throttle = 0.1f;
         } else {
             player->throttle = pitchForward * SWR_CTL_PITCH_TRIM;
@@ -6313,14 +6159,11 @@ void swrRace_UpdatePlayerControl(swrRace* player)
     }
 
     // ---- SLIDING (airborne forces it) ----
-    uint32_t sliding = (player->flags1 & swrObjTest_FLAG1_AIRBORNE) != 0 ? 1u : (uint32_t) slideInput;
-    player->flags1 = sliding != 0 ? (player->flags1 | swrObjTest_FLAG1_SLIDING)
-                                  : (player->flags1 & ~swrObjTest_FLAG1_SLIDING);
+    uint32_t sliding = (player->flags1 & swrObjTest_FLAG1_AIRBORNE) != 0 ? 1u : (uint32_t)slideInput;
+    player->flags1 = sliding != 0 ? (player->flags1 | swrObjTest_FLAG1_SLIDING) : (player->flags1 & ~swrObjTest_FLAG1_SLIDING);
 
     // ---- NOT_ACCEL ----
-    player->flags1 = (thrustDigital != 0 || throttleRaw > SWR_CTL_HALF)
-                         ? (player->flags1 & ~swrObjTest_FLAG1_NOT_ACCEL)
-                         : (player->flags1 | swrObjTest_FLAG1_NOT_ACCEL);
+    player->flags1 = (thrustDigital != 0 || throttleRaw > SWR_CTL_HALF) ? (player->flags1 & ~swrObjTest_FLAG1_NOT_ACCEL) : (player->flags1 | swrObjTest_FLAG1_NOT_ACCEL);
 
     // ---- slide2 easing ----
     if (sliding == 0 || player->speedValue <= SWR_CTL_SLIDE_SPEED) {
@@ -6356,13 +6199,13 @@ void swrRace_UpdatePlayerControl(swrRace* player)
     // ---- turnRateTarget from steer (squared) ----
     if (steerInput >= SWR_CTL_STEER_DEADZONE || -steerInput >= SWR_CTL_STEER_DEADZONE) {
         // retail squares in ST0 and applies the scale before maxTurnRate
-        const long double scaled = (long double) steerInput * SWR_CTL_STEER_SQUARE_GAIN;
+        const long double scaled = (long double)steerInput * SWR_CTL_STEER_SQUARE_GAIN;
         long double squared = scaled * scaled;
         if (steerInput < 0.0f) {
             squared = -squared;
         }
         squared *= SWR_CTL_STEER_SCALE;
-        player->turnRateTarget = (float) -(player->podStats.maxTurnRate * squared);
+        player->turnRateTarget = (float)-(player->podStats.maxTurnRate * squared);
     } else {
         player->turnRateTarget = 0.0f;
     }
@@ -6404,7 +6247,7 @@ void swrRace_CalcTargetTurnRate(swrRace* player)
     if ((flags0 & swrObjTest_FLAG0_LOCAL) != 0 && player->score_ptr->localPlayerProfile != NULL) {
         swrRace_UpdatePlayerControl(player);
     } else if ((flags0 & swrObjTest_FLAG0_REMOTE) != 0) {
-        if (((uint8_t) flags0 & 0xf) != swrObjTest_FLAG0_RACING) {
+        if (((uint8_t)flags0 & 0xf) != swrObjTest_FLAG0_RACING) {
             return;
         }
         player->turnRateTarget = player->remoteSteerTarget;
@@ -6414,12 +6257,12 @@ void swrRace_CalcTargetTurnRate(swrRace* player)
             player->flags0 |= swrObjTest_FLAG0_REPAIRING;
             swrRace_Repair(player);
         }
-        if (((uint8_t) player->flags0 & 0xf) == swrObjTest_FLAG0_RACING) {
+        if (((uint8_t)player->flags0 & 0xf) == swrObjTest_FLAG0_RACING) {
             swrRace_ApplyPodProximityForce(player);
         }
     }
 
-    if (((uint8_t) player->flags0 & 0xf) == swrObjTest_FLAG0_RACING) {
+    if (((uint8_t)player->flags0 & 0xf) == swrObjTest_FLAG0_RACING) {
         swrRace_UpdateCatchup(player);
     }
     if ((player->flags0 & swrObjTest_FLAG0_AI) != 0) {
@@ -6448,7 +6291,7 @@ void swrRace_CalcTargetTurnRate(swrRace* player)
 // 0x00474cd0
 void swrRace_TakeDamage(int player, int engineIndex, float amount)
 {
-    swrRace* p = (swrRace*) player;
+    swrRace* p = (swrRace*)player;
 
     if (swrRace_IsInvincible != 0) {
         return;
@@ -6843,7 +6686,7 @@ void swrRace_UpdateSurfaceTag(swrRace* test)
 
     swrModel_Behavior* behavior = NULL;
     if (test->terrainModel != NULL)
-        behavior = swrModel_MeshGetBehavior((swrModel_Mesh*) test->terrainModel);
+        behavior = swrModel_MeshGetBehavior((swrModel_Mesh*)test->terrainModel);
 
     if (behavior != NULL) {
         uint32_t toggles = test->collisionToggles & ~behavior->unk20;
@@ -6852,20 +6695,18 @@ void swrRace_UpdateSurfaceTag(swrRace* test)
         if ((behavior->unk1 & 0x10) != 0)
             test->flags1 = test->flags1 | swrObjTest_FLAG1_FULL_RAYCAST;
         if ((behavior->unk1 & 0x20) != 0)
-            test->flags1 = test->flags1 | swrObjTest_FLAG1_MAGNET;// surface-relative "magnet" gravity
+            test->flags1 = test->flags1 | swrObjTest_FLAG1_MAGNET; // surface-relative "magnet" gravity
         if ((behavior->vehicle_reaction & swrVehicleReaction_Lava) != 0)
             test->flags1 = test->flags1 | swrObjTest_FLAG1_ON_LAVA;
         if ((behavior->vehicle_reaction & swrVehicleReaction_Fall) != 0)
             test->flags1 = test->flags1 | swrObjTest_FLAG1_ON_FALL;
-        if (((behavior->vehicle_reaction & swrVehicleReaction_Flat) != 0) && ((test->flags0 & swrObjTest_FLAG0_AI) != 0) &&
-            ((test->flags1 & swrObjTest_FLAG1_FORCE_GROUND) == 0))
+        if (((behavior->vehicle_reaction & swrVehicleReaction_Flat) != 0) && ((test->flags0 & swrObjTest_FLAG0_AI) != 0) && ((test->flags1 & swrObjTest_FLAG1_FORCE_GROUND) == 0))
             test->flags1 = test->flags1 | swrObjTest_FLAG1_ON_FLAT;
         if ((behavior->vehicle_reaction & swrVehicleReaction_Soft) != 0)
             test->flags1 = test->flags1 | swrObjTest_FLAG1_ON_SOFT;
 
         // debug hotkey: toggle the zero-g flag while held
-        if (((swrRace_DebugFlag & 0x2000) != 0) && ((inRaceLocalPlayerInputBitset1[0] & 0x100) != 0) &&
-            (((uint8_t) inRaceLocalPlayerInputBitset3[0] & 0x80) != 0))
+        if (((swrRace_DebugFlag & 0x2000) != 0) && ((inRaceLocalPlayerInputBitset1[0] & 0x100) != 0) && (((uint8_t)inRaceLocalPlayerInputBitset3[0] & 0x80) != 0))
             test->flags0 = test->flags0 ^ swrObjTest_FLAG0_ZON;
 
         if ((behavior->vehicle_reaction & swrVehicleReaction_ZOn) != 0)
@@ -6875,7 +6716,7 @@ void swrRace_UpdateSurfaceTag(swrRace* test)
             test->velocityDir.x = test->transform.vD.x - test->positionPrev.x;
             test->velocityDir.y = test->transform.vD.y - test->positionPrev.y;
             test->velocityDir.z = test->transform.vD.z - test->positionPrev.z;
-            test->unk10_3 = 0x40400000;// 3.0f
+            test->unk10_3 = 0x40400000; // 3.0f
             test->velocitySlope.x = 0.0;
             test->velocitySlope.y = 0.0;
             test->velocitySlope.z = 0.0;
@@ -6915,9 +6756,7 @@ void swrRace_UpdateSurfaceTag(swrRace* test)
     swrRace_easeTraction(&test->surfaceGripFactor, terrainSkidTarget, 0.5);
 
     test->unk11_1 = 0;
-    if (((((float) test->lodDistance - 400.0f) * 0.0016666667f < 1.0f) || ((test->flags0 & swrObjTest_FLAG0_LOCAL) != 0) ||
-         ((test->flags1 & swrObjTest_FLAG1_FORCE_GROUND) != 0)) &&
-        (((test->flags1 & swrObjTest_FLAG1_ON_FALL) != 0) && ((test->flags1 & swrObjTest_FLAG1_AIRBORNE) == 0)))
+    if (((((float)test->lodDistance - 400.0f) * 0.0016666667f < 1.0f) || ((test->flags0 & swrObjTest_FLAG0_LOCAL) != 0) || ((test->flags1 & swrObjTest_FLAG1_FORCE_GROUND) != 0)) && (((test->flags1 & swrObjTest_FLAG1_ON_FALL) != 0) && ((test->flags1 & swrObjTest_FLAG1_AIRBORNE) == 0)))
         test->flags0 = test->flags0 | swrObjTest_FLAG0_RESPAWN;
 }
 
@@ -6927,14 +6766,11 @@ RETAIL_FP void swrRace_ApplyGravity(swrRace* player, float* a, float b)
     // Down direction: surface-relative on walls/tubes (flags1 0x400), else the world vector.
     float gx, gy, gz;
     uint32_t flags1 = player->flags1;
-    if ((flags1 & swrObjTest_FLAG1_MAGNET) == 0)
-    {
+    if ((flags1 & swrObjTest_FLAG1_MAGNET) == 0) {
         gx = player->world_gravity.x;
         gy = player->world_gravity.y;
         gz = player->world_gravity.z;
-    }
-    else
-    {
+    } else {
         gx = -player->up.x;
         gy = -player->up.y;
         gz = -player->up.z;
@@ -6951,12 +6787,9 @@ RETAIL_FP void swrRace_ApplyGravity(swrRace* player, float* a, float b)
         groundDist = groundDist - (rollTerm - 3.0f);
 
     // Too-high-for-too-long watchdog forces a respawn.
-    if (b <= 99999.0f)
-    {
+    if (b <= 99999.0f) {
         player->fallTimer = 0.0f;
-    }
-    else
-    {
+    } else {
         // Retail compares the sum before rounding it into fallTimer.
         long double fallTimer = swrRace_deltaTimeSecs + player->fallTimer;
         player->fallTimer = fallTimer;
@@ -6972,20 +6805,15 @@ RETAIL_FP void swrRace_ApplyGravity(swrRace* player, float* a, float b)
     player->flags1 = flags1;
 
     // Integrate the vertical-velocity accumulator (fallVelocity).
-    if (groundDist <= 12.0f)
-    {
+    if (groundDist <= 12.0f) {
         // The sign test uses the sum before it is rounded into fallVelocity.
         long double fallVelocity = (1.0f - (12.0f - groundDist) / (12.0f - hoverDelta)) * swrRace_deltaTimeSecs + player->fallVelocity;
         player->fallVelocity = fallVelocity;
         if (hoverDelta < groundDist && fallVelocity < 0.0f)
             player->fallVelocity = stdMath_Decelerator(4.0f, swrRace_deltaTimeSecs) * player->fallVelocity;
-    }
-    else if (player->speedValue < 0.0f)
-    {
+    } else if (player->speedValue < 0.0f) {
         player->fallVelocity = player->fallVelocity - swrRace_deltaTimeSecs * -2.0;
-    }
-    else
-    {
+    } else {
         player->fallVelocity = swrRace_deltaTimeSecs + player->fallVelocity;
     }
 
@@ -6997,20 +6825,16 @@ RETAIL_FP void swrRace_ApplyGravity(swrRace* player, float* a, float b)
         player->fallStep = (player->pitch * (float)0.9f + 1.0f) * fallStep;
 
     // Clamp the fall to the ground; on a hard landing dispatch the "HitBotm" event.
-    if (player->fallStep <= groundDist)
-    {
+    if (player->fallStep <= groundDist) {
         player->flags0 &= ~swrObjTest_FLAG0_HIT_BOTTOM;
-    }
-    else
-    {
+    } else {
         // Retail spills the impact rate but keeps bounceMag on the FPU stack.
         float impactRate = player->fallStep / swrRace_deltaTimeSecs;
         long double bounceMag = player->fallVelocity * 8.0f;
         player->fallStep = groundDist;
         if (0.0f < player->fallVelocity)
             player->fallVelocity = -(player->fallVelocity * (float)0.2f);
-        if (4.0f < bounceMag && (player->flags0 & swrObjTest_FLAG0_HIT_BOTTOM) == 0)
-        {
+        if (4.0f < bounceMag && (player->flags0 & swrObjTest_FLAG0_HIT_BOTTOM) == 0) {
             int subEvents[3];
             subEvents[0] = 0x48697474; // 'Hitt'
             subEvents[1] = 0x426f746d; // 'Botm'
@@ -7032,8 +6856,7 @@ RETAIL_FP void swrRace_ApplyGravity(swrRace* player, float* a, float b)
 // swrRace_slopeAngle. Bails near-flat / near-inverted surfaces (dot(normal, worldDown) outside
 // [-0.995, 0.995]); out1 is scratch for the gradient, out2 the integrated slide.
 // 0x004791d0
-RETAIL_FP void swrRace_ApplySlopeSteering(swrRace* player, int velocity, int scrapeData, float groundDist,
-                                          rdVector3* normal, rdVector3* out1, rdVector3* out2)
+RETAIL_FP void swrRace_ApplySlopeSteering(swrRace* player, int velocity, int scrapeData, float groundDist, rdVector3* normal, rdVector3* out1, rdVector3* out2)
 {
     rdVector3 downhillAxis;
     rdVector3 slopeForce;
@@ -7041,8 +6864,7 @@ RETAIL_FP void swrRace_ApplySlopeSteering(swrRace* player, int velocity, int scr
     rdVector3 vbFlat;
 
     // stays in ST0 in retail, compared against double constants
-    long double dotND = (normal->x * player->world_gravity.x + normal->y * player->world_gravity.y) +
-                        normal->z * player->world_gravity.z;
+    long double dotND = (normal->x * player->world_gravity.x + normal->y * player->world_gravity.y) + normal->z * player->world_gravity.z;
     if (!(dotND >= (double)-0.995) || ((double)0.995 < dotND)) {
         rdVector_Set3(out1, 0.0, 0.0, 0.0);
         rdVector_Scale3(&player->velocitySlope, (float)0.9f, &player->velocitySlope);
@@ -7053,9 +6875,8 @@ RETAIL_FP void swrRace_ApplySlopeSteering(swrRace* player, int velocity, int scr
 
     rdVector_Cross3(&downhillAxis, normal, &player->world_gravity);
     rdVector_Cross3(out1, normal, &downhillAxis);
-    rdVector_Normalize3Acc(out1);// out1 = normalized downhill gradient on the surface
-    float slopeSin = (out1->x * player->world_gravity.x + out1->y * player->world_gravity.y) +
-                     out1->z * player->world_gravity.z;
+    rdVector_Normalize3Acc(out1); // out1 = normalized downhill gradient on the surface
+    float slopeSin = (out1->x * player->world_gravity.x + out1->y * player->world_gravity.y) + out1->z * player->world_gravity.z;
     swrRace_slopeAngle = stdMath_ArcSin(slopeSin);
 
     float steerMag;
@@ -7066,8 +6887,7 @@ RETAIL_FP void swrRace_ApplySlopeSteering(swrRace* player, int velocity, int scr
 
     float force = steerMag * steerMag * 400.0f;
     rdVector_Scale3(&slopeForce, -force, out1);
-    rdVector_Scale3Add3(out2, &player->velocitySlope, swrRace_deltaTimeSecs + swrRace_deltaTimeSecs,
-                        &slopeForce);
+    rdVector_Scale3Add3(out2, &player->velocitySlope, swrRace_deltaTimeSecs + swrRace_deltaTimeSecs, &slopeForce);
     float outLen = rdVector_Len3(out2);
     float absLen = (outLen < 0.0) ? -outLen : outLen;
     float absForce = (force < 0.0) ? -force : force;
@@ -7120,16 +6940,14 @@ RETAIL_FP void swrRace_ApplySlopeSteering(swrRace* player, int velocity, int scr
 // near-inverted bail. NOTE: the [-0.995, 0.995] gate + the speed tiers are the limits a "banking magnet"
 // corkscrew mode would relax. velocity/scrapeData/groundDist are unused here (kept for signature parity).
 // 0x00479550
-RETAIL_FP void swrRace_ApplySlopeSteeringMagnet(swrRace* player, int velocity, int scrapeData, float groundDist,
-                                      rdVector3* normal, rdVector3* out1, rdVector3* out2)
+RETAIL_FP void swrRace_ApplySlopeSteeringMagnet(swrRace* player, int velocity, int scrapeData, float groundDist, rdVector3* normal, rdVector3* out1, rdVector3* out2)
 {
     rdVector3 downhillAxis;
     rdVector3 slopeForce;
     rdVector3 surfDir;
     rdVector3 vbFlat;
 
-    float dotND = normal->x * player->world_gravity.x + normal->y * player->world_gravity.y +
-                  normal->z * player->world_gravity.z;
+    float dotND = normal->x * player->world_gravity.x + normal->y * player->world_gravity.y + normal->z * player->world_gravity.z;
     if ((dotND < -0.995) || (0.995 < dotND)) {
         rdVector_Set3(out1, 0.0, 0.0, 0.0);
         rdVector_Scale3(&player->velocitySlope, 0.9f, &player->velocitySlope);
@@ -7140,9 +6958,8 @@ RETAIL_FP void swrRace_ApplySlopeSteeringMagnet(swrRace* player, int velocity, i
 
     rdVector_Cross3(&downhillAxis, normal, &player->world_gravity);
     rdVector_Normalize3Acc(&downhillAxis);
-    rdVector_Cross3(out1, normal, &downhillAxis);// out1 = downhill gradient on the surface
-    float slopeSin = out1->x * player->world_gravity.x + out1->y * player->world_gravity.y +
-                     out1->z * player->world_gravity.z;
+    rdVector_Cross3(out1, normal, &downhillAxis); // out1 = downhill gradient on the surface
+    float slopeSin = out1->x * player->world_gravity.x + out1->y * player->world_gravity.y + out1->z * player->world_gravity.z;
     long double slopeAngle = stdMath_ArcSin(slopeSin);
     float steerMag = slopeAngle * (float)-1.1111112f;
 
@@ -7166,8 +6983,7 @@ RETAIL_FP void swrRace_ApplySlopeSteeringMagnet(swrRace* player, int velocity, i
         steerMag = steerMag + steerMag;
 
     rdVector_Scale3(&slopeForce, -steerMag, out1);
-    rdVector_Scale3Add3(out2, &player->velocitySlope, swrRace_deltaTimeSecs + swrRace_deltaTimeSecs,
-                        &slopeForce);
+    rdVector_Scale3Add3(out2, &player->velocitySlope, swrRace_deltaTimeSecs + swrRace_deltaTimeSecs, &slopeForce);
     float outLen = rdVector_Len3(out2);
     float absLen = (outLen < 0.0) ? -outLen : outLen;
     float absSteer = (steerMag < 0.0) ? -steerMag : steerMag;
@@ -7238,8 +7054,7 @@ float swrRace_RaycastGround(swrRace* player, rdVector3* pos, int* outSurfaceNorm
 
     swrRace_ResetCollisionHit();
     if ((player->flags1 & swrObjTest_FLAG1_FULL_RAYCAST) == 0)
-        hitDist = swrModel_CollideRayWithMesh(player->splineTrackMesh, ray,
-                                              (float*) &outPoint, (float*) &outNormal);
+        hitDist = swrModel_CollideRayWithMesh(player->splineTrackMesh, ray, (float*)&outPoint, (float*)&outNormal);
     else
         hitDist = -1.0f;
 
@@ -7257,16 +7072,16 @@ float swrRace_RaycastGround(swrRace* player, rdVector3* pos, int* outSurfaceNorm
     player->terrainModel = swrRace_GetCollisionHit();
 
     if (hitDist < 0.0) {
-        ((float*) outSurfaceNormal)[0] = 0.0;
-        ((float*) outSurfaceNormal)[1] = 0.0;
-        ((float*) outSurfaceNormal)[2] = 1.0;
+        ((float*)outSurfaceNormal)[0] = 0.0;
+        ((float*)outSurfaceNormal)[1] = 0.0;
+        ((float*)outSurfaceNormal)[2] = 1.0;
         player->groundZ = -10000.0f;
         return 100000.0f;
     }
 
-    ((float*) outSurfaceNormal)[0] = outNormal.x;
-    ((float*) outSurfaceNormal)[1] = outNormal.y;
-    ((float*) outSurfaceNormal)[2] = outNormal.z;
+    ((float*)outSurfaceNormal)[0] = outNormal.x;
+    ((float*)outSurfaceNormal)[1] = outNormal.y;
+    ((float*)outSurfaceNormal)[2] = outNormal.z;
     player->groundZ = outPoint.z;
     return hitDist - 2.0f;
 }
@@ -7293,11 +7108,11 @@ float swrRace_UpdateGroundContact(swrRace* player, float* velocity, int scrapeDa
     prevPos.z = velocity[2];
 
     // retail recomputes this in ST0 at each use and never rounds it to float
-    const long double progress = (long double) ((float) player->lodDistance - 400.0f) * 0.0016666667f;
+    const long double progress = (long double)((float)player->lodDistance - 400.0f) * 0.0016666667f;
     if ((progress < 1.0f) || ((player->flags0 & swrObjTest_FLAG0_LOCAL) != 0) || ((player->flags1 & swrObjTest_FLAG1_FORCE_GROUND) != 0)) {
         uint32_t flags1;
         if (((player->flags1 & swrObjTest_FLAG1_FLAT_CACHE) == 0) || ((player->flags1 & swrObjTest_FLAG1_ON_FLAT) == 0)) {
-            groundDist = swrRace_RaycastGround(player, (rdVector3*) velocity, (int*) up);
+            groundDist = swrRace_RaycastGround(player, (rdVector3*)velocity, (int*)up);
             flags1 = player->flags1;
             if ((flags1 & swrObjTest_FLAG1_ON_FLAT) == 0)
                 flags1 = flags1 & ~swrObjTest_FLAG1_FLAT_CACHE;
@@ -7322,15 +7137,11 @@ float swrRace_UpdateGroundContact(swrRace* player, float* velocity, int scrapeDa
         player->up.y = up->y;
         player->up.z = up->z;
 
-        if (((player->flags0 & (swrObjTest_FLAG0_RESPAWN | swrObjTest_FLAG0_DEAD)) == 0) &&
-            ((0.1f < player->throttle) || (0.1f < -player->throttle) ||
-             ((player->flags0 & swrObjTest_FLAG0_RESPAWN_INVINC) == 0))) {
+        if (((player->flags0 & (swrObjTest_FLAG0_RESPAWN | swrObjTest_FLAG0_DEAD)) == 0) && ((0.1f < player->throttle) || (0.1f < -player->throttle) || ((player->flags0 & swrObjTest_FLAG0_RESPAWN_INVINC) == 0))) {
             if ((player->flags1 & swrObjTest_FLAG1_MAGNET) == 0)
-                swrRace_ApplySlopeSteering(player, (int) velocity, scrapeData, groundDist, up, &slopeOut1,
-                                           &slopeOut2);
+                swrRace_ApplySlopeSteering(player, (int)velocity, scrapeData, groundDist, up, &slopeOut1, &slopeOut2);
             else
-                swrRace_ApplySlopeSteeringMagnet(player, (int) velocity, scrapeData, groundDist, up,
-                                                 &slopeOut1, &slopeOut2);
+                swrRace_ApplySlopeSteeringMagnet(player, (int)velocity, scrapeData, groundDist, up, &slopeOut1, &slopeOut2);
         }
 
         if ((player->flags0 & swrObjTest_FLAG0_ZOFF) == 0)
@@ -7339,21 +7150,20 @@ float swrRace_UpdateGroundContact(swrRace* player, float* velocity, int scrapeDa
         if (groundDist < 0.0)
             groundDist = 2.0f;
 
-        if ((((uint8_t) player->flags0 & 0xf) == swrObjTest_FLAG0_RACING) && ((player->flags0 & swrObjTest_FLAG0_LOCAL) == 0) &&
-            (0.0f <= progress && progress <= 1.0f)) {
+        if ((((uint8_t)player->flags0 & 0xf) == swrObjTest_FLAG0_RACING) && ((player->flags0 & swrObjTest_FLAG0_LOCAL) == 0) && (0.0f <= progress && progress <= 1.0f)) {
             swrSpline_EvaluateAtOffset(&player->splineCursor, &splineMat, 0.0);
-            velocity[2] = (float) ((splineMat.vD.z - velocity[2]) * progress + velocity[2]);
+            velocity[2] = (float)((splineMat.vD.z - velocity[2]) * progress + velocity[2]);
         }
 
         if ((player->flags1 & swrObjTest_FLAG1_ON_FLAT) == 0) {
             if ((player->flags0 & swrObjTest_FLAG0_LOCAL) == 0) {
-                swrRace_CollideBlockMove((rdVector3*) velocity, &prevPos, player->collisionModel, &collideNormal);
+                swrRace_CollideBlockMove((rdVector3*)velocity, &prevPos, player->collisionModel, &collideNormal);
             } else {
                 rdVector3 before;
                 before.x = velocity[0];
                 before.y = velocity[1];
                 before.z = velocity[2];
-                swrRace_DetectWallScrape(player, velocity, (float*) scrapeData);
+                swrRace_DetectWallScrape(player, velocity, (float*)scrapeData);
                 wallDelta.x = player->wallPushback.x + (velocity[0] - before.x);
                 wallDelta.y = player->wallPushback.y + (velocity[1] - before.y);
                 wallDelta.z = player->wallPushback.z + (velocity[2] - before.z);
@@ -7361,19 +7171,18 @@ float swrRace_UpdateGroundContact(swrRace* player, float* velocity, int scrapeDa
             }
         }
 
-        if (1.0f <= ((float) player->lodDistance - 40.0f) * 0.016666668f) {
+        if (1.0f <= ((float)player->lodDistance - 40.0f) * 0.016666668f) {
             // no fresh hover-pad data: mark all four pads "no ground"
             rdMatrix44* pad = &player->shadowXf0;
             for (int i = 0; i < 4; i++)
                 pad[i].vD.z = -100000.0f;
         } else {
-            groundDist = swrRace_UpdateHoverPads(player, (rdVector3*) velocity, *(int*) (hoverPadState + 8),
-                                                 groundDist, &up->x);
+            groundDist = swrRace_UpdateHoverPads(player, (rdVector3*)velocity, *(int*)(hoverPadState + 8), groundDist, &up->x);
         }
     } else {
         player->terrainModel = (swrModel_Node*)player->splineTrackMesh;
         player->flags1 = player->flags1 | swrObjTest_FLAG1_GROUND_CACHED;
-        if (((uint8_t) player->flags0 & 0xf) == swrObjTest_FLAG0_RACING) {
+        if (((uint8_t)player->flags0 & 0xf) == swrObjTest_FLAG0_RACING) {
             swrSpline_EvaluateAtOffset(&player->splineCursor, &splineMat, 0.0);
             velocity[2] = splineMat.vD.z;
         }
@@ -7381,7 +7190,7 @@ float swrRace_UpdateGroundContact(swrRace* player, float* velocity, int scrapeDa
         up->x = 0.0;
         up->y = 0.0;
         up->z = 1.0;
-        if (((uint8_t) player->flags0 & 0xf) == swrObjTest_FLAG0_RACING)
+        if (((uint8_t)player->flags0 & 0xf) == swrObjTest_FLAG0_RACING)
             player->flags1 = player->flags1 | swrObjTest_FLAG1_SPLINE_SNAP;
     }
 
@@ -7476,9 +7285,7 @@ RETAIL_FP void swrRace_ComputeTiltAngles(rdVector3* fwd, rdVector3* right, rdVec
 // alignment (out->z / bank) is clamped to +-85 deg. groundDist/hoverHi/hoverLo gate how strongly
 // the correction applies as the pod nears the ground.
 // 0x004764e0
-RETAIL_FP void swrRace_AlignToSurface(swrRace* player, rdVector3* up, rdVector3* fwd_vB, rdVector3* vA_fallback,
-                                      rdVector3* down_ref, float groundDist, float hoverHi, float hoverLo,
-                                      rdVector3* pRDot)
+RETAIL_FP void swrRace_AlignToSurface(swrRace* player, rdVector3* up, rdVector3* fwd_vB, rdVector3* vA_fallback, rdVector3* down_ref, float groundDist, float hoverHi, float hoverLo, rdVector3* pRDot)
 {
     rdVector3 surfRight;
     rdVector3 surfFwd;
@@ -7573,12 +7380,12 @@ void swrRace_CollectMeshNodes(swrModel_Node* node)
         return;
     }
     if (swrModel_NodeGetFlags(node) == NODE_MESH_GROUP) {
-        for (int i = 0; i < (int) node->num_children && swrRace_meshNodeCount < 10; i++) {
+        for (int i = 0; i < (int)node->num_children && swrRace_meshNodeCount < 10; i++) {
             swrModel_NodeType mesh = node->children.nodes[i]->type;
-            if (mesh != 0 && *(int*) ((char*) mesh + 8) != 0) {
+            if (mesh != 0 && *(int*)((char*)mesh + 8) != 0) {
                 bool dup = false;
                 for (int j = 0; j < swrRace_meshNodeCount && !dup; j++) {
-                    if (*(int*) ((char*) swrRace_meshNodeCollection[j] + 8) == *(int*) ((char*) mesh + 8)) {
+                    if (*(int*)((char*)swrRace_meshNodeCollection[j] + 8) == *(int*)((char*)mesh + 8)) {
                         dup = true;
                     }
                 }
@@ -7589,7 +7396,7 @@ void swrRace_CollectMeshNodes(swrModel_Node* node)
             }
         }
     } else if ((swrModel_NodeGetFlags(node) & NODE_HAS_CHILDREN) != 0) {
-        for (int i = 0; i < (int) swrModel_NodeGetNumChildren(node); i++) {
+        for (int i = 0; i < (int)swrModel_NodeGetNumChildren(node); i++) {
             swrRace_CollectMeshNodes(node->children.nodes[i]);
         }
     }
@@ -7604,7 +7411,7 @@ void swrRace_AssignRandomMeshNodes(swrModel_Node* node)
         return;
     }
     if (swrModel_NodeGetFlags(node) == NODE_MESH_GROUP) {
-        for (int i = 0; i < (int) node->num_children; i++) {
+        for (int i = 0; i < (int)node->num_children; i++) {
             if (node->children.nodes[i]->type != 0) {
                 swrRace_meshNodeRoundRobin = (swrRace_meshNodeRoundRobin + 1) % swrRace_meshNodeCount;
                 node->children.nodes[i]->type = swrRace_meshNodeCollection[swrRace_meshNodeRoundRobin];
@@ -7612,7 +7419,7 @@ void swrRace_AssignRandomMeshNodes(swrModel_Node* node)
             }
         }
     } else if ((swrModel_NodeGetFlags(node) & NODE_HAS_CHILDREN) != 0) {
-        for (int i = 0; i < (int) swrModel_NodeGetNumChildren(node); i++) {
+        for (int i = 0; i < (int)swrModel_NodeGetNumChildren(node); i++) {
             swrRace_AssignRandomMeshNodes(node->children.nodes[i]);
         }
     }
@@ -7686,15 +7493,15 @@ void swrRace_SpawnEngineFireball(swrRace* player, int engineSlot, rdVector3* pos
         }
         (&m.vB.x)[k] = b;
     }
-    rdVector_Cross3((rdVector3*) &m.vC, (rdVector3*) &m.vA, (rdVector3*) &m.vB);
-    rdVector_Cross3((rdVector3*) &m.vB, (rdVector3*) &m.vC, (rdVector3*) &m.vA);
-    rdVector_Normalize3Acc((rdVector3*) &m.vA);
-    rdVector_Normalize3Acc((rdVector3*) &m.vB);
-    rdVector_Normalize3Acc((rdVector3*) &m.vC);
+    rdVector_Cross3((rdVector3*)&m.vC, (rdVector3*)&m.vA, (rdVector3*)&m.vB);
+    rdVector_Cross3((rdVector3*)&m.vB, (rdVector3*)&m.vC, (rdVector3*)&m.vA);
+    rdVector_Normalize3Acc((rdVector3*)&m.vA);
+    rdVector_Normalize3Acc((rdVector3*)&m.vB);
+    rdVector_Normalize3Acc((rdVector3*)&m.vC);
     float spread = scale * 1.5f - scale;
-    rdVector_Scale3((rdVector3*) &m.vA, (long double)swrUtils_Rand() * 4.6566129e-10f * spread + scale, (rdVector3*) &m.vA);
-    rdVector_Scale3((rdVector3*) &m.vB, (long double)swrUtils_Rand() * 4.6566129e-10f * spread + scale, (rdVector3*) &m.vB);
-    rdVector_Scale3((rdVector3*) &m.vC, (long double)swrUtils_Rand() * 4.6566129e-10f * spread + scale, (rdVector3*) &m.vC);
+    rdVector_Scale3((rdVector3*)&m.vA, (long double)swrUtils_Rand() * 4.6566129e-10f * spread + scale, (rdVector3*)&m.vA);
+    rdVector_Scale3((rdVector3*)&m.vB, (long double)swrUtils_Rand() * 4.6566129e-10f * spread + scale, (rdVector3*)&m.vB);
+    rdVector_Scale3((rdVector3*)&m.vC, (long double)swrUtils_Rand() * 4.6566129e-10f * spread + scale, (rdVector3*)&m.vC);
 
     swrModel_AnimationsResetToZero(fx_podasx_anim);
     swrModel_AnimationsResetToZero2(fx_podasx_anim, 3.0f);
@@ -7702,15 +7509,14 @@ void swrRace_SpawnEngineFireball(swrRace* player, int engineSlot, rdVector3* pos
     // When a valid engine slot is set, position the fireball at that engine's matrix;
     // otherwise use the caller-supplied point.
     if (player->fireballEngineSlot >= 0) {
-        pos = (rdVector3*) ((char*) player + (player->fireballEngineSlot + 0xe) * 0x40);
+        pos = (rdVector3*)((char*)player + (player->fireballEngineSlot + 0xe) * 0x40);
     }
-    rdVector_Copy3((rdVector3*) &m.vD, pos);
+    rdVector_Copy3((rdVector3*)&m.vD, pos);
 
-    swrModel_Node* src =
-        (player->partNodes == NULL) ? player->lodBodyNode : player->partNodes[1];
+    swrModel_Node* src = (player->partNodes == NULL) ? player->lodBodyNode : player->partNodes[1];
     swrRace_RandomizeMeshNodes(fireballNodePtr, src);
     rdMatrix_Copy44(&swrRace_fireballTransform, &m);
-    swrModel_NodeSetTransform((swrModel_NodeTransformed*) fireballNodePtr, &m);
+    swrModel_NodeSetTransform((swrModel_NodeTransformed*)fireballNodePtr, &m);
     swrModel_NodeModifyFlags(fireballNodePtr, 2, 3, 0x10, 2);
 }
 
@@ -8288,19 +8094,15 @@ RETAIL_FP void swrRace_UpdateEnergyBinder(swrRace* player, int side, rdVector3* 
 // 0x00477ad0
 void swrRace_CalculateTiltFromTurn(int pEngine, rdVector4* pXformZ, float ZMotion, rdVector3* pRDot)
 {
-    swrRace* player = (swrRace*) pEngine;
+    swrRace* player = (swrRace*)pEngine;
     float hoverHi = player->podStats.hoverHeight * 1.5f;
-    float hoverLo = (player->podStats.intersectRadius + player->podStats.intersectRadius +
-                     player->podStats.hoverHeight) *
-                    0.33333334f;
+    float hoverLo = (player->podStats.intersectRadius + player->podStats.intersectRadius + player->podStats.hoverHeight) * 0.33333334f;
 
     // Outside magnet mode, lift the standing tilt target out of pRDot->z before re-aligning.
     if ((player->flags1 & swrObjTest_FLAG1_MAGNET) == 0)
         pRDot->z = pRDot->z - player->tiltAngleTarget;
 
-    swrRace_AlignToSurface(player, (rdVector3*) pXformZ, (rdVector3*) &player->transform.vB,
-                           (rdVector3*) &player->transform.vA, &player->world_gravity, ZMotion, hoverHi,
-                           hoverLo, pRDot);
+    swrRace_AlignToSurface(player, (rdVector3*)pXformZ, (rdVector3*)&player->transform.vB, (rdVector3*)&player->transform.vA, &player->world_gravity, ZMotion, hoverHi, hoverLo, pRDot);
 
     // Magnet mode (flags1 0x400) suppresses ALL of the player banking + manual tilt below; only the
     // surface alignment from swrRace_AlignToSurface reaches the tilt axis.
@@ -8311,9 +8113,7 @@ void swrRace_CalculateTiltFromTurn(int pEngine, rdVector4* pXformZ, float ZMotio
         // on the ground / 70 deg airborne), then blend the change into pRDot->z.
         float prevTilt = player->tiltAngleTarget;
         float maxAngle = ((player->flags0 & swrObjTest_FLAG0_AI) == 0) ? 70.0f : 300.0f;
-        swrRace_SetAngleFromTurnRate(&player->tiltAngleTarget, player->turnRate,
-                                     *(void**) &player->turnRateTarget, player->podStats.maxTurnRate,
-                                     maxAngle);
+        swrRace_SetAngleFromTurnRate(&player->tiltAngleTarget, player->turnRate, *(void**)&player->turnRateTarget, player->podStats.maxTurnRate, maxAngle);
         pRDot->z = pRDot->z - (player->tiltAngleTarget - prevTilt) * 0.2f;
 
         // Manual tilt (player holding a lean) pulls pRDot->z toward tiltManualMult * 80 deg.
@@ -8347,8 +8147,7 @@ RETAIL_FP void swrRace_UpdateTurn2(swrRace* player, rdVector3* pos, rdVector3* t
     float vCy = player->transform.vC.y;
     float vCz = player->transform.vC.z;
 
-    if (((player->lodDistance - 400.0f) * (float)0.0016666667f < 1.0) || ((player->flags0 & swrObjTest_FLAG0_LOCAL) != 0) ||
-        ((player->flags1 & swrObjTest_FLAG1_FORCE_GROUND) != 0)) {
+    if (((player->lodDistance - 400.0f) * (float)0.0016666667f < 1.0) || ((player->flags0 & swrObjTest_FLAG0_LOCAL) != 0) || ((player->flags1 & swrObjTest_FLAG1_FORCE_GROUND) != 0)) {
         // full 3-axis update: build a horizontal axis (hx, hy) from vB (fall back to vC near-vertical)
         float hx = -vBx;
         float hy = vBy;
@@ -8422,9 +8221,9 @@ RETAIL_FP void swrRace_UpdateTurn2(swrRace* player, rdVector3* pos, rdVector3* t
 
     player->orthoRenormCounter = player->orthoRenormCounter - 1;
     if (player->orthoRenormCounter < 0) {
-        rdVector_Normalize3Acc((rdVector3*) &player->transform.vA);
-        rdVector_Normalize3Acc((rdVector3*) &player->transform.vB);
-        rdVector_Normalize3Acc((rdVector3*) &player->transform.vC);
+        rdVector_Normalize3Acc((rdVector3*)&player->transform.vA);
+        rdVector_Normalize3Acc((rdVector3*)&player->transform.vB);
+        rdVector_Normalize3Acc((rdVector3*)&player->transform.vC);
         player->orthoRenormCounter = 8;
     }
     player->transform.vD.x = pos->x;
@@ -8545,16 +8344,16 @@ RETAIL_FP void swrRace_UpdateHeat(swrRace* player)
     player->engineTemp = 0.0f;
     int part;
     if (spinDir < 0) {
-        part = (int) ((long double) swrUtils_Rand() * (float) SWR_CTL_RAND_NORM * 3.0f);
+        part = (int)((long double)swrUtils_Rand() * (float)SWR_CTL_RAND_NORM * 3.0f);
     } else if (spinDir > 0) {
-        part = 3 - (int) ((long double) swrUtils_Rand() * (float) SWR_CTL_RAND_NORM * -3.0f);
+        part = 3 - (int)((long double)swrUtils_Rand() * (float)SWR_CTL_RAND_NORM * -3.0f);
     } else {
-        part = (int) ((long double) swrUtils_Rand() * (float) SWR_CTL_RAND_NORM * 6.0f);
+        part = (int)((long double)swrUtils_Rand() * (float)SWR_CTL_RAND_NORM * 6.0f);
     }
 
     if ((player->engineStatus[part] & swrRace_ENGINESTATUS_ON_FIRE) == 0) {
-        rdVector3 origin = {0.0f, 0.0f, 0.0f};
-        swrRace_SpawnEngineFireball(player, 2 - part / 3, &origin, (float) 0.1f);
+        rdVector3 origin = { 0.0f, 0.0f, 0.0f };
+        swrRace_SpawnEngineFireball(player, 2 - part / 3, &origin, (float)0.1f);
     }
     player->engineStatus[part] |= swrRace_ENGINESTATUS_ON_FIRE;
     player->flags0 &= ~swrObjTest_FLAG0_BOOSTING;
@@ -8658,7 +8457,7 @@ RETAIL_FP int swrRace_CollideTrack(rdVector3* curPos, rdVector3* prevPos, swrMod
     float len = rdVector_Len3(&seg);
     if ((float)0.001f < len) {
         // Cast a ray from prevPos along the unit movement direction, over the segment length.
-        long double inv = 1.0f / len;// unrounded in retail
+        long double inv = 1.0f / len; // unrounded in retail
         float ray[7];
         ray[0] = prevPos->x;
         ray[1] = prevPos->y;
@@ -8674,8 +8473,7 @@ RETAIL_FP int swrRace_CollideTrack(rdVector3* curPos, rdVector3* prevPos, swrMod
             // Push curPos back out past the contact plane along the normal (+2.0 of clearance,
             // i.e. the stored -2.0 skin subtracted).
             // retail sums the second dot product y, z, x
-            float push = (normal.x * hitPoint.x + normal.y * hitPoint.y + normal.z * hitPoint.z) -
-                         (normal.y * curPos->y + normal.z * curPos->z + curPos->x * normal.x) + 2.0f;
+            float push = (normal.x * hitPoint.x + normal.y * hitPoint.y + normal.z * hitPoint.z) - (normal.y * curPos->y + normal.z * curPos->z + curPos->x * normal.x) + 2.0f;
             curPos->x += normal.x * push;
             curPos->y += normal.y * push;
             curPos->z += normal.z * push;
@@ -8697,8 +8495,7 @@ RETAIL_FP void swrRace_IntegrateMotion(swrRace* player, rdVector3* b, rdVector3*
     swrRace_ApplyTraction(player, speed, d, &vel);
 
     // Flatten a too-steep climb (unless on a wall/repulsor surface).
-    if ((player->flags1 & swrObjTest_FLAG1_MAGNET) == 0 && (player->flags0 & swrObjTest_FLAG0_ZON) == 0 && 0.0f < vel.z)
-    {
+    if ((player->flags1 & swrObjTest_FLAG1_MAGNET) == 0 && (player->flags0 & swrObjTest_FLAG0_ZON) == 0 && 0.0f < vel.z) {
         // retail stores horiz as a float but scales the unrounded sum for the compare
         long double horizRaw = vel.x * vel.x + vel.y * vel.y;
         float horiz = horizRaw;
@@ -8718,26 +8515,19 @@ RETAIL_FP void swrRace_IntegrateMotion(swrRace* player, rdVector3* b, rdVector3*
     player->velocityCollisionOpponent.z *= stdMath_Decelerator(4.0f, swrRace_deltaTimeSecs);
 
     // Blend in the slope velocity (skipped while spun out / idle on the ground).
-    if ((player->flags0 & (swrObjTest_FLAG0_RESPAWN | swrObjTest_FLAG0_DEAD)) == 0 &&
-        ((float)0.1f < player->throttle || (float)0.1f < -player->throttle || (player->flags0 & swrObjTest_FLAG0_RESPAWN_INVINC) == 0))
-    {
+    if ((player->flags0 & (swrObjTest_FLAG0_RESPAWN | swrObjTest_FLAG0_DEAD)) == 0 && ((float)0.1f < player->throttle || (float)0.1f < -player->throttle || (player->flags0 & swrObjTest_FLAG0_RESPAWN_INVINC) == 0)) {
         // retail sums z, y, x and tests the unrounded dot; dot is then used as a float
         long double dotRaw = (vel.z * player->velocitySlope.z + vel.y * player->velocitySlope.y) + vel.x * player->velocitySlope.x;
         float dot = dotRaw;
         float len;
-        if (dotRaw < 0.0f || (len = rdVector_Len3(&player->velocitySlope)) <= 1.0f)
-        {
+        if (dotRaw < 0.0f || (len = rdVector_Len3(&player->velocitySlope)) <= 1.0f) {
             vel.x += player->velocitySlope.x;
             vel.y += player->velocitySlope.y;
             vel.z += player->velocitySlope.z;
-        }
-        else
-        {
-            if (1.0f < speed)
-            {
+        } else {
+            if (1.0f < speed) {
                 long double ratio = dot / (speed * 60.0f);
-                if (0.0f < ratio)
-                {
+                if (0.0f < ratio) {
                     long double dtr = swrRace_deltaTimeSecs * ratio;
                     player->accelThrust = (dtr + dtr) + player->accelThrust;
                 }
@@ -8755,16 +8545,13 @@ RETAIL_FP void swrRace_IntegrateMotion(swrRace* player, rdVector3* b, rdVector3*
     // Once the pod is beyond the LOD distance, freeze the move delta and bail. lodDistance is the
     // distance to the nearest active viewport camera (set in swrObjTest_F0); (lodDistance - 400)/600 >= 1
     // means >= ~1000 units away. Skipped for local players and FORCE_GROUND pods.
-    if (1.0 <= ((float)player->lodDistance - 400.0f) * (float)0.0016666667f &&
-        (player->flags0 & swrObjTest_FLAG0_LOCAL) == 0 && (player->flags1 & swrObjTest_FLAG1_FORCE_GROUND) == 0)
-    {
+    if (1.0 <= ((float)player->lodDistance - 400.0f) * (float)0.0016666667f && (player->flags0 & swrObjTest_FLAG0_LOCAL) == 0 && (player->flags1 & swrObjTest_FLAG1_FORCE_GROUND) == 0) {
         player->wallPushback.x = 0.0f;
         player->wallPushback.y = 0.0f;
         player->wallPushback.z = 0.0f;
         return;
     }
-    if ((player->flags1 & swrObjTest_FLAG1_ON_FLAT) != 0)
-    {
+    if ((player->flags1 & swrObjTest_FLAG1_ON_FLAT) != 0) {
         player->wallPushback.x = 0.0f;
         player->wallPushback.y = 0.0f;
         player->wallPushback.z = 0.0f;
@@ -8789,16 +8576,13 @@ RETAIL_FP void swrRace_IntegrateMotion(swrRace* player, rdVector3* b, rdVector3*
 // 0x004787f0
 long double swrRace_ApplyBoost(swrRace* player)
 {
-    if ((player->flags0 & swrObjTest_FLAG0_BOOSTING) == 0)
-    {
+    if ((player->flags0 & swrObjTest_FLAG0_BOOSTING) == 0) {
         // Not boosting: bleed boostValue down, then snap tiny values to zero.
         if (0.0f < player->boostValue)
             player->boostValue *= stdMath_Decelerator(5.0f, swrRace_deltaTimeSecs);
         if (player->boostValue < 0.001f)
             player->boostValue = 0.0f;
-    }
-    else
-    {
+    } else {
         // Boosting: charge boostValue at 1.5/sec.
         player->boostValue += swrRace_deltaTimeSecs * 1.5f;
     }
@@ -8820,24 +8604,19 @@ void swrRace_DeathSpeed(swrRace* player, float a, float b)
     // Ignore while already exploding/dying/respawning, or collision-disabled.
     if ((flags0 & (swrObjTest_FLAG0_RESPAWN | swrObjTest_FLAG0_RESPAWN_INVINC | swrObjTest_FLAG0_DEAD)) != 0 || (player->flags1 & swrObjTest_FLAG1_FINISHED) != 0)
         return;
-    if ((player->flags1 & swrObjTest_FLAG1_IMMUNITY) != 0)
-    {
+    if ((player->flags1 & swrObjTest_FLAG1_IMMUNITY) != 0) {
         player->flags1 &= ~swrObjTest_FLAG1_IMMUNITY;
         return;
     }
 
     // Both impact components must clear their thresholds, and the pod must not be invincible.
-    if (swrRace_DeathSpeedDrop < b && swrRace_DeathSpeedMin < a && swrRace_IsInvincible == 0)
-    {
-        if (200.0f <= player->speedValue && (flags0 & swrObjTest_FLAG0_AI) == 0)
-        {
+    if (swrRace_DeathSpeedDrop < b && swrRace_DeathSpeedMin < a && swrRace_IsInvincible == 0) {
+        if (200.0f <= player->speedValue && (flags0 & swrObjTest_FLAG0_AI) == 0) {
             // Fast enough and not on a no-death surface: explode, spinning toward the turn direction.
             swrRace_Explode(player, (0.0f <= player->turnModifier) ? 2 : 1);
             player->throttle = 5.0f;
             player->flags0 |= swrObjTest_FLAG0_BOOSTING;
-        }
-        else
-        {
+        } else {
             // Otherwise just flag for a respawn instead of exploding.
             player->flags0 |= swrObjTest_FLAG0_RESPAWN;
         }
@@ -9330,28 +9109,22 @@ void swrRace_IncrementFrameTimer(void)
     // Per-frame timestep update. The original calls stdlib_timeGetTime (0x0048c490),
     // a thin wrapper around the winmm timeGetTime import; src/ reimpls call timeGetTime
     // directly (see stdControl.c). swr_FastMode swaps the measured delta for a fixed one.
-    if (swr_FastMode == 0)
-    {
+    if (swr_FastMode == 0) {
         DWORD now = timeGetTime();
         swrRace_deltaTimeSecs = (double)(now - swr_systemTimeMs) * swrRace_msToSecondsScale;
         // dt_raw_d keeps the un-clamped delta (this copy precedes the max clamp below).
         swrRace_dt_raw_d = swrRace_deltaTimeSecs;
-        if (swrRace_maxDeltaTimeSecs < swrRace_deltaTimeSecs)
-        {
+        if (swrRace_maxDeltaTimeSecs < swrRace_deltaTimeSecs) {
             swrRace_deltaTimeSecs = 0.1f;
         }
         swr_systemTimeMs = now;
-    }
-    else
-    {
+    } else {
         swrRace_deltaTimeSecs = swr_fixedDeltaTimeSecs;
     }
-    if (swrGui_Stopped != 0)
-    {
+    if (swrGui_Stopped != 0) {
         swrRace_deltaTimeSecs = 0.0;
     }
-    if (swrRace_deltaTimeSecs <= swrRace_minDeltaTimeSecs)
-    {
+    if (swrRace_deltaTimeSecs <= swrRace_minDeltaTimeSecs) {
         swrRace_deltaTimeSecs = 0.002f;
     }
     swrRace_fdeltaTimeSecs = (float)swrRace_deltaTimeSecs;
@@ -9372,7 +9145,7 @@ RETAIL_FP int swrRace_CollideBlockMove(rdVector3* curPos, rdVector3* prevPos, sw
     delta.z = curPos->z - prevPos->z;
     ray[6] = rdVector_Len3(&delta);
     if ((float)0.001f < ray[6]) {
-        long double invLen = 1.0f / ray[6];// unrounded in retail
+        long double invLen = 1.0f / ray[6]; // unrounded in retail
         ray[0] = prevPos->x;
         ray[1] = prevPos->y;
         ray[2] = prevPos->z;

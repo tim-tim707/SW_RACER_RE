@@ -93,7 +93,8 @@ static void load_config() {
     g_cfg.ai_blocking = config::get_int("ai", "ai_blocking", g_cfg.ai_blocking) != 0;
     g_cfg.avoidance = config::get_float("ai", "avoidance", g_cfg.avoidance);
     g_cfg.player_catchup = config::get_int("ai", "player_catchup", g_cfg.player_catchup) != 0;
-    g_cfg.player_catchup_cap = config::get_float("ai", "player_catchup_cap", g_cfg.player_catchup_cap);
+    g_cfg.player_catchup_cap =
+        config::get_float("ai", "player_catchup_cap", g_cfg.player_catchup_cap);
 }
 
 static void save_config() {
@@ -288,7 +289,8 @@ typedef void(__cdecl *swrRace_UpdateCatchup_t)(swrRace *player);
 typedef void(__cdecl *swrRace_ApplyPodProximityForce_t)(swrRace *player);
 
 extern "C" void __cdecl swrObjJdge_InitAISettingsForTrack_delta(swrObjJdge *judge) {
-    hook_call_original((swrObjJdge_InitAISettingsForTrack_t) swrObjJdge_InitAISettingsForTrack_ADDR, judge);
+    hook_call_original((swrObjJdge_InitAISettingsForTrack_t) swrObjJdge_InitAISettingsForTrack_ADDR,
+                       judge);
 
     g_track_level = swrRace_AILevel;
     g_track_spread = ai_spread;
@@ -319,8 +321,8 @@ extern "C" void __cdecl swrRace_UpdateCatchup_delta(swrRace *player) {
     // Catch-up assist for a solo human. Vanilla runs this only for a trailing splitscreen player
     // (swrObjJdge_NumLocalPlayers() > 1, paced on the gap to local player 1); reuse the same formula against
     // the gap to the race leader so it means something with one human on the grid.
-    if (local && g_cfg.player_catchup && swrMultiplayer_enabled == 0 && swrObjJdge_NumLocalPlayers() <= 1 &&
-        player->gapToLeader > 0.0f) {
+    if (local && g_cfg.player_catchup && swrMultiplayer_enabled == 0 &&
+        swrObjJdge_NumLocalPlayers() <= 1 && player->gapToLeader > 0.0f) {
         const float trackLen = swrSpline_GetTrackLength();
         if (trackLen > 0.0f) {
             const float invTrackLen = 500000.0f / trackLen;
@@ -380,7 +382,8 @@ extern "C" void __cdecl swrRace_ApplyPodProximityForce_delta(swrRace *player) {
 }
 
 void ai_tuning_RegisterHooks() {
-    hook_function("swrObjJdge_InitAISettingsForTrack", (uint32_t) swrObjJdge_InitAISettingsForTrack_ADDR,
+    hook_function("swrObjJdge_InitAISettingsForTrack",
+                  (uint32_t) swrObjJdge_InitAISettingsForTrack_ADDR,
                   (uint8_t *) swrObjJdge_InitAISettingsForTrack_delta);
     hook_function("swrRace_UpdateCatchup", (uint32_t) swrRace_UpdateCatchup_ADDR,
                   (uint8_t *) swrRace_UpdateCatchup_delta);

@@ -18,8 +18,7 @@ int stdConffile_OpenWrite(char* pFilename)
         return 0;
 
     stdConffile_writeFile = (*stdPlatform_hostServices_ptr->fileOpen)(pFilename, "wb");
-    if (stdConffile_writeFile == NULL)
-    {
+    if (stdConffile_writeFile == NULL) {
         stdConffile_writeFile = NULL;
         return 0;
     }
@@ -35,15 +34,11 @@ int stdConffile_OpenMode(const char* pFilename, const char* openMode)
         stdConffile_PushStack();
 
     // "none" opens a conffile context with no backing file (in-memory only)
-    if (strcmp(pFilename, "none") == 0)
-    {
+    if (strcmp(pFilename, "none") == 0) {
         stdConffile_openFile = NULL;
-    }
-    else
-    {
+    } else {
         stdConffile_openFile = (*stdPlatform_hostServices_ptr->fileOpen)(pFilename, openMode);
-        if (stdConffile_openFile == NULL)
-        {
+        if (stdConffile_openFile == NULL) {
             stdConffile_openFile = NULL;
             if (stdConffile_bOpen != 0)
                 stdConffile_PopStack();
@@ -62,14 +57,12 @@ int stdConffile_OpenMode(const char* pFilename, const char* openMode)
 // 0x00487900
 void stdConffile_Close(void)
 {
-    if (stdConffile_bOpen != 0)
-    {
+    if (stdConffile_bOpen != 0) {
         if (stdConffile_openFile != NULL)
             (*stdPlatform_hostServices_ptr->fileClose)(stdConffile_openFile);
         stdConffile_openFile = NULL;
         (*stdPlatform_hostServices_ptr->free)(stdConffile_g_aLine);
-        if (stdConffile_stackLevel != 0)
-        {
+        if (stdConffile_stackLevel != 0) {
             stdConffile_PopStack();
             return;
         }
@@ -80,8 +73,7 @@ void stdConffile_Close(void)
 // 0x00487960
 void stdConffile_CloseWrite(void)
 {
-    if (stdConffile_writeFile != NULL)
-    {
+    if (stdConffile_writeFile != NULL) {
         (*stdPlatform_hostServices_ptr->fileClose)(stdConffile_writeFile);
         stdConffile_writeFile = NULL;
         strncpy(stdConffile_aWriteFilename, "NOT_OPEN", 0x7f);
@@ -96,25 +88,20 @@ int stdConffile_ReadArgsFromStr(char* pStr)
     stdConffile_g_entry.numArgs = 0;
 
     char* tok = strtok(pStr, ", \t\n\r");
-    if (tok == NULL)
-    {
+    if (tok == NULL) {
         stdConffile_g_entry.numArgs = 0;
         return 0;
     }
 
-    do
-    {
+    do {
         if (n >= 512)
             return 1;
 
         char* eq = strchr(tok, '=');
-        if (eq == NULL)
-        {
+        if (eq == NULL) {
             stdConffile_g_entry.aArgs[n].argName = tok;
             stdConffile_g_entry.aArgs[n].argValue = tok;
-        }
-        else
-        {
+        } else {
             *eq = '\0';
             stdConffile_g_entry.aArgs[n].argName = tok;
             stdConffile_g_entry.aArgs[n].argValue = eq + 1;
@@ -133,8 +120,7 @@ int stdConffile_ReadArgs(void)
     if (stdConffile_ReadLine() == 0)
         return 0;
 
-    while (stdConffile_ReadArgsFromStr(stdConffile_g_aLine) == 0)
-    {
+    while (stdConffile_ReadArgsFromStr(stdConffile_g_aLine) == 0) {
         if (stdConffile_g_entry.numArgs != 0)
             return 1;
         if (stdConffile_ReadLine() == 0)
@@ -150,8 +136,7 @@ int stdConffile_ReadLine(void)
     size_t remaining = 0xfff;
     char* str = stdConffile_g_aLine;
 
-    do
-    {
+    do {
         if (remaining == 0)
             return 1;
 
@@ -161,22 +146,18 @@ int stdConffile_ReadLine(void)
         stdConffile_linenum++;
 
         char first = *str;
-        if (first != ';' && first != '#' && first != '\n' && first != '\r')
-        {
+        if (first != ';' && first != '#' && first != '\n' && first != '\r') {
             char* comment = strchr(str, '#');
             if (comment != NULL)
                 *comment = '\0';
             strlwr(str);
 
             size_t len = strlen(stdConffile_g_aLine);
-            if (stdConffile_g_aLine[len - 2] == '\\')
-            {
+            if (stdConffile_g_aLine[len - 2] == '\\') {
                 // trailing backslash: continuation, keep reading over the backslash
                 remaining = 0x1000 - len;
                 str = stdConffile_g_aLine + (len - 2);
-            }
-            else
-            {
+            } else {
                 done = true;
                 if (stdConffile_g_aLine[len - 1] == '\r' || stdConffile_g_aLine[len - 1] == '\n')
                     stdConffile_g_aLine[len - 1] = '\0';
@@ -204,8 +185,7 @@ void stdConffile_PushStack(void)
 // 0x00487c90
 void stdConffile_PopStack(void)
 {
-    if (stdConffile_stackLevel != 0)
-    {
+    if (stdConffile_stackLevel != 0) {
         int level = stdConffile_stackLevel - 1;
         strcpy(stdConffile_pFilename, stdConffile_aFilenameStack[level]);
         stdConffile_stackLevel = level;

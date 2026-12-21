@@ -434,105 +434,71 @@ int Main_ParseCmdLine(char* cmdline)
     double atof_res;
 
     token = strtok(cmdline, "\t\n\r");
-    if (token == NULL)
-    {
+    if (token == NULL) {
         return 0;
     }
-    do
-    {
+    do {
         cmp_res = strcmpi(token, "-s");
-        if (cmp_res == 0)
-        {
+        if (cmp_res == 0) {
             token = strtok(NULL, "\t\n\r");
             Main_sound = 0;
-        }
-        else
-        {
+        } else {
             cmp_res = strcmpi(token, "-p");
-            if (cmp_res == 0)
-            {
+            if (cmp_res == 0) {
                 token = strtok(NULL, "\t\n\r");
                 Main_sound_unk = 0;
-            }
-            else
-            {
+            } else {
                 cmp_res = strcmpi(token, "-r");
-                if (cmp_res == 0)
-                {
+                if (cmp_res == 0) {
                     token = strtok(NULL, "\t\n\r");
-                    if (token == NULL)
-                    {
+                    if (token == NULL) {
                         return 1;
                     }
                     atof_res = atof(token);
                     Main_sound_rolloff = atof_res;
-                    if (Main_sound_rolloff < 0.0)
-                    {
+                    if (Main_sound_rolloff < 0.0) {
                         Main_sound_rolloff = 0.0;
                     }
-                }
-                else
-                {
+                } else {
                     cmp_res = strcmpi(token, "-d");
-                    if (cmp_res == 0)
-                    {
+                    if (cmp_res == 0) {
                         token = strtok(NULL, "\t\n\r");
-                        if (token == NULL)
-                        {
+                        if (token == NULL) {
                             return 1;
                         }
                         atof_res = atof(token);
                         Main_sound_doppler_scale = atof_res;
-                        if (Main_sound_doppler_scale < 0.0)
-                        {
+                        if (Main_sound_doppler_scale < 0.0) {
                             Main_sound_doppler_scale = 0.0;
                         }
-                    }
-                    else
-                    {
+                    } else {
                         cmp_res = strcmpi(token, "-nut");
-                        if (cmp_res != 0)
-                        {
+                        if (cmp_res != 0) {
                             cmp_res = strcmpi(token, "-force");
-                            if (cmp_res == 0)
-                            {
+                            if (cmp_res == 0) {
                                 token = strtok(NULL, "\t\n\r");
                                 Main_force_feedback = 0;
-                            }
-                            else
-                            {
+                            } else {
                                 cmp_res = strcmpi(token, "+3DImpacts");
-                                if (cmp_res == 0)
-                                {
+                                if (cmp_res == 0) {
                                     token = strtok(NULL, "\t\n\r");
                                     Main_sound_3dimpact = 0;
-                                }
-                                else
-                                {
+                                } else {
                                     cmp_res = strcmpi(token, "-v");
-                                    if (cmp_res == 0)
-                                    {
+                                    if (cmp_res == 0) {
                                         token = strtok(NULL, "\t\n\r");
                                         Main_settings_menu_only = 1;
-                                    }
-                                    else
-                                    {
+                                    } else {
                                         cmp_res = strcmpi(token, "-i");
-                                        if (cmp_res == 0)
-                                        {
+                                        if (cmp_res == 0) {
                                             token = strtok(NULL, "\t\n\r");
                                             Main_display_intro_scene = 0;
-                                        }
-                                        else
-                                        {
+                                        } else {
                                             cmp_res = strcmpi(token, "-f");
-                                            if (cmp_res == 0)
-                                            {
+                                            if (cmp_res == 0) {
                                                 token = strtok(NULL, "\t\n\r");
                                                 Main_fullscreen_unk = 0;
-                                            }
-                                            else
-                                            {
+                                            } else {
                                                 cmp_res = strcmpi(token, "-snafu");
                                                 if (cmp_res != 0)
                                                     goto next_token;
@@ -546,8 +512,7 @@ int Main_ParseCmdLine(char* cmdline)
                             goto end_condition;
                         }
                         token = strtok(NULL, "\t\n\r");
-                        if (token == NULL)
-                        {
+                        if (token == NULL) {
                             return 1;
                         }
                         Main_nut_delay_ms = atoi(token);
@@ -558,8 +523,7 @@ int Main_ParseCmdLine(char* cmdline)
             }
         }
     end_condition:
-        if (token == NULL)
-        {
+        if (token == NULL) {
             return 1;
         }
     } while (true);

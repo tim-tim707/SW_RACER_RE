@@ -43,8 +43,7 @@ int sithMessage_NetWrite(tSithMessage* pMsg, DPID idTo)
 // 0x004049e0
 void sithMessage_CloseGame(void)
 {
-    if (sithMessage_g_localPlayerId != 0)
-    {
+    if (sithMessage_g_localPlayerId != 0) {
         stdComm_DestroyPlayer(sithMessage_g_localPlayerId);
     }
     stdComm_Close();

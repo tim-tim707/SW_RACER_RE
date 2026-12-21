@@ -81,8 +81,7 @@ void swrDisplay_Shutdown(void)
 {
     for (int slot = SWR_ASSET_BUFFER_MAX_INDEX; slot >= 0; slot--)
         swrModel_FreeSlotMaterials(slot);
-    if (swr_rootModel_ptr != NULL)
-    {
+    if (swr_rootModel_ptr != NULL) {
         swr_rootModel_ptr->aGeos[0].numMeshes = 0;
         swr_rootModel_ptr->numMaterials = 0;
         swr_rootModel_ptr->apMaterials = NULL;
@@ -160,15 +159,13 @@ int swrDisplay_Resize(swrMainDisplaySettings* displaySettings, int width, int he
 {
     int opened;
 
-    if ((width == stdDisplayWindow_g.rasterInfo.width) && (height == stdDisplayWindow_g.rasterInfo.width))
-    {
+    if ((width == stdDisplayWindow_g.rasterInfo.width) && (height == stdDisplayWindow_g.rasterInfo.width)) {
         return false;
     }
     std3D_Close();
     stdDisplay_ClearMode();
     opened = stdDisplay_SetMode(displaySettings->videoModeIndex, 0);
-    if (opened == 0)
-    {
+    if (opened == 0) {
         return true;
     }
     opened = std3D_Open(displaySettings->device3DIndex);
@@ -178,8 +175,7 @@ int swrDisplay_Resize(swrMainDisplaySettings* displaySettings, int width, int he
 // 0x004238a0
 int swrDisplay_SetWindowSize(void)
 {
-    if ((swrMainDisplay_windowed != 0) && (swrMainDisplay_currentDevice != 0))
-    {
+    if ((swrMainDisplay_windowed != 0) && (swrMainDisplay_currentDevice != 0)) {
         Window_SetWindowSize(200, 200);
         return 1;
     }

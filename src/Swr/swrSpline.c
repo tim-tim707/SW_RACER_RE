@@ -21,8 +21,7 @@ void swrSpline_LoadSpline(int index, unsigned short** b)
     swrLoader_ReadAt(swrLoader_TYPE_SPLINE_BLOCK, 0, &spline_count, sizeof(int));
     spline_count = SWAP32(spline_count);
 
-    if (index < 0 || index >= spline_count)
-    {
+    if (index < 0 || index >= spline_count) {
         *b = NULL;
         return;
     }
@@ -46,8 +45,7 @@ void swrSpline_LoadSpline(int index, unsigned short** b)
     spline->num_control_points = SWAP32(spline->num_control_points);
     spline->num_segments = SWAP32(spline->num_segments);
 
-    for (int i = 0; i < (int)spline->num_control_points; i++)
-    {
+    for (int i = 0; i < (int)spline->num_control_points; i++) {
         swrSplineControlPoint* cp = &spline->control_points[i];
 
         cp->next_count = SWAP16(cp->next_count);
@@ -684,11 +682,11 @@ void swrSpline_TraceProgress(void* cursor, float segmentLength, unsigned short* 
         node = swrSpline_getControlPoint(&walk, 0);
         order[node] = *counter;
         // retail keeps f and progress in ST0; .y below uses the unrounded progress
-        long double f = ((long double) swrSpline_progressTable[node].x - startProgress) / length;
+        long double f = ((long double)swrSpline_progressTable[node].x - startProgress) / length;
         long double progress = (1.0f - f) * startProgress + f * endProgress;
-        swrSpline_progressTable[node].x = (float) progress;
+        swrSpline_progressTable[node].x = (float)progress;
         if (i != 0)
-            swrSpline_progressTable[prevNode].y = (float) (progress - swrSpline_progressTable[prevNode].x);
+            swrSpline_progressTable[prevNode].y = (float)(progress - swrSpline_progressTable[prevNode].x);
         prevNode = node;
         walk.segmentT = 1.0f;
         swrSpline_EvaluateToMatrix(&walk, &m);

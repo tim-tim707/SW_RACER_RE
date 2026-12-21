@@ -419,8 +419,7 @@ int swrMultiplayer_Initialize(void)
 // 0x004208c0
 void swrMultiplayer_Shutdown(void)
 {
-    if (swrMulti_Initialized != 0)
-    {
+    if (swrMulti_Initialized != 0) {
         sithMulti_CloseGame();
         stdComm_Shutdown();
         swrMulti_Initialized = 0;

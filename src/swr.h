@@ -15,9 +15,9 @@
 
 void swr_noop2(void);
 
-void  swrSound_RequestVoice(int, short, float, float, short, int, int, int *);
-void  swrSound_Play2D(int, short, float, float, int);
-void  swrSound_Play2DMinVolume(int, short, float, float, int);
+void swrSound_RequestVoice(int, short, float, float, short, int, int, int*);
+void swrSound_Play2D(int, short, float, float, int);
+void swrSound_Play2DMinVolume(int, short, float, float, int);
 
 void swr_noop4(void);
 

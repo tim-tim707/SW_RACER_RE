@@ -86,12 +86,9 @@ void rdMatrix_Multiply44Acc(rdMatrix44* out, rdMatrix44* mat2)
 // 0x00430310
 void rdMatrix_Unk1(rdMatrix44* m1, rdMatrix44* m2)
 {
-    long double lenB = ((long double)m2->vB.x * m2->vB.x + (long double)m2->vB.y * m2->vB.y) +
-                       (long double)m2->vB.z * m2->vB.z;
-    float lenC = ((long double)m2->vC.x * m2->vC.x + (long double)m2->vC.y * m2->vC.y) +
-                 (long double)m2->vC.z * m2->vC.z;
-    float lenA = ((long double)m2->vA.y * m2->vA.y + (long double)m2->vA.z * m2->vA.z) +
-                 (long double)m2->vA.x * m2->vA.x;
+    long double lenB = ((long double)m2->vB.x * m2->vB.x + (long double)m2->vB.y * m2->vB.y) + (long double)m2->vB.z * m2->vB.z;
+    float lenC = ((long double)m2->vC.x * m2->vC.x + (long double)m2->vC.y * m2->vC.y) + (long double)m2->vC.z * m2->vC.z;
+    float lenA = ((long double)m2->vA.y * m2->vA.y + (long double)m2->vA.z * m2->vA.z) + (long double)m2->vA.x * m2->vA.x;
 
     m1->vA.x = m2->vA.x / lenA;
     m1->vA.y = m2->vB.x / lenB;
@@ -447,25 +444,18 @@ void rdMatrix_ExtractTransform(rdMatrix44* mat, swrTranslationRotation* tr_rot)
     fVar3 = rdVector_Len3(&local_24);
     if (0x1.0624dd2f1a9fcp-10 <= fVar3) // 0.001
     {
-        if (local_24.y / fVar3 <= 1.0)
-        {
+        if (local_24.y / fVar3 <= 1.0) {
             fVar4 = stdMath_ArcCos(local_24.y / fVar3);
-            if (0.0 < fVar5)
-            {
+            if (0.0 < fVar5) {
                 fVar4 = -fVar4;
             }
-        }
-        else
-        {
+        } else {
             fVar4 = 0.0;
         }
         tr_rot->yaw_roll_pitch.x = fVar4;
-    }
-    else
-    {
+    } else {
         fVar4 = stdMath_ArcCos(-local_18);
-        if ((0.0 < local_14) == (0.0 < fVar2))
-        {
+        if ((0.0 < local_14) == (0.0 < fVar2)) {
             fVar4 = -fVar4;
         }
         tr_rot->yaw_roll_pitch.z = fVar4;
@@ -474,22 +464,16 @@ void rdMatrix_ExtractTransform(rdMatrix44* mat, swrTranslationRotation* tr_rot)
     if (0x1.0624dd2f1a9fcp-10 <= fVar3) // 0.001
     {
         fVar5 = (local_24.z * fVar2 + local_24.y * fVar1 + local_24.x * fVar5) / fVar3;
-        if (fVar5 < 1.0)
-        {
+        if (fVar5 < 1.0) {
             fVar5 = stdMath_ArcCos(fVar5);
             tr_rot->yaw_roll_pitch.y = fVar5;
-        }
-        else
-        {
+        } else {
             tr_rot->yaw_roll_pitch.y = 0.0;
         }
-    }
-    else
-    {
+    } else {
         tr_rot->yaw_roll_pitch.y = 90.0;
     }
-    if (fVar2 < 0.0)
-    {
+    if (fVar2 < 0.0) {
         tr_rot->yaw_roll_pitch.y = -tr_rot->yaw_roll_pitch.y;
     }
     local_c.x = -local_24.y;
@@ -499,24 +483,17 @@ void rdMatrix_ExtractTransform(rdMatrix44* mat, swrTranslationRotation* tr_rot)
     if (0x1.0624dd2f1a9fcp-10 <= fVar3) // 0.001
     {
         fVar5 = (local_c.z * local_10 + local_c.y * local_14 + local_c.x * local_18) / fVar5;
-        if (fVar5 < 1.0)
-        {
-            if (-1.0 < fVar5)
-            {
+        if (fVar5 < 1.0) {
+            if (-1.0 < fVar5) {
                 fVar5 = stdMath_ArcCos(fVar5);
                 tr_rot->yaw_roll_pitch.z = fVar5;
-            }
-            else
-            {
+            } else {
                 tr_rot->yaw_roll_pitch.z = 180.0;
             }
-        }
-        else
-        {
+        } else {
             tr_rot->yaw_roll_pitch.z = 0.0;
         }
-        if (local_10 < 0.0)
-        {
+        if (local_10 < 0.0) {
             tr_rot->yaw_roll_pitch.z = -tr_rot->yaw_roll_pitch.z;
             return;
         }
@@ -699,8 +676,7 @@ void rdMatrix_BuildFromVectorAngle44(rdMatrix44* mat, float angle, float x, floa
     // 0.999 is a slightly smaller number, and this is a branch threshold.
     if (z < 0x1.ff7ceep-1f) // 0.999f
     {
-        if (-0x1.ff7ceep-1f < z)
-        {
+        if (-0x1.ff7ceep-1f < z) {
             // Spill points follow retail's x87 schedule: values named *32 are rounded to
             // float before reuse, everything else stays at register width.
             xx32 = (long double)x * x;
@@ -732,9 +708,7 @@ void rdMatrix_BuildFromVectorAngle44(rdMatrix44* mat, float angle, float x, floa
             (mat->vC).x = sy32 + zx_omc32;
             (mat->vB).z = (long double)s * x + zy_omc32;
             (mat->vC).y = zy_omc32 - sx32;
-        }
-        else
-        {
+        } else {
             (mat->vA).x = c;
             (mat->vB).y = c;
             (mat->vA).y = -s;
@@ -745,9 +719,7 @@ void rdMatrix_BuildFromVectorAngle44(rdMatrix44* mat, float angle, float x, floa
             (mat->vC).y = 0.0;
             (mat->vC).z = 1.0;
         }
-    }
-    else
-    {
+    } else {
         (mat->vA).x = c;
         (mat->vB).y = c;
         (mat->vB).x = -s;
@@ -848,12 +820,10 @@ void rdMatrix_Copy44_34(rdMatrix44* dest, const rdMatrix34* src)
 
     i = 4;
     rows_dest = dest;
-    do
-    {
+    do {
         j = 3;
         cols_dest = rows_dest;
-        do
-        {
+        do {
             cols_src = &src->rvec;
             src = (rdMatrix34*)&(src->rvec).y;
             (cols_dest->vA).x = cols_src->x;
@@ -1077,19 +1047,14 @@ void rdMatrix_ExtractAngles34(rdMatrix34* in, rdVector3* out)
         if (((0.0f < neg_ry) && (0.0f < lz)) || ((neg_ry < 0.0f) && (lz < 0.0f)))
             out->z = -out->z;
         out->y = 0.0f;
-    }
-    else
-    {
+    } else {
         out->y = 90.0f - stdMath_ArcSin3(ly / h32);
         if (0.0f < lx)
             out->y = -out->y;
     }
-    if (h32 < 0x1.0624dep-10f)
-    {
+    if (h32 < 0x1.0624dep-10f) {
         out->x = 90.0f;
-    }
-    else
-    {
+    } else {
         r32 = q32 / h32;
         if (r32 < 1.0f)
             out->x = 90.0f - stdMath_ArcSin3(r32);
@@ -1104,15 +1069,12 @@ void rdMatrix_ExtractAngles34(rdMatrix34* in, rdVector3* out)
     if (h32 < 0x1.0624dep-10f)
         return;
     r32 = ((long double)neg_ry * lx + (long double)neg_ly * neg_rx) / h2_32;
-    if (r32 < 1.0f)
-    {
+    if (r32 < 1.0f) {
         if (-1.0f < r32)
             out->z = 90.0f - stdMath_ArcSin3(r32);
         else
             out->z = 180.0f;
-    }
-    else
-    {
+    } else {
         out->z = 0.0f;
     }
     if (neg_rz < 0.0f)
@@ -1241,10 +1203,8 @@ void rdMatrix_TransformPoint34(rdVector3* vOut, rdVector3* vIn, rdMatrix34* came
 // 0x00493270
 void rdMatrix_TransformPointLst34(rdMatrix34* m, rdVector3* in, rdVector3* out, int num)
 {
-    if (num != 0)
-    {
-        do
-        {
+    if (num != 0) {
+        do {
             out->x = in->x * (m->rvec).x + in->z * (m->uvec).x + in->y * (m->lvec).x + (m->scale).x;
             out->y = in->z * (m->uvec).y + in->y * (m->lvec).y + (m->rvec).y * in->x + (m->scale).y;
             out->z = in->z * (m->uvec).z + in->y * (m->lvec).z + (m->rvec).z * in->x + (m->scale).z;

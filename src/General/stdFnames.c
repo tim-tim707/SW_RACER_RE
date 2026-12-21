@@ -4,12 +4,10 @@
 char* stdFnames_FindMedName(char* path)
 {
     char* res = strrchr(path, '\\');
-    if (res == NULL)
-    {
+    if (res == NULL) {
         return path;
     }
-    while (*res == '\\')
-    {
+    while (*res == '\\') {
         res = res + 1;
     }
     return res;
@@ -19,8 +17,7 @@ char* stdFnames_FindMedName(char* path)
 char* stdFnames_FindExt(char* path)
 {
     char* result = strrchr(stdFnames_FindMedName(path), '.');
-    if (result == NULL)
-    {
+    if (result == NULL) {
         return NULL;
     }
     return result + 1;
@@ -30,8 +27,7 @@ char* stdFnames_FindExt(char* path)
 int stdFnames_ChangeExt(char* str, char* ext)
 {
     char* result = stdFnames_FindExt(str);
-    if (result != NULL)
-    {
+    if (result != NULL) {
         return 0;
     }
     strcat(str, ".");
@@ -43,8 +39,7 @@ int stdFnames_ChangeExt(char* str, char* ext)
 char* stdFnames_StripExtAndDot(char* str)
 {
     char* result = stdFnames_FindExt(str);
-    if (result != NULL)
-    {
+    if (result != NULL) {
         result[-1] = 0;
     }
     return result;
@@ -58,8 +53,7 @@ char* stdFnames_Concat(char* left, char* right, int bufferLen)
     int lenPlusOne = strlen(left) + 1;
     len_ = lenPlusOne - 1;
 
-    if (left[lenPlusOne - 2] != '\\' && len_ < bufferLen - 1 && left[0] != '\0')
-    {
+    if (left[lenPlusOne - 2] != '\\' && len_ < bufferLen - 1 && left[0] != '\0') {
         left[len_] = '\\';
         left[lenPlusOne] = '\0';
         len_ = lenPlusOne;

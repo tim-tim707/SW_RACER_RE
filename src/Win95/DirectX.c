@@ -64,8 +64,7 @@ void DirectDraw_InitProgressBar(void)
 // 0x00408620
 void DirectDraw_Shutdown(void)
 {
-    if (iDirectDraw4_error == 0)
-    {
+    if (iDirectDraw4_error == 0) {
         (*ddSurfaceForProgressBar->lpVtbl->Release)(ddSurfaceForProgressBar);
     }
 }
@@ -135,8 +134,7 @@ BOOL DirectPlay_Startup(void)
     CoCreateInstance((IID*)&DirectPlay_GUID, NULL, 1, &IID_IDirectPlay4_GUID, (void**)&stdComm_pDirectPlay);
     stdComm_numConnections = 0;
     pSVar4 = stdComm_Connections;
-    for (iVar3 = 0x460; iVar3 != 0; iVar3 = iVar3 + -1)
-    {
+    for (iVar3 = 0x460; iVar3 != 0; iVar3 = iVar3 + -1) {
         *(uint32_t*)pSVar4->name = 0;
         pSVar4 = (StdCommConnection*)(pSVar4->name + 2);
     }
@@ -158,19 +156,15 @@ void DirectPlay_Destroy(void)
     unsigned int uVar3;
     StdCommConnection* pSVar4;
 
-    if (stdComm_pDirectPlay != NULL)
-    {
+    if (stdComm_pDirectPlay != NULL) {
         (*stdComm_pDirectPlay->lpVtbl->Release)(stdComm_pDirectPlay);
         stdComm_pDirectPlay = NULL;
     }
     uVar3 = 0;
-    if (stdComm_numConnections != 0)
-    {
+    if (stdComm_numConnections != 0) {
         ppvVar2 = &stdComm_Connections[0].lpConnection;
-        do
-        {
-            if (*ppvVar2 != NULL)
-            {
+        do {
+            if (*ppvVar2 != NULL) {
                 (*stdPlatform_hostServices_ptr->free)(*ppvVar2);
             }
             uVar3 = uVar3 + 1;
@@ -179,8 +173,7 @@ void DirectPlay_Destroy(void)
     }
     stdComm_numConnections = 0;
     pSVar4 = stdComm_Connections;
-    for (iVar1 = 0x460; iVar1 != 0; iVar1 = iVar1 + -1)
-    {
+    for (iVar1 = 0x460; iVar1 != 0; iVar1 = iVar1 + -1) {
         *(uint32_t*)pSVar4->name = 0;
         pSVar4 = (StdCommConnection*)(pSVar4->name + 2);
     }
@@ -369,20 +362,16 @@ int Direct3d_SetFogMode(void)
     unsigned int light_result;
     unsigned int fog_result;
 
-    if ((d3dDeviceDesc.dpcTriCaps.dwRasterCaps & 0x100) != 0)
-    {
+    if ((d3dDeviceDesc.dpcTriCaps.dwRasterCaps & 0x100) != 0) {
         hres = (*std3D_pD3Device->lpVtbl->SetRenderState)(std3D_pD3Device, D3DRENDERSTATE_FOGTABLEMODE, 3);
-        if (hres == 0)
-        {
+        if (hres == 0) {
             return 2;
         }
     }
-    if ((d3dDeviceDesc.dpcTriCaps.dwRasterCaps & 0x80) != 0)
-    {
+    if ((d3dDeviceDesc.dpcTriCaps.dwRasterCaps & 0x80) != 0) {
         light_result = (*std3D_pD3Device->lpVtbl->SetLightState)(std3D_pD3Device, D3DLIGHTSTATE_FOGMODE, 0);
         fog_result = (*std3D_pD3Device->lpVtbl->SetRenderState)(std3D_pD3Device, D3DRENDERSTATE_FOGTABLEMODE, 0);
-        if ((light_result | fog_result) == 0)
-        {
+        if ((light_result | fog_result) == 0) {
             return 1;
         }
     }
@@ -416,13 +405,11 @@ int Direct3d_CreateAndAttachViewport(void)
     D3DVIEWPORT2 viewport_data;
 
     hres = (*std3D_pDirect3D->lpVtbl->CreateViewport)(std3D_pDirect3D, &std3D_lpD3DViewPort, NULL);
-    if (hres != 0)
-    {
+    if (hres != 0) {
         return false;
     }
     hres = (*std3D_pD3Device->lpVtbl->AddViewport)(std3D_pD3Device, std3D_lpD3DViewPort);
-    if (hres != 0)
-    {
+    if (hres != 0) {
         return false;
     }
     memset(&viewport_data, 0, sizeof(viewport_data));
@@ -440,8 +427,7 @@ int Direct3d_CreateAndAttachViewport(void)
     viewport_data.dvMinZ = 0.0;
     viewport_data.dvMaxZ = 1.0;
     hres = (*std3D_lpD3DViewPort->lpVtbl->SetViewport2)(std3D_lpD3DViewPort, &viewport_data);
-    if (hres != 0)
-    {
+    if (hres != 0) {
         return false;
     }
     hres = (*std3D_pD3Device->lpVtbl->SetCurrentViewport)(std3D_pD3Device, std3D_lpD3DViewPort);

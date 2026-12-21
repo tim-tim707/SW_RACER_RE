@@ -98,11 +98,11 @@ void swrText_SetupGlyph(char c);
 void swrText_DrawGlyph(short x, short y, char style);
 
 // In-race overlay draw queues + transient centered message.
-void swrText_ResetOverlayDrawQueues(void);                       // clear minimap + both text-entry queues
+void swrText_ResetOverlayDrawQueues(void); // clear minimap + both text-entry queues
 void swrText_ShowTimedMessage(char* text, float duration); // stage a centered message with a display TTL
-void swrText_UpdateTimedMessage(void);                   // render + fade the staged message, tick its timer
-void swrText_RenderEntries1(void);                       // render text-entry list 1 (inner of swrText_DrawEntries1)
-void swrText_RenderEntries2(void);                       // render text-entry list 2 (inner of swrText_DrawEntries2)
+void swrText_UpdateTimedMessage(void); // render + fade the staged message, tick its timer
+void swrText_RenderEntries1(void); // render text-entry list 1 (inner of swrText_DrawEntries1)
+void swrText_RenderEntries2(void); // render text-entry list 2 (inner of swrText_DrawEntries2)
 
 void swrText_DrawEntries1();
 void swrText_DrawEntries2();

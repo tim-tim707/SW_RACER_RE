@@ -11,12 +11,12 @@
 #include <cstring>
 
 extern "C" {
-#include <swr.h>          // swrSound_RequestVoice_ADDR
-#include <Swr/swrObj.h>   // swrObjJdge_UpdateCountdownLights_ADDR, swrRace_GetLocalPlayerNumberFromScore
-#include <Swr/swrRace.h>  // swrRace_InRaceEngineUI_ADDR, swrRace_UpdateEngineSound_ADDR, ...
-#include <Swr/swrSound.h> // swrSound_GetEntry, swrSound_UsesMusicVolume
-#include <Swr/swrUI.h>    // swrSound_PlayUISound_ADDR
-#include <globals.h>       // swrRace_voices_enabled
+#include <swr.h>       // swrSound_RequestVoice_ADDR
+#include <Swr/swrObj.h>// swrObjJdge_UpdateCountdownLights_ADDR, swrRace_GetLocalPlayerNumberFromScore
+#include <Swr/swrRace.h> // swrRace_InRaceEngineUI_ADDR, swrRace_UpdateEngineSound_ADDR, ...
+#include <Swr/swrSound.h>// swrSound_GetEntry, swrSound_UsesMusicVolume
+#include <Swr/swrUI.h>   // swrSound_PlayUISound_ADDR
+#include <globals.h>     // swrRace_voices_enabled
 }
 
 // Defined in hook_helper.cpp (registers a raw game-address detour); not prototyped there.
@@ -24,7 +24,7 @@ extern "C" void hook_function(const char *function_name, uint32_t original_addre
                               uint8_t *hook_address);
 
 struct CategoryInfo {
-    const char *key;  // SW_RACER_RE.ini [audio_mix] key
+    const char *key;// SW_RACER_RE.ini [audio_mix] key
     const char *label;
     const char *tip;
 };
@@ -98,15 +98,16 @@ typedef int(__cdecl *PlayEngineSounds_t)(swrRace *, float);
 typedef int(__cdecl *UpdateEngineAudio_t)(int, int, float *);
 typedef int(__cdecl *swrSound_PlayUISound_t)(int);
 
-extern "C" int __cdecl swrSound_RequestVoice_delta(int sound_id, short priority, float pitch, float gain,
-                                            short pan, int looping, int track_pos, int *pos) {
+extern "C" int __cdecl swrSound_RequestVoice_delta(int sound_id, short priority, float pitch,
+                                                   float gain, short pan, int looping,
+                                                   int track_pos, int *pos) {
     if (!swrSound_UsesMusicVolume(sound_id)) {// music ids ride the music byte; leave them
         const AudioMixCategory category = classify(sound_id);
         if (category != AUDIO_MIX_NONE)
             gain *= g_volume[category];
     }
-    return hook_call_original((swrSound_RequestVoice_t) swrSound_RequestVoice_ADDR, sound_id, priority, pitch,
-                              gain, pan, looping, track_pos, pos);
+    return hook_call_original((swrSound_RequestVoice_t) swrSound_RequestVoice_ADDR, sound_id,
+                              priority, pitch, gain, pan, looping, track_pos, pos);
 }
 
 extern "C" int __cdecl swrRace_InRaceEngineUI_delta(void *param_1, int player_index) {
@@ -134,8 +135,8 @@ extern "C" int __cdecl swrRace_UpdateEngineSound_delta(swrRace *player) {
 }
 
 extern "C" int __cdecl swrRace_PlayEngineSounds_delta(swrRace *player, float gain) {
-    return with_context<PlayEngineSounds_t>(engine_category(player),
-                                            swrRace_PlayEngineSounds_ADDR, player, gain);
+    return with_context<PlayEngineSounds_t>(engine_category(player), swrRace_PlayEngineSounds_ADDR,
+                                            player, gain);
 }
 
 // Despite the name, this plays the per-track ambient cues keyed on lap progress; it is called
@@ -146,7 +147,8 @@ extern "C" int __cdecl swrSound_UpdateEngineAudio_delta(int planet, int track, f
 }
 
 extern "C" int __cdecl swrSound_PlayUISound_delta(int sound_id) {
-    return with_context<swrSound_PlayUISound_t>(AUDIO_MIX_MENU, swrSound_PlayUISound_ADDR, sound_id);
+    return with_context<swrSound_PlayUISound_t>(AUDIO_MIX_MENU, swrSound_PlayUISound_ADDR,
+                                                sound_id);
 }
 
 void audio_mix_RegisterHooks() {
@@ -163,7 +165,8 @@ void audio_mix_RegisterHooks() {
                   (uint8_t *) swrRace_PlayEngineSounds_delta);
     hook_function("swrSound_UpdateEngineAudio", (uint32_t) swrSound_UpdateEngineAudio_ADDR,
                   (uint8_t *) swrSound_UpdateEngineAudio_delta);
-    hook_function("swrSound_PlayUISound", (uint32_t) swrSound_PlayUISound_ADDR, (uint8_t *) swrSound_PlayUISound_delta);
+    hook_function("swrSound_PlayUISound", (uint32_t) swrSound_PlayUISound_ADDR,
+                  (uint8_t *) swrSound_PlayUISound_delta);
 }
 
 void audio_mix_LoadSettings() {

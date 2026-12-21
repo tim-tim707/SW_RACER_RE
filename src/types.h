@@ -417,21 +417,21 @@ extern "C"
     // categories 0..6, tagged below); the rest are fixed per pod.
     typedef struct PodHandlingData
     {
-        float antiSkid;              // upgrade 0 (Traction): turn grip, higher = less skid
-        float turnResponse;          // upgrade 1 (Turning): how fast turn rate ramps to target
-        float maxTurnRate;           // turn rate cap
-        float acceleration;          // upgrade 2 (Acceleration): speed-curve denom, LOWER = quicker
-        float maxSpeed;              // upgrade 3 (Top Speed): asymptotic top speed
-        float airBrakeInv;           // upgrade 4 (Air Brake): brake decay, LOWER = stronger brake
+        float antiSkid; // upgrade 0 (Traction): turn grip, higher = less skid
+        float turnResponse; // upgrade 1 (Turning): how fast turn rate ramps to target
+        float maxTurnRate; // turn rate cap
+        float acceleration; // upgrade 2 (Acceleration): speed-curve denom, LOWER = quicker
+        float maxSpeed; // upgrade 3 (Top Speed): asymptotic top speed
+        float airBrakeInv; // upgrade 4 (Air Brake): brake decay, LOWER = stronger brake
         float deceleration_interval; // off-throttle coast deceleration
-        float boost_thrust;          // boost power
-        float heatRate;              // engineTemp drain rate while boosting (higher = overheats sooner)
-        float coolRate;              // upgrade 5 (Cooling): engineTemp recovery rate
-        float hoverHeight;           // ride height off the track
-        float repairRate;            // upgrade 6 (Repair): pit-droid heal speed
-        float bumpMass;              // pod-vs-pod collision mass (heavier resists knockback)
-        float damageImmunity;        // damage MULTIPLIER, higher = more fragile (see swrRace_TakeDamage)
-        float intersectRadius;       // collision radius; entity copy is hardcoded to 2.0 in swrRace_Init
+        float boost_thrust; // boost power
+        float heatRate; // engineTemp drain rate while boosting (higher = overheats sooner)
+        float coolRate; // upgrade 5 (Cooling): engineTemp recovery rate
+        float hoverHeight; // ride height off the track
+        float repairRate; // upgrade 6 (Repair): pit-droid heal speed
+        float bumpMass; // pod-vs-pod collision mass (heavier resists knockback)
+        float damageImmunity; // damage MULTIPLIER, higher = more fragile (see swrRace_TakeDamage)
+        float intersectRadius; // collision radius; entity copy is hardcoded to 2.0 in swrRace_Init
     } PodHandlingData; // sizeof(0x3c) == 0xf floats OK
 
     // Used to do the C-style "Inheritance" for different game objects
@@ -481,7 +481,7 @@ extern "C"
         int splineProjResult1; // 0xf8. its return value (always 0 in retail)
         int splineProjOut2; // 0xfc. out-slot of the 2nd call (always 0)
         int splineProjResult2; // 0x100. its return value (always 0)
-        float aiLookAhead;    // 0x104. AI autopilot look-ahead offset (spline param, eased within [0.01, 2.0])
+        float aiLookAhead; // 0x104. AI autopilot look-ahead offset (spline param, eased within [0.01, 2.0])
         float aiLookAheadDistSq; // 0x108. AI autopilot target look-ahead segment length^2 (init 8100 = 90^2)
         short checkpointCount; // 0x10c. incremented per lap, reset to 0 when off-track; swrObjJdge_IsRacerRacing gates on > 4
         short splineRebindResult; // 0x10e. last swrRace_UpdateSplineBinding result (-1 blocked / 0 no rebind / 1 rebound to the stood-on mesh)
@@ -544,10 +544,10 @@ extern "C"
                                     // pitch path -- in zero-g the stick pitches the pod instead of trimming it
         int unk10_3; // 0x228. float bits: set to 3.0f on the ZOn->ZOff spline-follow transition (swrRace_UpdateSurfaceTag); no reader in the binary
         float paceMultiplier; // 0x22c. Applied speed multiplier this frame; for AI, the smoothed value swrRace_AI ramps toward aiSpeedTarget
-        float aiSpeedTarget;    // 0x230. AI target speed multiplier (base swrRace_AILevel, modulated by rank/spread)
-        float aiDecisionTimer;  // 0x234. AI countdown to the next target-rank reroll
-        int aiRankBaseline;     // 0x238. AI assigned finishing position
-        int aiRankTarget;       // 0x23c. AI current target position (random-walks within +/-2 of aiRankBaseline)
+        float aiSpeedTarget; // 0x230. AI target speed multiplier (base swrRace_AILevel, modulated by rank/spread)
+        float aiDecisionTimer; // 0x234. AI countdown to the next target-rank reroll
+        int aiRankBaseline; // 0x238. AI assigned finishing position
+        int aiRankTarget; // 0x23c. AI current target position (random-walks within +/-2 of aiRankBaseline)
         float surfaceSpeedBonus; // 0x240
         float surfaceSpeedFactor; // 0x244
         float surfaceGripFactor; // 0x248
@@ -561,7 +561,7 @@ extern "C"
         float engineHealthMin[6]; // engine health related
         float engineHealth[6]; // 0x288 left top-mid-bot, right top-mid-bot
         unsigned int engineStatus[6];
-        float vibrationMagnitude;// 0x2b8. collision / terrain vibration magnitude (0..1), the force-feedback "vibrator"; drives the player-camera shake. Decayed to 0 by swrRace_InRaceTimer while unpaused
+        float vibrationMagnitude; // 0x2b8. collision / terrain vibration magnitude (0..1), the force-feedback "vibrator"; drives the player-camera shake. Decayed to 0 by swrRace_InRaceTimer while unpaused
         float repairTimer; // 0x2bc
         float damageWarningTimer; // 0x2c0
         float totalDamage; // 0x2c4
@@ -1126,7 +1126,7 @@ extern "C"
             struct swrObj_CmanMessageShak
             {
                 float offsetMax; // 0x4 -> camShake.z (amplitude bound; enabling value)
-                float speed;     // 0x8 -> camShake.y (oscillation speed)
+                float speed; // 0x8 -> camShake.y (oscillation speed)
             } cmanShak;
             struct swrObj_CmanMessageDeth
             {
@@ -1303,22 +1303,22 @@ extern "C"
     typedef struct swrUI_unk2 // one sprite slot (swrUI_unk.ui_elements)
     {
         int flag; // 0x00 slot flags (swrUI_SPRITE_SLOT_FLAG)
-        int texture_id;      // 0x04 source texture id (swrSprite_CreateFromTextureId)
+        int texture_id; // 0x04 source texture id (swrSprite_CreateFromTextureId)
         int sprite_ingameId; // 0x08 created sprite handle
-        float width;         // 0x0c sprite dimensions (swrSprite_SetDim)
-        float height;        // 0x10
+        float width; // 0x0c sprite dimensions (swrSprite_SetDim)
+        float height; // 0x10
         int screen_x1; // 0x14 on-screen dest rect (swrUI_SetSpriteRect from rect[0..3]); shifted by swrUI_OnSetElementPos
         int screen_y1; // 0x18
         int screen_x2; // 0x1c
         int screen_y2; // 0x20
         int texture_w; // 0x24 texture dimensions (swrUI_SetSpriteRect)
         int texture_h; // 0x28
-        int pos_x;           // 0x2c base position (swrUI_SetSpriteOffset)
-        int pos_y;           // 0x30
-        char r;              // 0x34 color (swrUI_SetSpriteColor)
-        char g;              // 0x35
-        char b;              // 0x36
-        char a;              // 0x37
+        int pos_x; // 0x2c base position (swrUI_SetSpriteOffset)
+        int pos_y; // 0x30
+        char r; // 0x34 color (swrUI_SetSpriteColor)
+        char g; // 0x35
+        char b; // 0x36
+        char a; // 0x37
     } swrUI_unk2; // sizeof(0x38) in a [20]
 
     typedef struct swrUI_ScreenTextValue // second text column drawn by swrUI_ScreenTextProc: overlays swrUI_unk from +0x4f4
@@ -2245,19 +2245,19 @@ extern "C"
     // each in-use slot owns one malloc'd DAALLOC_PAGE_SIZE page carved into daBlocks.
     typedef struct daArena
     {
-        void* page;// malloc'd page base, or NULL when the slot is free
-        struct daBlock* bestFree;// cached largest free block in this page
-        uint32_t bestFreeSize;// usable bytes of bestFree (block size minus the 8-byte header)
-        int32_t inUse;// 1 = slot active
+        void* page; // malloc'd page base, or NULL when the slot is free
+        struct daBlock* bestFree; // cached largest free block in this page
+        uint32_t bestFreeSize; // usable bytes of bestFree (block size minus the 8-byte header)
+        int32_t inUse; // 1 = slot active
     } daArena;
 
     // 8-byte header prefixing every daAlloc block; the user pointer is at +8. Free blocks are
     // walked by stepping (size & ~DABLOCK_ALLOCATED) bytes; a size of 0 marks the page-end sentinel.
     typedef struct daBlock
     {
-        uint16_t size;// total block size in bytes incl. this header; DABLOCK_ALLOCATED bit = in use
-        uint16_t prevSize;// byte size of the physically-preceding block (for backward coalescing)
-        daArena* owner;// owning arena, or NULL for a daSmallAlloc standalone block
+        uint16_t size; // total block size in bytes incl. this header; DABLOCK_ALLOCATED bit = in use
+        uint16_t prevSize; // byte size of the physically-preceding block (for backward coalescing)
+        daArena* owner; // owning arena, or NULL for a daSmallAlloc standalone block
     } daBlock;
 
     // rdCache_GetProcEntry
@@ -3346,7 +3346,7 @@ extern "C"
         rdVector3 cableEngineAnchor; // 0x30. engine end; X mirrored per side, Z mirrored for the second engine pair
         rdVector3 sweepEngineOffset; // 0x3c. added to hoverPadOffsetB for the sweep's engine keyframe
         float sweepEndX; // 0x48. X of the sweep's final (chase) keyframe
-        float chaseCamTrail;  // 0x4c. chase-camera distance behind the pod (doubled in the far chase view)
+        float chaseCamTrail; // 0x4c. chase-camera distance behind the pod (doubled in the far chase view)
         float chaseCamHeight; // 0x50. chase-camera height above the pod
         rdVector3 exhaustOffset; // 0x54. engine-local exhaust plume anchor (X mirrored for the left engine; swrRace_PoddAnimateVariousThings)
         float exhaustGlowScale; // 0x60. engine-glow billboard scale, x0.01

@@ -6,7 +6,7 @@
 #include "../ui_transform.h"
 #include "../hook_helper.h"
 #include "../camera/camera.h"// freecam_HudSpriteHidden
-#include "../imgui_utils.h"   // imgui_initialized + imgui_state.cursor_use_game_sprite
+#include "../imgui_utils.h"  // imgui_initialized + imgui_state.cursor_use_game_sprite
 
 #include "../stb_image.h"
 
@@ -33,8 +33,10 @@ extern "C" {
 // match_id identifies which kind, so a reused element address is never mis-shifted: -1 means a button
 // (validated by widget_class == 2), otherwise the entry only applies while the element keeps that id.
 enum {
-    swrUI_ELEMENT_ID_SPLASH_TM_STARWARS = 0x272a,// STAR WARS trademark, animates with the STAR/WARS art
-    swrUI_ELEMENT_ID_SPLASH_TM_RACER = 0x272b,   // RACER trademark, animates in with the RACER slide-in
+    swrUI_ELEMENT_ID_SPLASH_TM_STARWARS =
+        0x272a,// STAR WARS trademark, animates with the STAR/WARS art
+    swrUI_ELEMENT_ID_SPLASH_TM_RACER =
+        0x272b,// RACER trademark, animates in with the RACER slide-in
 };
 struct AnchoredElement {
     UiAnchorH anchor;
@@ -137,7 +139,8 @@ static void ui_apply_radar_anchor(int enabled) {
     }
     if (swrObjJdge_minimapAnchorX != target) {
         DWORD old_protect;
-        if (VirtualProtect(&swrObjJdge_minimapAnchorX, sizeof(float), PAGE_READWRITE, &old_protect)) {
+        if (VirtualProtect(&swrObjJdge_minimapAnchorX, sizeof(float), PAGE_READWRITE,
+                           &old_protect)) {
             swrObjJdge_minimapAnchorX = target;
             VirtualProtect(&swrObjJdge_minimapAnchorX, sizeof(float), old_protect, &old_protect);
         }
@@ -546,52 +549,52 @@ static UiAnchorH hud_sprite_anchor(short id) {
     if (id >= swrUISprite_engdisp0_rgb_0 && id <= swrUISprite_engdisp3_rgb_3)
         return UI_H_LEFT;
     switch (id) {
-    case swrUISprite_ej_fadel_rgb_1:
-        // Minimap radar gradient backing (swrObjJdge_LayoutHudFrameSprites). The radar dots are
-        // right-anchored via swrObjJdge_minimapAnchorX (ui_apply_radar_anchor), so its backing must
-        // move out to the same real right edge or it detaches from the dots. (The ej_fadel_* name is
-        // this slot's front-end role; in the race HUD the same slot carries the radar gradient -- the
-        // slot reuse swrUISprite documents as "Some Sprite override each other, between UI and In-game".)
-        return UI_H_RIGHT;
-    // Speedometer dial cluster (swrObjJdge_DrawSpeedDialHud): dial background / needle / boost lamps,
-    // positioned as a unit relative to a base. The gradient_* / dial_meter_only_rgb_2 /
-    // dial_lightflash_rgb_1 four are player 1; the dial_gradient_* / dial_meter_only_rgb_0 /
-    // dial_lightflash_rgb_0 four are player 2 (splitscreen). Right-anchored so the dial hugs the real
-    // right edge (each split viewport is full width, so both players' dials anchor right within their
-    // own viewport).
-    case swrUISprite_gradient_rgb_0:
-    case swrUISprite_gradient_rgb_1:
-    case swrUISprite_dial_meter_only_rgb_2:
-    case swrUISprite_dial_lightflash_rgb_1:
-    case swrUISprite_dial_gradient_rgb_0:
-    case swrUISprite_dial_gradient_rgb_1:
-    case swrUISprite_dial_meter_only_rgb_0:
-    case swrUISprite_dial_lightflash_rgb_0:
-        return UI_H_RIGHT;
-    // Speedometer readout frame (swrObjJdge_LayoutHudFrameSprites, bottom): the left cap
-    // (dial_speed_edge_blue_rgb_0), the stretchable inner surface the digital speed sits on
-    // (dial_speed_mid_blue), and the right cap (dial_speed_edge_blue_rgb_1). Right-anchored to travel
-    // with the dial.
-    case swrUISprite_dial_speed_mid_blue:
-    case swrUISprite_dial_speed_edge_blue_rgb_0:
-    case swrUISprite_dial_speed_edge_blue_rgb_1:
-        return UI_H_RIGHT;
-    // Header bar (swrObjJdge_LayoutHudFrameSprites, top). Lap holder (dial_lap_pos_rgb_0) and its
-    // lap->time connector (dial_top_h_wire_rgb_0) hug the LEFT; the full-width backing -- top rule
-    // (dial_time_wire_rgb_1) + blue gradient (ej_fadel_rgb_0) -- pins to x=0 (LEFT) and is stretched to
-    // the window width in SetDim. The position holder (dial_lap_pos_rgb_1) goes RIGHT. The time holder
-    // (dial_time_wire_rgb_0) and the time->pos connector (dial_top_h_wire_rgb_1) stay centered. The
-    // connectors also lengthen a little in SetDim to reach across the widened gap. Lap/position TEXT
-    // rides along via hud_text_anchor.
-    case swrUISprite_dial_lap_pos_rgb_0:
-    case swrUISprite_dial_time_wire_rgb_1:
-    case swrUISprite_dial_top_h_wire_rgb_0:
-    case swrUISprite_ej_fadel_rgb_0:
-        return UI_H_LEFT;
-    case swrUISprite_dial_lap_pos_rgb_1:
-        return UI_H_RIGHT;
-    default:
-        return UI_H_CENTER;
+        case swrUISprite_ej_fadel_rgb_1:
+            // Minimap radar gradient backing (swrObjJdge_LayoutHudFrameSprites). The radar dots are
+            // right-anchored via swrObjJdge_minimapAnchorX (ui_apply_radar_anchor), so its backing must
+            // move out to the same real right edge or it detaches from the dots. (The ej_fadel_* name is
+            // this slot's front-end role; in the race HUD the same slot carries the radar gradient -- the
+            // slot reuse swrUISprite documents as "Some Sprite override each other, between UI and In-game".)
+            return UI_H_RIGHT;
+        // Speedometer dial cluster (swrObjJdge_DrawSpeedDialHud): dial background / needle / boost lamps,
+        // positioned as a unit relative to a base. The gradient_* / dial_meter_only_rgb_2 /
+        // dial_lightflash_rgb_1 four are player 1; the dial_gradient_* / dial_meter_only_rgb_0 /
+        // dial_lightflash_rgb_0 four are player 2 (splitscreen). Right-anchored so the dial hugs the real
+        // right edge (each split viewport is full width, so both players' dials anchor right within their
+        // own viewport).
+        case swrUISprite_gradient_rgb_0:
+        case swrUISprite_gradient_rgb_1:
+        case swrUISprite_dial_meter_only_rgb_2:
+        case swrUISprite_dial_lightflash_rgb_1:
+        case swrUISprite_dial_gradient_rgb_0:
+        case swrUISprite_dial_gradient_rgb_1:
+        case swrUISprite_dial_meter_only_rgb_0:
+        case swrUISprite_dial_lightflash_rgb_0:
+            return UI_H_RIGHT;
+        // Speedometer readout frame (swrObjJdge_LayoutHudFrameSprites, bottom): the left cap
+        // (dial_speed_edge_blue_rgb_0), the stretchable inner surface the digital speed sits on
+        // (dial_speed_mid_blue), and the right cap (dial_speed_edge_blue_rgb_1). Right-anchored to travel
+        // with the dial.
+        case swrUISprite_dial_speed_mid_blue:
+        case swrUISprite_dial_speed_edge_blue_rgb_0:
+        case swrUISprite_dial_speed_edge_blue_rgb_1:
+            return UI_H_RIGHT;
+        // Header bar (swrObjJdge_LayoutHudFrameSprites, top). Lap holder (dial_lap_pos_rgb_0) and its
+        // lap->time connector (dial_top_h_wire_rgb_0) hug the LEFT; the full-width backing -- top rule
+        // (dial_time_wire_rgb_1) + blue gradient (ej_fadel_rgb_0) -- pins to x=0 (LEFT) and is stretched to
+        // the window width in SetDim. The position holder (dial_lap_pos_rgb_1) goes RIGHT. The time holder
+        // (dial_time_wire_rgb_0) and the time->pos connector (dial_top_h_wire_rgb_1) stay centered. The
+        // connectors also lengthen a little in SetDim to reach across the widened gap. Lap/position TEXT
+        // rides along via hud_text_anchor.
+        case swrUISprite_dial_lap_pos_rgb_0:
+        case swrUISprite_dial_time_wire_rgb_1:
+        case swrUISprite_dial_top_h_wire_rgb_0:
+        case swrUISprite_ej_fadel_rgb_0:
+            return UI_H_LEFT;
+        case swrUISprite_dial_lap_pos_rgb_1:
+            return UI_H_RIGHT;
+        default:
+            return UI_H_CENTER;
     }
 }
 
@@ -780,7 +783,8 @@ static void apply_sprite_replacement(int index, swrSpriteTexture *tex) {
 
     std::vector<unsigned char> flipped((size_t) pw * ph * 4);
     for (int r = 0; r < ph; r++)
-        memcpy(&flipped[(size_t) r * pw * 4], &img[(size_t) (ph - 1 - r) * pw * 4], (size_t) pw * 4);
+        memcpy(&flipped[(size_t) r * pw * 4], &img[(size_t) (ph - 1 - r) * pw * 4],
+               (size_t) pw * 4);
 
     glBindTexture(GL_TEXTURE_2D, gl_tex);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -852,7 +856,7 @@ void swrSprite_DisplayCursor_delta(void) {
             double cy = 0.0;
             glfwGetCursorPos(window, &cx, &cy);
             UiVec2 px = {(float) cx * (float) swrDisplay_screenWidth / (float) ww,
-                        (float) cy * (float) swrDisplay_screenHeight / (float) wh};
+                         (float) cy * (float) swrDisplay_screenHeight / (float) wh};
             UiVec2 d = ui_enabled() ? ui_screen_to_design(UI_H_LEFT, UI_V_TOP, px)
                                     : ui_project_px_to_design(px);
             hook_call_original(swrSprite_SetPos, (short) swrUISprite_d_cursor_rgb_0,
@@ -899,5 +903,6 @@ void swrSprite_Draw2_delta(swrSprite *sprite, int pass_flags, float xscale, floa
         sprite->unk0x6 = u6;
         return;
     }
-    hook_call_original((swrSprite_Draw2_t) swrSprite_Draw2_ADDR, sprite, pass_flags, xscale, yscale);
+    hook_call_original((swrSprite_Draw2_t) swrSprite_Draw2_ADDR, sprite, pass_flags, xscale,
+                       yscale);
 }

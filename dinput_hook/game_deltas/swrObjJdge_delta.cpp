@@ -4,15 +4,15 @@
 #include "swrObjJdge_delta.h"
 #include "swrRace_delta.h"
 #include "../track_registry.h"// track_registry_ApplyForCurrentTrack
-#include "swrSpline_delta.h"// spline_cursor_has_usable_spline (fly-by gate)
-#include "swrControl_delta.h"// rumble trigger hook, advance edge + boost-start guard
+#include "swrSpline_delta.h"  // spline_cursor_has_usable_spline (fly-by gate)
+#include "swrControl_delta.h" // rumble trigger hook, advance edge + boost-start guard
 
 extern "C" {
 #include <Swr/swrObj.h>
 #include <Swr/swrRace.h>
 #include <Swr/swrText.h>
 #include <Swr/swrSprite.h>
-#include <Swr/swrViewport.h> // swrViewport_SetActiveCamera_ADDR (pre-race track fly-by restore)
+#include <Swr/swrViewport.h>   // swrViewport_SetActiveCamera_ADDR (pre-race track fly-by restore)
 #include <Swr/swrAssetBuffer.h>// swrAssetBuffer_RemainingSize (track footprint log)
 #include <Swr/swrEvent.h>
 #include <Swr/swrMultiplayer.h>
@@ -20,11 +20,11 @@ extern "C" {
 #include <Swr/swrModel.h>       // ClearSceneAnimations / Reset*Sprites addresses
 #include <Swr/swrWeather.h>     // swrWeather_ResetParticles address
 #include <Platform/stdControl.h>// stdControl_ReadControls_ADDR (boost-start Enter suppression)
-#include "stdControl_delta.h"     // stdControl_NeutralizeLostJoysticks, ClampZeroReadInterval
+#include "stdControl_delta.h"   // stdControl_NeutralizeLostJoysticks, ClampZeroReadInterval
 #include <globals.h>
 #include <engine_config.h>
 
-extern FILE* hook_log;
+extern FILE *hook_log;
 }
 
 #include "../hook_helper.h"
@@ -88,7 +88,7 @@ int fixup_invalid_node_ptrs(swrModel_Node *&node) {
 // TODO hack: this is a workaround for a crash when loading custom tracks. sometimes the scene graph
 //  contains nodes with invalid child pointers, this happens after playing a vanilla track and
 //  afterwards a custom track. can be reproduced playing "Spice Mine Run" and then "Bowsers Castle 1".
-static void reset_lap_tracking(swrScore *scores); // 100-lap support, defined below
+static void reset_lap_tracking(swrScore *scores);// 100-lap support, defined below
 
 unsigned int swrObjJdge_InitTrack_delta(swrObjJdge *judge, swrScore *scores) {
     // Breadcrumb the race so a crash report names the track. The judge's model/spline ids are
@@ -111,9 +111,10 @@ unsigned int swrObjJdge_InitTrack_delta(swrObjJdge *judge, swrScore *scores) {
     g_countdown_ms = judge->countdownTimer_ms;// fresh countdown duration ('Begn' latched it above)
     g_countdown_valid = true;
     const int num_removed_nodes = fixup_invalid_node_ptrs(swrViewport_array[0].model_root_node);
-    if (num_removed_nodes != 0)
-    {
-        fprintf(hook_log, "[swrObjJdge_InitTrack_delta] HACK: removed %d nodes with an invalid node type.\n", num_removed_nodes);
+    if (num_removed_nodes != 0) {
+        fprintf(hook_log,
+                "[swrObjJdge_InitTrack_delta] HACK: removed %d nodes with an invalid node type.\n",
+                num_removed_nodes);
         fflush(hook_log);
     }
     return x;
@@ -649,22 +650,28 @@ static bool lap_time_overflow_enable(ModId self, void *) {
     };
 
     static const LapTimeSite sites[] = {
-        {0x0045ebc6, {0x8d, 0x44, 0x8e, 0x60}, {0x8d, 0x46, 0x60, 0x90}}, // lea eax,[esi+0x60]
-        {0x0045ebe4, {0xd9, 0x44, 0x86, 0x60}, {0xd9, 0x46, 0x60, 0x90}}, // fld dword [esi+0x60]
-        {0x0045ebee, {0x8d, 0x4c, 0x86, 0x60}, {0x8d, 0x4e, 0x60, 0x90}}, // lea ecx,[esi+0x60]
-        {0x0045ec49, {0xd9, 0x44, 0x96, 0x5c}, {0xd9, 0x46, 0x60, 0x90}}, // fld dword [esi+0x60] (was +num_laps*4+0x5c)
-        {0x0045ed5f, {0x89, 0x5c, 0x86, 0x60}, {0x89, 0x5e, 0x60, 0x90}}, // mov [esi+0x60],ebx
-        {0x0045eda8, {0x8d, 0x44, 0x8e, 0x60}, {0x8d, 0x46, 0x60, 0x90}}, // lea eax,[esi+0x60]
-        {0x0045edb3, {0xd9, 0x44, 0x96, 0x60}, {0xd9, 0x46, 0x60, 0x90}}, // fld dword [esi+0x60]
-        {0x0045edbd, {0x8d, 0x4c, 0x96, 0x60}, {0x8d, 0x4e, 0x60, 0x90}}, // lea ecx,[esi+0x60]
+        {0x0045ebc6, {0x8d, 0x44, 0x8e, 0x60}, {0x8d, 0x46, 0x60, 0x90}},// lea eax,[esi+0x60]
+        {0x0045ebe4, {0xd9, 0x44, 0x86, 0x60}, {0xd9, 0x46, 0x60, 0x90}},// fld dword [esi+0x60]
+        {0x0045ebee, {0x8d, 0x4c, 0x86, 0x60}, {0x8d, 0x4e, 0x60, 0x90}},// lea ecx,[esi+0x60]
+        {0x0045ec49,
+         {0xd9, 0x44, 0x96, 0x5c},
+         {0xd9, 0x46, 0x60, 0x90}},// fld dword [esi+0x60] (was +num_laps*4+0x5c)
+        {0x0045ed5f, {0x89, 0x5c, 0x86, 0x60}, {0x89, 0x5e, 0x60, 0x90}},// mov [esi+0x60],ebx
+        {0x0045eda8, {0x8d, 0x44, 0x8e, 0x60}, {0x8d, 0x46, 0x60, 0x90}},// lea eax,[esi+0x60]
+        {0x0045edb3, {0xd9, 0x44, 0x96, 0x60}, {0xd9, 0x46, 0x60, 0x90}},// fld dword [esi+0x60]
+        {0x0045edbd, {0x8d, 0x4c, 0x96, 0x60}, {0x8d, 0x4e, 0x60, 0x90}},// lea ecx,[esi+0x60]
 
         // swrRace_InRaceTimer (0x00460950) in-race "LAP TIME" reads, indexed by current lap:
         // point the current-lap read at Lap1 (slot 0, where F2 now writes the live accumulator) and
         // the just-completed-lap read at Lap2 (slot 1, which swrObjJdge_F2_delta fills with the last
         // lap's time) so the readout ticks and the lap-complete flash shows the real last-lap time
         // instead of 00.000 / out-of-bounds garbage.
-        {0x00460aec, {0xd9, 0x44, 0x85, 0x60}, {0xd9, 0x45, 0x60, 0x90}}, // fld [ebp+0x60] (current lap)
-        {0x00460af6, {0xd9, 0x44, 0x85, 0x5c}, {0xd9, 0x45, 0x64, 0x90}}, // fld [ebp+0x64] (last lap)
+        {0x00460aec,
+         {0xd9, 0x44, 0x85, 0x60},
+         {0xd9, 0x45, 0x60, 0x90}},// fld [ebp+0x60] (current lap)
+        {0x00460af6,
+         {0xd9, 0x44, 0x85, 0x5c},
+         {0xd9, 0x45, 0x64, 0x90}},// fld [ebp+0x64] (last lap)
     };
 
     int patched = 0;
@@ -673,7 +680,7 @@ static bool lap_time_overflow_enable(ModId self, void *) {
         uint8_t *code = (uint8_t *) site.address;
         if (std::memcmp(code, site.original, 4) != 0) {
             if (std::memcmp(code, site.patched, 4) == 0)
-                continue; // already patched
+                continue;// already patched
             fprintf(hook_log,
                     "[lap_time_overflow] unexpected bytes at %p; aborting patch. "
                     ">5 laps will corrupt memory / crash.\n",
@@ -720,20 +727,20 @@ void swrObjJdge_PatchLapTimeOverflow() {
 // (swrText_CreateTimeEntryPrecise) already prints minutes unbounded (MM:SS.mmm, e.g. 72:34.567),
 // so every total-time readout (in-race timer, results summary, hangar results) follows.
 static bool race_time_cap_enable(ModId self, void *) {
-    const float kCap = 86400.0f; // 24h; effectively no cap for any real race, keeps ms precision
+    const float kCap = 86400.0f;// 24h; effectively no cap for any real race, keeps ms precision
     uint8_t cap_bytes[4];
     std::memcpy(cap_bytes, &kCap, 4);
 
-    static const uint8_t old_3000[4] = {0x00, 0x80, 0x3b, 0x45}; // 3000.0f
+    static const uint8_t old_3000[4] = {0x00, 0x80, 0x3b, 0x45};// 3000.0f
 
     struct CapSite {
         uint32_t address;
-        bool executable; // .text immediate vs .rdata constant
+        bool executable;// .text immediate vs .rdata constant
     };
     static const CapSite sites[] = {
-        {0x004ad264, false}, // shared threshold constant (.rdata), used by both fcom compares
-        {0x0045ed97, true},  // total_time clamp immediate: mov [esi+0x74], 3000.0f
-        {0x0045edca, true},  // lap-slot clamp immediate:  mov [ecx], 3000.0f
+        {0x004ad264, false},// shared threshold constant (.rdata), used by both fcom compares
+        {0x0045ed97, true}, // total_time clamp immediate: mov [esi+0x74], 3000.0f
+        {0x0045edca, true}, // lap-slot clamp immediate:  mov [ecx], 3000.0f
     };
 
     int patched = 0;
@@ -742,7 +749,7 @@ static bool race_time_cap_enable(ModId self, void *) {
         uint8_t *p = (uint8_t *) site.address;
         if (std::memcmp(p, old_3000, 4) != 0) {
             if (std::memcmp(p, cap_bytes, 4) == 0)
-                continue; // already patched
+                continue;// already patched
             fprintf(hook_log,
                     "[race_time_cap] unexpected bytes at %p; skipping (timer stays capped at "
                     "50:00).\n",
@@ -795,7 +802,7 @@ static void format_time_str(float t, int frac_scale, int frac_digits, char *out,
         t = 0.0f;
     int total_sec = (int) t;
     int frac = (int) ((t - (float) total_sec) * (float) frac_scale);
-    if (frac >= frac_scale) { // guard against float edge cases, matching the stock carry
+    if (frac >= frac_scale) {// guard against float edge cases, matching the stock carry
         frac -= frac_scale;
         total_sec++;
     }
@@ -807,7 +814,8 @@ static void format_time_str(float t, int frac_scale, int frac_digits, char *out,
     else if (m > 0)
         snprintf(out, out_size, "%d:%02d.%0*d", m, s, frac_digits, frac);
     else
-        snprintf(out, out_size, "%d.%0*d", s, frac_digits, frac); // sub-minute: no leading-zero second
+        snprintf(out, out_size, "%d.%0*d", s, frac_digits,
+                 frac);// sub-minute: no leading-zero second
 }
 
 void swrText_FormatTimeEntryText(char *out, int out_size, const char *screenText, float t,
@@ -840,19 +848,19 @@ bool g_time_show_millis = true;
 void swrText_CreateTimeEntry_delta(int x, int y, int unused, int r, int g, int b, int a,
                                    char *screenText) {
     if (!g_time_show_millis) {
-        format_time_with_hours(x, y, unused, r, g, b, a, screenText, 100, 2); // stock centiseconds
+        format_time_with_hours(x, y, unused, r, g, b, a, screenText, 100, 2);// stock centiseconds
         return;
     }
     // Right-aligned entries ("~r") gain the extra digit on the LEFT, so the anchor moves right by
     // one digit to hold the stock left edge. Left-aligned entries grow rightward and need no nudge.
     if (screenText && std::strstr(screenText, "~r"))
         x += TIME_MS_DIGIT_WIDTH;
-    format_time_with_hours(x, y, unused, r, g, b, a, screenText, 1000, 3); // milliseconds
+    format_time_with_hours(x, y, unused, r, g, b, a, screenText, 1000, 3);// milliseconds
 }
 
 void swrText_CreateTimeEntryPrecise_delta(int x, int y, int unused, int r, int g, int b, int a,
                                           char *screenText) {
-    format_time_with_hours(x, y, unused, r, g, b, a, screenText, 1000, 3); // milliseconds
+    format_time_with_hours(x, y, unused, r, g, b, a, screenText, 1000, 3);// milliseconds
 }
 
 // --- 100-lap lap-time tracking + summary -----------------------------------------------------
@@ -861,14 +869,15 @@ void swrText_CreateTimeEntryPrecise_delta(int x, int y, int unused, int r, int g
 // storage in the score -- only a running best / worst (+ their lap numbers) per racer, plus the
 // last completed lap time (mirrored into the score's Lap2 slot so the patched in-race readout can
 // show it). swrScore field offsets:
-#define SCORE_STRIDE     0x88
-#define SCORE_POSITION   0x5c // short
-#define SCORE_LAP1       0x60 // float, slot 0 (F2's live current-lap accumulator after de-index)
-#define SCORE_LAP2       0x64 // float, slot 1 (we mirror the last completed lap time here)
-#define SCORE_TOTAL_TIME 0x74 // float
-#define SCORE_CUR_LAP    0x78 // int, completed-lap count for this racer
-#define JDGE_NUM_RACERS  0x1bc // swrObjJdge::num_players (total racers, local + AI); 0x1ac is planetId
-#define JDGE_NUM_LAPS    0x1c8
+#define SCORE_STRIDE 0x88
+#define SCORE_POSITION 0x5c  // short
+#define SCORE_LAP1 0x60      // float, slot 0 (F2's live current-lap accumulator after de-index)
+#define SCORE_LAP2 0x64      // float, slot 1 (we mirror the last completed lap time here)
+#define SCORE_TOTAL_TIME 0x74// float
+#define SCORE_CUR_LAP 0x78   // int, completed-lap count for this racer
+#define JDGE_NUM_RACERS                                                                            \
+    0x1bc// swrObjJdge::num_players (total racers, local + AI); 0x1ac is planetId
+#define JDGE_NUM_LAPS 0x1c8
 
 #define LAP_RACER_MAX 24
 // The vanilla on-track results screen has exactly 5 per-lap rows (the score's 5-slot per-lap
@@ -876,7 +885,7 @@ void swrText_CreateTimeEntryPrecise_delta(int x, int y, int unused, int r, int g
 // than these 5 slots -- a >5-lap race uses the best/worst/avg summary instead and never reads it.
 #define VANILLA_RESULTS_LAPS 5
 
-static const char *g_lapScores = nullptr; // == DAT_00e28960 (scores base), captured at InitTrack
+static const char *g_lapScores = nullptr;// == DAT_00e28960 (scores base), captured at InitTrack
 static float g_bestLap[LAP_RACER_MAX];
 static int g_bestLapNum[LAP_RACER_MAX];
 static float g_worstLap[LAP_RACER_MAX];
@@ -925,11 +934,11 @@ void swrObjJdge_F2_delta(swrObjJdge *jdge) {
 
         if (lap > g_prevLap[r]) {
             const float lapTime = total - g_prevTotal[r];
-            const int completedIdx = g_prevLap[r]; // 0-based index of the lap that just finished
-            const int lapNum = completedIdx + 1;   // 1-based number for display
+            const int completedIdx = g_prevLap[r];// 0-based index of the lap that just finished
+            const int lapNum = completedIdx + 1;  // 1-based number for display
             if (lapTime > 0.0f) {
                 if (completedIdx < VANILLA_RESULTS_LAPS)
-                    g_lapTimes[r][completedIdx] = lapTime; // for the <=5 vanilla results refill
+                    g_lapTimes[r][completedIdx] = lapTime;// for the <=5 vanilla results refill
                 g_lastLap[r] = lapTime;
                 if (lapTime < g_bestLap[r]) {
                     g_bestLap[r] = lapTime;
@@ -991,7 +1000,7 @@ void swrRace_InRaceEndStatistics_delta(void *jdge, void *score) {
     // our summary. (The vanilla 2-player splitscreen branches instead clear 0xf..0x12 / 0x13..0x16;
     // the >5-lap summary path only runs single-player.) Times are formatted here (hour-aware) and
     // drawn left-aligned so they sit in a clean column instead of right-aligning over the labels.
-    const short kResultsScreenSprites = 0x13; // == original single-player sprite-hide loop bound
+    const short kResultsScreenSprites = 0x13;// == original single-player sprite-hide loop bound
     for (short i = 0; i < kResultsScreenSprites; i++)
         swrSprite_SetVisible(i, 0);
 
@@ -1002,10 +1011,10 @@ void swrRace_InRaceEndStatistics_delta(void *jdge, void *score) {
 
     swrText_CreateTextEntry1(0xa0, 0x14, -1, -1, -1, -1, swrText_Translate((char *) "~cResults"));
 
-    const int label_x = 0x2d; // 45
-    const int time_x = 0x82;  // 130
-    const int lapn_x = 0xd2;  // 210
-    int y = 0x48;             // 72
+    const int label_x = 0x2d;// 45
+    const int time_x = 0x82; // 130
+    const int lapn_x = 0xd2; // 210
+    int y = 0x48;            // 72
 
     if (r >= 0 && r < LAP_RACER_MAX && g_bestLapNum[r] > 0) {
         const float avg = (numLaps > 0) ? total / (float) numLaps : 0.0f;
@@ -1125,7 +1134,8 @@ typedef void swrObjJdge_UpdatePlayerHUD_t(swrObjJdge *jdge, swrScore *score);
 
 void swrObjJdge_UpdatePlayerHUD_delta(swrObjJdge *jdge, swrScore *score) {
     ui_in_race_hud++;
-    hook_call_original((swrObjJdge_UpdatePlayerHUD_t *) swrObjJdge_UpdatePlayerHUD_ADDR, jdge, score);
+    hook_call_original((swrObjJdge_UpdatePlayerHUD_t *) swrObjJdge_UpdatePlayerHUD_ADDR, jdge,
+                       score);
     ui_in_race_hud--;
 }
 
@@ -1178,7 +1188,7 @@ extern "C" float swrObjJdge_UpdateLetterbox(float dt) {
     static float frac = 0.0f;       // current 0..1 extension
     static float orbit_timer = 0.0f;// seconds elapsed in the binder-ignition orbit (state 5)
     static bool was_cinematic = false;
-    static bool was_state5 = false; // was the binder-ignition orbit active last frame
+    static bool was_state5 = false;  // was the binder-ignition orbit active last frame
     static bool prerace_exit = false;// latched once the orbit has run its ~7s (or a skip press)
     static bool victory_exit = false;// latched on the button press that ends the victory lap
 
@@ -1201,7 +1211,7 @@ extern "C" float swrObjJdge_UpdateLetterbox(float dt) {
 
     if (in_cinematic) {
         if (just_entered_cinematic) {
-            frac = 1.0f;         // note 1: bars already fully on when the cinematic starts (snap in)
+            frac = 1.0f;// note 1: bars already fully on when the cinematic starts (snap in)
             orbit_timer = 0.0f;
             prerace_exit = false;
         }
@@ -1319,8 +1329,9 @@ void swrObjJdge_F0_delta(swrObjJdge *jdge) {
         // fast_restart_skip drives both stages unconditionally (speedrunner ENTER skips the whole
         // intro regardless of the skip_prerace_camera toggle); a fresh skip edge or the toggle drive
         // one stage per press as before.
-        const bool skipStage = fast_restart_skip || g_cutscene_skip_edge ||
-                               (state == 5 && cutscene_skip_effective(imgui_state.skip_prerace_camera));
+        const bool skipStage =
+            fast_restart_skip || g_cutscene_skip_edge ||
+            (state == 5 && cutscene_skip_effective(imgui_state.skip_prerace_camera));
         if (skipStage) {
             // The countdown follows the orbit: keep the skip keys off the boost start.
             if (g_cutscene_skip_edge)

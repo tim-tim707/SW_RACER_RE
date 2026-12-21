@@ -35,8 +35,7 @@ void rdMatrixStack44_Push(rdMatrix44* mat)
     int size;
 
     size = rdMatrixStack44_size;
-    if (rdMatrixStack44_size < 0x20)
-    {
+    if (rdMatrixStack44_size < 0x20) {
         new_size = rdMatrixStack44_size + 1;
         new_size_next = rdMatrixStack44_size + 2;
         rdMatrixStack44_size = new_size;
@@ -85,8 +84,7 @@ void rdMatrixStack44_Peek(rdMatrix44* out)
 // 0x00445630
 void rdMatrixStack44_Pop(void)
 {
-    if (0 < rdMatrixStack44_size)
-    {
+    if (0 < rdMatrixStack44_size) {
         rdMatrixStack44_size = rdMatrixStack44_size + -1;
     }
     return;
@@ -115,8 +113,7 @@ int rdMatrixStack_GetField(int selector)
 rdMatrix44* rdMatrix44_ringBuffer_Get(void)
 {
     rdMatrix44_ringBufferIndex = rdMatrix44_ringBufferIndex + 1;
-    if (0xbff < rdMatrix44_ringBufferIndex)
-    {
+    if (0xbff < rdMatrix44_ringBufferIndex) {
         rdMatrix44_ringBufferIndex = 0;
     }
     return rdMatrix44_ringBuffer + rdMatrix44_ringBufferIndex;
@@ -152,8 +149,7 @@ void __cdecl rdMatrixStack34_Push(const rdMatrix34* mat)
     int iVar1;
 
     rdMatrixStack34_modified = true;
-    if (rdMatrixStack34_size < 0x20)
-    {
+    if (rdMatrixStack34_size < 0x20) {
         iVar1 = rdMatrixStack34_size + 1;
         rdMatrixStack34_size = iVar1;
         rdMatrixStack34[iVar1].rvec.x = (mat->rvec).x;

@@ -67,11 +67,11 @@ static char g_joyDiagNames[STDCONTROL_MAX_DIAG_JOY][64];
 // When enabled, their polled state is rewritten into the Xbox layout before the game sees it.
 #define SONY_USB_VID (0x054C)
 static const WORD sony_pad_pids[] = {
-    0x05C4, // DualShock 4 (v1)
-    0x09CC, // DualShock 4 (v2)
-    0x0BA0, // DualShock 4 USB wireless adapter
-    0x0CE6, // DualSense
-    0x0DF2, // DualSense Edge
+    0x05C4,// DualShock 4 (v1)
+    0x09CC,// DualShock 4 (v2)
+    0x0BA0,// DualShock 4 USB wireless adapter
+    0x0CE6,// DualSense
+    0x0DF2,// DualSense Edge
 };
 #define DI_DEFAULT_AXIS_MAX (0xFFFF)// DirectInput's axis range when a device reports none
 static int g_joyIsSony[STDCONTROL_MAX_DIAG_JOY];
@@ -248,12 +248,13 @@ static void stdControl_InstallJoystickStateHook(void) {
         IDirectInputDeviceAVtbl *vtbl = dev->lpVtbl;
         if (vtbl->GetDeviceState != stdControl_GetDeviceState_hook) {
             if (g_origGetDeviceState != NULL && g_origGetDeviceState != vtbl->GetDeviceState) {
-                fprintf(hook_log, "[joystick] %d has an unexpected vtable; state hook skipped\n", i);
+                fprintf(hook_log, "[joystick] %d has an unexpected vtable; state hook skipped\n",
+                        i);
                 continue;
             }
             DWORD oldProtect;
-            if (!VirtualProtect(&vtbl->GetDeviceState, sizeof(vtbl->GetDeviceState),
-                                PAGE_READWRITE, &oldProtect))
+            if (!VirtualProtect(&vtbl->GetDeviceState, sizeof(vtbl->GetDeviceState), PAGE_READWRITE,
+                                &oldProtect))
                 continue;
             g_origGetDeviceState = vtbl->GetDeviceState;
             vtbl->GetDeviceState = stdControl_GetDeviceState_hook;
@@ -295,8 +296,9 @@ void stdControl_NeutralizeLostJoysticks(void) {
             const int axis = i * STDCONTROL_AXES_PER_JOYSTICK + k;
             stdControl_aAxisPos[axis] = stdControl_aAxes[axis].xOffset;
         }
-        memset(&stdControl_aKeyInfos[STDCONTROL_JOYSTICK_KEY_BASE + i * STDCONTROL_KEYS_PER_JOYSTICK],
-               0, STDCONTROL_KEYS_PER_JOYSTICK * sizeof(stdControl_aKeyInfos[0]));
+        memset(
+            &stdControl_aKeyInfos[STDCONTROL_JOYSTICK_KEY_BASE + i * STDCONTROL_KEYS_PER_JOYSTICK],
+            0, STDCONTROL_KEYS_PER_JOYSTICK * sizeof(stdControl_aKeyInfos[0]));
     }
 }
 
@@ -313,15 +315,15 @@ void stdControl_SelectJoystickByIndex(int index) {
     stdControl_joystickDeviceIndex = index;
     swrConfig_joystickNbAxis = 0;
     for (int i = 0; i < STDCONTROL_AXES_PER_JOYSTICK; i++) {
-        if (((int (*) (int)) stdControl_EnableAxis_ADDR)(i + index * STDCONTROL_AXES_PER_JOYSTICK))
+        if (((int (*)(int)) stdControl_EnableAxis_ADDR)(i + index * STDCONTROL_AXES_PER_JOYSTICK))
             swrConfig_joystickNbAxis++;
     }
     if (swrConfig_joystickNbAxis > 0) {
         joystick_detected = 1;
         swrConfig_joystick_enabled = 1;
     }
-    ((void (*) (int)) swrControl_ApplyAxisConfig_ADDR)(0);
-    ((void (*) (int)) swrControl_ApplyAxisConfig_ADDR)(1);
+    ((void (*)(int)) swrControl_ApplyAxisConfig_ADDR)(0);
+    ((void (*)(int)) swrControl_ApplyAxisConfig_ADDR)(1);
 }
 
 // After a rescan creates the device, swrControl still has the joystick latched off:
@@ -331,7 +333,7 @@ void stdControl_SelectJoystickByIndex(int index) {
 // re-running all of swrControl_Initialize (which would reset bindings and bails early once
 // stdControl is already started).
 static void stdControl_RefreshJoystickConfig(void) {
-    ((void (*) (void)) swrControl_SelectSavedJoystick_ADDR)();
+    ((void (*)(void)) swrControl_SelectSavedJoystick_ADDR)();
     stdControl_SelectJoystickByIndex(stdControl_joystickDeviceIndex);
 }
 
@@ -354,10 +356,11 @@ void stdControl_RescanJoysticks(void) {
     ((void (*)(void)) stdControl_InitJoysticks_ADDR)();
     stdControl_InstallJoystickStateHook();
     stdControl_RefreshJoystickConfig();
-    fprintf(hook_log,
-            "[hotplug] rescan: enum hr=0x%08lx joysticks before=%d after=%d; nbAxis=%d enabled=%d\n",
-            (unsigned long) hr, before, enumerated, swrConfig_joystickNbAxis,
-            swrConfig_joystick_enabled);
+    fprintf(
+        hook_log,
+        "[hotplug] rescan: enum hr=0x%08lx joysticks before=%d after=%d; nbAxis=%d enabled=%d\n",
+        (unsigned long) hr, before, enumerated, swrConfig_joystickNbAxis,
+        swrConfig_joystick_enabled);
     fflush(hook_log);
 }
 
@@ -380,12 +383,12 @@ int stdControl_Startup_delta(void) {
     if (stdControl_g_bStartup)
         return 1;
 
-    HINSTANCE hinst = ((HINSTANCE(*)(void)) Window_GetHINSTANCE_ADDR)();
+    HINSTANCE hinst = ((HINSTANCE (*)(void)) Window_GetHINSTANCE_ADDR)();
     // DirectInputCreateA is __stdcall (callee cleans the stack); the cast must match or
     // the stack is corrupted on return.
-    HRESULT hr = ((HRESULT(__stdcall *)(HINSTANCE, DWORD, LPDIRECTINPUTA *, LPUNKNOWN))
-                      DirectX_DirectInputCreateA_ADDR)(hinst, 0x0500 /* DInput v5 */,
-                                                       &iDirectInputA_ptr, NULL);
+    HRESULT hr = ((HRESULT(__stdcall *)(HINSTANCE, DWORD, LPDIRECTINPUTA *,
+                                        LPUNKNOWN)) DirectX_DirectInputCreateA_ADDR)(
+        hinst, 0x0500 /* DInput v5 */, &iDirectInputA_ptr, NULL);
     if (hr != S_OK)
         return 1;
 
@@ -396,8 +399,7 @@ int stdControl_Startup_delta(void) {
     memset(g_joyIsSony, 0, sizeof(g_joyIsSony));
 
     IDirectInputA *di = iDirectInputA_ptr;
-    LPDIENUMDEVICESCALLBACKA cb =
-        (LPDIENUMDEVICESCALLBACKA) DirectInput_EnumDevice_Callback_ADDR;
+    LPDIENUMDEVICESCALLBACKA cb = (LPDIENUMDEVICESCALLBACKA) DirectInput_EnumDevice_Callback_ADDR;
     di->lpVtbl->EnumDevices(di, DIDEVTYPE_KEYBOARD, cb, NULL, DIEDFL_ATTACHEDONLY);
     di->lpVtbl->EnumDevices(di, DIDEVTYPE_MOUSE, cb, NULL, DIEDFL_ATTACHEDONLY);
     di->lpVtbl->EnumDevices(di, DIDEVTYPE_JOYSTICK, stdControl_EnumJoystickName_cb, NULL,

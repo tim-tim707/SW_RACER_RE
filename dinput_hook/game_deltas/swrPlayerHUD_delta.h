@@ -3,8 +3,8 @@
 #include <cstdint>
 
 extern "C" {
-#include <Swr/swrModel.h>     // swrText_CreateTextEntry2 prototype + _ADDR
-#include <Swr/swrPlayerHUD.h> // swrPlayerHUD_RenderDistanceText_ADDR
+#include <Swr/swrModel.h>    // swrText_CreateTextEntry2 prototype + _ADDR
+#include <Swr/swrPlayerHUD.h>// swrPlayerHUD_RenderDistanceText_ADDR
 }
 
 // Multiplayer: draw each player's name above their pod instead of the vanilla position number.

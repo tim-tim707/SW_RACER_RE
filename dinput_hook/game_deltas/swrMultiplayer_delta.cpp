@@ -23,7 +23,7 @@ extern FILE *hook_log;
 
 #include "../hook_helper.h"
 #include "../config.h"
-#include "../imgui_utils.h" // imgui_state.mp_allow_upgrades (the debug-menu toggle)
+#include "../imgui_utils.h"// imgui_state.mp_allow_upgrades (the debug-menu toggle)
 
 // DirectPlay send flags (the project's custom DirectX types omit them).
 #ifndef DPSEND_ASYNC
@@ -90,7 +90,7 @@ int sithMulti_HandleIncomingPacket_delta(tSithMessage *pMsg) {
     if (result == 1)
         g_mp_pump_count++;
     else
-        g_mp_pump_count = 0;  // queue drained / session ended
+        g_mp_pump_count = 0;// queue drained / session ended
 
     return result;
 }
@@ -138,11 +138,11 @@ int swrUI_Menu_MpRaceSetup_delta(swrUI_unk *self, unsigned int msg, void *elemen
         if (is_inc) {
             laps += (laps < 5) ? 1 : 5;
             if (laps > MP_LAPS_MAX)
-                laps = MP_LAPS_MIN; // wrap forward
+                laps = MP_LAPS_MIN;// wrap forward
         } else {
             laps -= (laps <= 5) ? 1 : 5;
             if (laps < MP_LAPS_MIN)
-                laps = MP_LAPS_MAX; // wrap backward
+                laps = MP_LAPS_MAX;// wrap backward
         }
         ((swrUI_SetNumberValue_t *) swrUI_SetNumberValue_ADDR)(widget, laps);
         swrMultiplayer_laps = laps;
@@ -169,7 +169,7 @@ int swrUI_Menu_MpRaceSetup_delta(swrUI_unk *self, unsigned int msg, void *elemen
 // score entry after the vanilla roster is built. Remote pods are transform-replayed from the network,
 // so their local stats never feed our simulation; only the pod we actually drive needs upgrading, and
 // because each machine upgrades its own pod, every player races with their own chosen upgrades.
-typedef void *(swrObjHang_BuildRosterMultiplayer_t)(swrObjHang *hang, int *out);
+typedef void *(swrObjHang_BuildRosterMultiplayer_t) (swrObjHang * hang, int *out);
 
 // Part condition fed to every upgrade category. The game stores condition as a byte where 0xFF is a
 // brand-new / fully-repaired part and 0 is worn out (swrRace_UpdatePartsHealth measures wear as
@@ -291,9 +291,8 @@ void swrObjTrig_CreateAndActivateTriggerFromMultiplayerEvent_delta(int trigger_i
 
     // Fix (5b). A NULL desc is vanilla's own no-op case, so it passes through.
     swrModel_TriggerDescription *desc = swrObjTrig_GetTriggerDescription(trigger_index);
-    if (desc != NULL &&
-        (!mp_in_model_arena(desc) ||
-         (desc->affected_node != NULL && !mp_in_model_arena(desc->affected_node)))) {
+    if (desc != NULL && (!mp_in_model_arena(desc) || (desc->affected_node != NULL &&
+                                                      !mp_in_model_arena(desc->affected_node)))) {
         fprintf(hook_log,
                 "[swrMultiplayer_delta] dropped trigger event %d: description %p / node %p not in "
                 "the loaded track (stale index?)\n",
@@ -328,10 +327,9 @@ void swrObjTrig_CreateAndActivateTriggerFromMultiplayerEvent_delta(int trigger_i
         }
     }
 
-    hook_call_original(
-        (swrObjTrig_CreateAndActivateTriggerFromMultiplayerEvent_t
-             *) swrObjTrig_CreateAndActivateTriggerFromMultiplayerEvent_ADDR,
-        trigger_index, player_index);
+    hook_call_original((swrObjTrig_CreateAndActivateTriggerFromMultiplayerEvent_t *)
+                           swrObjTrig_CreateAndActivateTriggerFromMultiplayerEvent_ADDR,
+                       trigger_index, player_index);
 }
 
 // Follow-ups for a MIDDLE player leaving. When the departure leaves a hole with higher slots still
@@ -357,8 +355,8 @@ typedef void(swrMultiplayer_SetLocalPlayer_t)(int playerIndex);
 typedef void(sithMulti_ProcessPlayerLost_t)(DPID idPlayer);
 typedef unsigned int(swrMultiplayer_IsPlayerActive_t)(int slot);
 typedef void(swrUI_RefreshListSelection_t)(swrUI_unk *list);
-typedef swrUI_unk *(swrUI_CreateRaceResultRow_t)(int id);
-typedef swrUI_unk *(swrUI_AddListElement_t)(swrUI_unk *list, swrUI_unk *element);
+typedef swrUI_unk *(swrUI_CreateRaceResultRow_t) (int id);
+typedef swrUI_unk *(swrUI_AddListElement_t) (swrUI_unk * list, swrUI_unk *element);
 
 // Pick captured when a 'rejn'-triggered rejoin starts, re-announced once the new slot is assigned.
 static bool g_rejoin_pick_pending = false;
@@ -389,7 +387,8 @@ void swrMultiplayer_SetLocalPlayer_delta(int playerIndex) {
         // playerNumber is now the vacated slot; RacerPick writes the local array and reports the
         // pick to the host (msg 0x33), whose next 0x3a lobby broadcast propagates it to everyone.
         swrMultiplayer_RacerPick(g_rejoin_pick);
-        fprintf(hook_log, "[swrMultiplayer_delta] rejoined as player %d, re-announced pod pick %d\n",
+        fprintf(hook_log,
+                "[swrMultiplayer_delta] rejoined as player %d, re-announced pod pick %d\n",
                 playerNumber, g_rejoin_pick);
         fflush(hook_log);
     }
@@ -494,9 +493,9 @@ static int mp_msg_int(void *message, int byte_offset) {
 }
 
 // Wire layout of a multiplayer message, as written by the senders.
-static const int MP_MSG_SENDER_SLOT = 0x28; // first payload int; SendEvent stamps playerNumber
-static const int MP_MSG_EVENT_MAGIC = 0x2c; // four-character sub-event tag
-static const int MP_MSG_PAYLOAD0 = 0x30;    // first event payload word
+static const int MP_MSG_SENDER_SLOT = 0x28;// first payload int; SendEvent stamps playerNumber
+static const int MP_MSG_EVENT_MAGIC = 0x2c;// four-character sub-event tag
+static const int MP_MSG_PAYLOAD0 = 0x30;   // first event payload word
 
 int swrMultiplayer_ApplyEvent_delta(void *message) {
     // Sub-events keyed on the sender's own slot ('fini','plap','taun','quit') index the per-slot
@@ -512,9 +511,9 @@ int swrMultiplayer_ApplyEvent_delta(void *message) {
     // Sub-events keyed on a payload slot read swrScores[payload]. 'Sprk' hands the pod pointer to
     // swrRace_SetupScrapeSpray, which dereferences it unconditionally -- the exact analog of the
     // trigger crash. 'hell'/'lost' NULL-check the pod but still fault on the fetch itself.
-    const int SUBEVENT_SPRK = 0x5370726b; // 'Sprk'
-    const int SUBEVENT_HELL = 0x68656c6c; // 'hell'
-    const int SUBEVENT_LOST = 0x6c6f7374; // 'lost'
+    const int SUBEVENT_SPRK = 0x5370726b;// 'Sprk'
+    const int SUBEVENT_HELL = 0x68656c6c;// 'hell'
+    const int SUBEVENT_LOST = 0x6c6f7374;// 'lost'
     const int magic = mp_msg_int(message, MP_MSG_EVENT_MAGIC);
     if (magic == SUBEVENT_SPRK || magic == SUBEVENT_HELL || magic == SUBEVENT_LOST) {
         const int pod_slot = mp_msg_int(message, MP_MSG_PAYLOAD0);
@@ -533,7 +532,7 @@ int swrMultiplayer_ApplyEvent_delta(void *message) {
     // and it dereferences the base unconditionally, so a straggler landing after teardown faults on
     // NULL -- observed as a read at 0x228 == NULL + slot 4 * 0x88 + 8. Both writes it would make
     // are cleared by the race-reset broadcast anyway.
-    const int SUBEVENT_FINI = 0x66696e69; // 'fini'
+    const int SUBEVENT_FINI = 0x66696e69;// 'fini'
     if (magic == SUBEVENT_FINI && swrScoresPtr == NULL) {
         fprintf(hook_log,
                 "[swrMultiplayer_delta] dropped event fini from slot %d: no active score array\n",
@@ -555,20 +554,21 @@ int swrMultiplayer_ApplyPlayerName_delta(void *message) {
         fflush(hook_log);
         return 1;
     }
-    return hook_call_original((swrMultiplayer_ApplyPlayerName_t *) swrMultiplayer_ApplyPlayerName_ADDR,
-                              message);
+    return hook_call_original(
+        (swrMultiplayer_ApplyPlayerName_t *) swrMultiplayer_ApplyPlayerName_ADDR, message);
 }
 
 int swrMultiplayer_ApplyRacerPick_delta(void *message) {
     // Writes swrMultiplayer_aRacerIds[slot] and swrRace_UnlockDataBase[slot*0x50] unchecked.
     const int slot = mp_msg_int(message, MP_MSG_SENDER_SLOT);
     if (!mp_slot_in_range(slot)) {
-        fprintf(hook_log, "[swrMultiplayer_delta] dropped racer-pick: slot %d out of range\n", slot);
+        fprintf(hook_log, "[swrMultiplayer_delta] dropped racer-pick: slot %d out of range\n",
+                slot);
         fflush(hook_log);
         return 1;
     }
-    return hook_call_original((swrMultiplayer_ApplyRacerPick_t *) swrMultiplayer_ApplyRacerPick_ADDR,
-                              message);
+    return hook_call_original(
+        (swrMultiplayer_ApplyRacerPick_t *) swrMultiplayer_ApplyRacerPick_ADDR, message);
 }
 
 int stdComm_UpdatePlayers_delta(unsigned int sessionNum) {

@@ -206,11 +206,11 @@
 void* swrModel_AllocMaterial(unsigned int offset, unsigned int byteSize);
 
 // Root-model material + mesh registry (per asset-buffer slot; used during model load):
-void swrModel_FreeSlotMaterials(int slot);                        // free a buffer slot's materials + meshes
-void swrModel_PopRootMaterial(void);                              // drop the last-registered material
+void swrModel_FreeSlotMaterials(int slot); // free a buffer slot's materials + meshes
+void swrModel_PopRootMaterial(void); // drop the last-registered material
 void swrModel_RegisterRootMaterial(unsigned int bufferKind, void* material); // append to swrModel3_root_materials
-int swrModel_AllocRootMeshIndex(unsigned int bufferKind);         // bump the root mesh count, return its index
-void swrModel_ResetRootMeshCounts(void);                          // zero the per-slot mesh counts
+int swrModel_AllocRootMeshIndex(unsigned int bufferKind); // bump the root mesh count, return its index
+void swrModel_ResetRootMeshCounts(void); // zero the per-slot mesh counts
 
 // Tiled-texture build pipeline (split a loaded texture into power-of-two tiles).
 void* swrModel_SplitTextureIntoTiles(void* tex, int bytesPerPixel);
@@ -461,7 +461,6 @@ void swrViewport_AdvanceFrameParity(void);
 void swrModel_LoadPuppet(MODELID model, INGAME_MODELID index, int kind, float a4); // kind = swrObjElmo_KIND
 
 void swrModel_SwapSceneModels(int index, int index2);
-
 
 // Walks the node tree accumulating transforms and writes the target node's world matrix.
 void swrModel_ComputeNodeWorldMatrix(swrModel_Node* target, float* outMatrix, swrModel_Node* node, rdMatrix44* parentMatrix);

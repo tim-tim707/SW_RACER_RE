@@ -41,10 +41,10 @@ int swrGamepadNav_StartHeld(void);
 // Live XInput pad snapshot for the input-diagnostics overlay. Reuses the bridge's
 // dynamically-loaded XInput entry point and the pad index the per-frame poll latched.
 typedef struct GamepadDiagState {
-    int padIndex;          // connected XInput slot 0..3, -1 if none
-    unsigned int buttons;  // XINPUT_GAMEPAD wButtons bitfield
-    short thumbLX, thumbLY;// left stick, -32768..32767
-    short thumbRX, thumbRY;// right stick
+    int padIndex;                           // connected XInput slot 0..3, -1 if none
+    unsigned int buttons;                   // XINPUT_GAMEPAD wButtons bitfield
+    short thumbLX, thumbLY;                 // left stick, -32768..32767
+    short thumbRX, thumbRY;                 // right stick
     unsigned char leftTrigger, rightTrigger;// 0..255
 } GamepadDiagState;
 
@@ -56,4 +56,4 @@ int swrGamepadNav_GetDiagState(GamepadDiagState *out);
 }
 #endif
 
-#endif // ENABLE_GAMEPAD_NAV
+#endif// ENABLE_GAMEPAD_NAV

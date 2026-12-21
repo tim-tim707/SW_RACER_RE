@@ -30,8 +30,7 @@ extern swrSpriteTexture* FUN_00445b40();
 // 0x004081e0
 void swrSprite_SetCursorVisibility2(int visibility)
 {
-    if (visibility != 0)
-    {
+    if (visibility != 0) {
         swrSprite_mouseVisible = swrSprite_mouseVisible + 1;
         return;
     }
@@ -316,17 +315,14 @@ int swrSprite_LoadFromId(swrSprite_NAME id, char* tga_file_optional)
     char filepath[1024];
 
     texture = swrSprite_GetTextureFromId(id);
-    if (texture == NULL)
-    {
-        if (tga_file_optional != NULL)
-        {
+    if (texture == NULL) {
+        if (tga_file_optional != NULL) {
             sprintf(filepath, "%s\\%s.tga", "data\\images", tga_file_optional);
             swrSprite_GetTextureFromTGA(filepath, id);
             return 1;
         }
         texture = swrSprite_LoadTextureById(id);
-        if (texture == NULL)
-        {
+        if (texture == NULL) {
             return 0;
         }
         swrSprite_AssignTextureToId(texture, id, 0);
@@ -359,13 +355,10 @@ void swrSprite_ClearSprites(swrUI_unk* swrui_unk)
     int i;
 
     i = 0;
-    if (0 < swrui_unk->sprite_count)
-    {
+    if (0 < swrui_unk->sprite_count) {
         id = &swrui_unk->ui_elements[0].sprite_ingameId;
-        do
-        {
-            if ((0xfa < (unsigned int)*id) && ((unsigned int)*id < 400))
-            {
+        do {
+            if ((0xfa < (unsigned int)*id) && ((unsigned int)*id < 400)) {
                 swrSprite_NewSprite(*(short*)id, NULL);
                 *id = 0;
             }
@@ -428,14 +421,11 @@ void swrSprite_GetTextureDimFromId(swrSprite_NAME spriteId, int* out_width, int*
     swrSpriteTexture* tmp;
 
     tmp = swrSprite_GetTextureFromId(spriteId);
-    if (tmp != NULL)
-    {
-        if (out_width != NULL)
-        {
+    if (tmp != NULL) {
+        if (out_width != NULL) {
             *out_width = (int)(short)(tmp->header).width;
         }
-        if (out_height != NULL)
-        {
+        if (out_height != NULL) {
             *out_height = (int)(short)(tmp->header).height;
         }
     }
@@ -452,16 +442,12 @@ void swrSprite_FreeSprites(void)
 
     texIsTGA = swrSpriteTexIsTGA;
     texItems = swrSpriteTexItems;
-    do
-    {
-        if ((*texIsTGA != 0) && (texture = texItems->texture, texture != NULL))
-        {
+    do {
+        if ((*texIsTGA != 0) && (texture = texItems->texture, texture != NULL)) {
             page_count = 0;
-            if ((texture->header).page_count != 0)
-            {
+            if ((texture->header).page_count != 0) {
                 page_offset = &((texture->header).page_table)->offset;
-                do
-                {
+                do {
                     rdMaterial_Free((RdMaterial*)*page_offset);
                     page_offset = page_offset + 2;
                     page_count = page_count + 1;
@@ -484,8 +470,7 @@ void swrSprite_GetBBoxFromId(swrSprite_NAME spriteId, swrSprite_BBox* box)
     unsigned int* out_height;
     unsigned int* out_width;
 
-    if (box != NULL)
-    {
+    if (box != NULL) {
         out_height = &box->y2;
         out_width = &box->x2;
         box->y = 0;
@@ -501,8 +486,7 @@ void swrSprite_GetBBoxFromId(swrSprite_NAME spriteId, swrSprite_BBox* box)
 // 0x004172c0
 int swrSprite_IsInsideBBox(swrSprite_BBox* bbox, int x, int y)
 {
-    if (((((int)bbox->x <= x) && (x <= (int)bbox->x2)) && ((int)bbox->y <= y)) && (y <= (int)bbox->y2))
-    {
+    if (((((int)bbox->x <= x) && (x <= (int)bbox->x2)) && ((int)bbox->y <= y)) && (y <= (int)bbox->y2)) {
         return 1;
     }
     return 0;
@@ -514,8 +498,7 @@ void swrSprite_MoveBBoxTo(swrSprite_BBox* box, int newX, int newY)
     unsigned int tmpx;
     unsigned int tmpy;
 
-    if (box != NULL)
-    {
+    if (box != NULL) {
         tmpx = box->y;
         tmpy = box->x;
         box->x = newX;
@@ -528,22 +511,17 @@ void swrSprite_MoveBBoxTo(swrSprite_BBox* box, int newX, int newY)
 // 0x00417f00
 void swrSprite_BBoxFit(swrSprite_BBox* bboxSmaller, swrSprite_BBox* bboxLarger)
 {
-    if ((bboxSmaller != NULL) && (bboxLarger != NULL))
-    {
-        if ((int)bboxSmaller->x < (int)bboxLarger->x)
-        {
+    if ((bboxSmaller != NULL) && (bboxLarger != NULL)) {
+        if ((int)bboxSmaller->x < (int)bboxLarger->x) {
             bboxSmaller->x = bboxLarger->x;
         }
-        if ((int)bboxSmaller->y < (int)bboxLarger->y)
-        {
+        if ((int)bboxSmaller->y < (int)bboxLarger->y) {
             bboxSmaller->y = bboxLarger->y;
         }
-        if ((int)bboxLarger->x2 < (int)bboxSmaller->x2)
-        {
+        if ((int)bboxLarger->x2 < (int)bboxSmaller->x2) {
             bboxSmaller->x2 = bboxLarger->x2;
         }
-        if ((int)bboxLarger->y2 < (int)bboxSmaller->y2)
-        {
+        if ((int)bboxLarger->y2 < (int)bboxSmaller->y2) {
             bboxSmaller->y2 = bboxLarger->y2;
         }
     }
@@ -552,14 +530,11 @@ void swrSprite_BBoxFit(swrSprite_BBox* bboxSmaller, swrSprite_BBox* bboxLarger)
 // 0x0041a9a0
 void swrSprite_MoveBBox(swrSprite_BBox* bbox_dest, swrSprite_BBox* bbox_src, int bMoveX, int bMoveY)
 {
-    if ((bbox_dest != NULL) && (bbox_src != NULL))
-    {
-        if (bMoveX != 0)
-        {
+    if ((bbox_dest != NULL) && (bbox_src != NULL)) {
+        if (bMoveX != 0) {
             swrSprite_MoveBBoxTo(bbox_dest, ((int)(((bbox_src->x2 - bbox_dest->x2) + bbox_dest->x) - bbox_src->x) >> 1) + bbox_src->x, bbox_dest->y);
         }
-        if (bMoveY != 0)
-        {
+        if (bMoveY != 0) {
             swrSprite_MoveBBoxTo(bbox_dest, bbox_dest->x, ((int)(((bbox_dest->y + bbox_src->y2) - bbox_dest->y2) - bbox_src->y) >> 1) + bbox_src->y);
         }
     }
@@ -568,8 +543,7 @@ void swrSprite_MoveBBox(swrSprite_BBox* bbox_dest, swrSprite_BBox* bbox_src, int
 // 0x0041aa10
 void swrSprite_TranslateBBox(swrSprite_BBox* bbox, int x, int y)
 {
-    if (bbox != NULL)
-    {
+    if (bbox != NULL) {
         bbox->x = bbox->x + x;
         bbox->x2 = bbox->x2 + x;
         bbox->y = bbox->y + y;
@@ -662,11 +636,9 @@ void swrSprite_NewSprite(short id, swrSpriteTexture* tex)
 {
     int id_;
 
-    if (id < 400)
-    {
+    if (id < 400) {
         id_ = (int)id;
-        if (swrSprite_SpriteCount <= id_)
-        {
+        if (swrSprite_SpriteCount <= id_) {
             swrSprite_SpriteCount = id_ + 1;
         }
         swrSprite_array[id_].x = 0;
@@ -690,10 +662,8 @@ void swrSprite_ResetAllSprites(void)
 
     swrSprite_UnloadAllSprites();
     i = 0;
-    if (0 < swrSprite_SpriteCount)
-    {
-        do
-        {
+    if (0 < swrSprite_SpriteCount) {
+        do {
             swrSprite_NewSprite((short)i, NULL);
             i = i + 1;
         } while (i < swrSprite_SpriteCount);
@@ -775,14 +745,12 @@ void swrSprite_SetVisible(short id, int visible)
 // 0x00428660
 void swrSprite_SetPos(short id, short x, short y)
 {
-    if (id == -0xc9)
-    {
+    if (id == -0xc9) {
         swrSprite_unk_x = (float)x;
         swrSprite_unk_y = (float)y;
         return;
     }
-    if (-1 < id)
-    {
+    if (-1 < id) {
         swrSprite_array[id].x = x;
         swrSprite_array[id].y = y;
     }
@@ -800,8 +768,7 @@ void swrSprite_SetSecondPos_Maybe(short id, short u, short v)
 // 0x004286f0
 void swrSprite_SetDim(short id, float width, float height)
 {
-    if (-1 < id)
-    {
+    if (-1 < id) {
         swrSprite_array[id].width = width;
         swrSprite_array[id].height = height;
     }
@@ -817,24 +784,21 @@ void swrSprite_SetRotation(short id, float rotation)
 // 0x00428740
 void swrSprite_SetColor(short id, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
 {
-    if (id == -0x67)
-    {
+    if (id == -0x67) {
         swrSprite_unk1_r = r;
         swrSprite_unk1_g = g;
         swrSprite_unk1_b = b;
         swrSprite_unk1_a = a;
         return;
     }
-    if (id == -0x68)
-    {
+    if (id == -0x68) {
         swrSprite_unk2_r = r;
         swrSprite_unk2_g = g;
         swrSprite_unk2_b = b;
         swrSprite_unk2_a = a;
         return;
     }
-    if (-1 < id)
-    {
+    if (-1 < id) {
         swrSprite_array[id].r = r;
         swrSprite_array[id].g = g;
         swrSprite_array[id].b = b;
@@ -1235,8 +1199,7 @@ int swrSprite_UpperPowerOfTwo(int x)
     int power_of_two = 0x40000000; // 2^30
     unsigned int uVar2;
     int res = 0x1f;
-    do
-    {
+    do {
         if (res == 0)
             break;
         uVar2 = power_of_two & x;
@@ -1244,12 +1207,10 @@ int swrSprite_UpperPowerOfTwo(int x)
         res = res + -1;
     } while (uVar2 == 0);
     res = power_of_two * 2;
-    if (res < x)
-    {
+    if (res < x) {
         res = power_of_two << 2;
     }
-    if (res < 16)
-    {
+    if (res < 16) {
         res = 16;
     }
     return res;

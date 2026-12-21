@@ -51,20 +51,17 @@ int swrText_ParseRacerTab(char* filepath)
     (*stdPlatform_hostServices_ptr->fileClose)(stream);
 
     // "RCNE" magic => obfuscated file: real data starts after the 4-byte magic and is XOR 0xdd
-    if (magic == 0x454e4352)
-    {
+    if (magic == 0x454e4352) {
         size -= 4;
-        for (int i = 0; i < (int) size; i++)
+        for (int i = 0; i < (int)size; i++)
             swrText_racerTab_buffer[i] = swrText_racerTab_buffer[i + 4] ^ 0xdd;
     }
 
     // count newline-delimited lines
     end = swrText_racerTab_buffer + size;
     p = swrText_racerTab_buffer;
-    do
-    {
-        if (p < end)
-        {
+    do {
+        if (p < end) {
             while (p < end && *p != '\r' && *p != '\n')
                 p++;
             while (p < end && (*p == '\r' || *p == '\n'))
@@ -78,14 +75,11 @@ int swrText_ParseRacerTab(char* filepath)
     // split each line: unescape, cut at the first tab, uppercase, record the pointer
     entry = swrText_racerTab_array;
     line = swrText_racerTab_buffer;
-    do
-    {
+    do {
         for (p = line; p < swrText_racerTab_buffer + size && *p != '\r' && *p != '\n'; p++)
             ;
-        if (p < swrText_racerTab_buffer + size)
-        {
-            while (p < swrText_racerTab_buffer + size && (*p == '\r' || *p == '\n'))
-            {
+        if (p < swrText_racerTab_buffer + size) {
+            while (p < swrText_racerTab_buffer + size && (*p == '\r' || *p == '\n')) {
                 *p = '\0';
                 p++;
             }
@@ -99,7 +93,7 @@ int swrText_ParseRacerTab(char* filepath)
         line = p;
     } while (p < swrText_racerTab_buffer + (size - 1));
 
-    qsort(swrText_racerTab_array, swrText_nbLinesRacerTab, 4, (int (*)(const void*, const void*)) swrText_CmpRacerTab);
+    qsort(swrText_racerTab_array, swrText_nbLinesRacerTab, 4, (int (*)(const void*, const void*))swrText_CmpRacerTab);
     return 1;
 }
 
@@ -113,14 +107,12 @@ int swrText_CmpRacerTab(char** a, char** b)
 
     b_ = (char*)*b;
     a_ = (char*)*a;
-    while (1)
-    {
+    while (1) {
         a_0 = *a_;
         cmp = a_0 < *b_;
         if (a_0 != *b_)
             break;
-        if (a_0 == 0)
-        {
+        if (a_0 == 0) {
             return 0;
         }
         a_0 = a_[1];
@@ -129,8 +121,7 @@ int swrText_CmpRacerTab(char** a, char** b)
             break;
         a_ = a_ + 2;
         b_ = b_ + 2;
-        if (a_0 == 0)
-        {
+        if (a_0 == 0) {
             return 0;
         }
     }
@@ -140,12 +131,10 @@ int swrText_CmpRacerTab(char** a, char** b)
 // 0x00421330
 void swrText_Shutdown(void)
 {
-    if (swrText_racerTab_buffer != NULL)
-    {
+    if (swrText_racerTab_buffer != NULL) {
         (*stdPlatform_hostServices_ptr->free)(swrText_racerTab_buffer);
     }
-    if (swrText_racerTab_array != NULL)
-    {
+    if (swrText_racerTab_array != NULL) {
         (*stdPlatform_hostServices_ptr->free)(swrText_racerTab_array);
     }
 }
@@ -158,8 +147,7 @@ char* swrText_Translate(char* text)
     if (text == NULL)
         return NULL;
 
-    if (*text == '/' && strlen(text) >= 2)
-    {
+    if (*text == '/' && strlen(text) >= 2) {
         char* afterSecondSlash = strchr(text + 1, '/');
         if (swrText_racerTab_buffer == NULL)
             return afterSecondSlash + 1;
@@ -171,8 +159,7 @@ char* swrText_Translate(char* text)
         strupr(buffer);
 
         char* key = buffer;
-        char** found = bsearch(&key, swrText_racerTab_array, swrText_nbLinesRacerTab, 4,
-                               (int (*)(const void*, const void*)) swrText_CmpRacerTab);
+        char** found = bsearch(&key, swrText_racerTab_array, swrText_nbLinesRacerTab, 4, (int (*)(const void*, const void*))swrText_CmpRacerTab);
         if (found == NULL)
             return afterSecondSlash + 1;
 
@@ -191,63 +178,80 @@ int swrText_UnescapeString(char* dest, char* src)
 {
     char* out = dest;
 
-    while (*src != '\0')
-    {
-        if (*src != '\\')
-        {
+    while (*src != '\0') {
+        if (*src != '\\') {
             *out++ = *src++;
             continue;
         }
 
         // octal escape: backslash followed by a digit (\NNN, three octal digits)
-        if (src[1] >= '0' && src[1] <= '9')
-        {
+        if (src[1] >= '0' && src[1] <= '9') {
             unsigned char value = 0;
             for (int i = 1; i < 4; i++)
-                value = (unsigned char) (value << 3 | (src[i] - '0'));
-            *out++ = (char) value;
+                value = (unsigned char)(value << 3 | (src[i] - '0'));
+            *out++ = (char)value;
             src += 4;
             continue;
         }
 
-        switch (src[1])
-        {
-        case '"': *out++ = '"'; src += 2; break;
-        case '\'': *out++ = '\''; src += 2; break;
-        case '?': *out++ = '?'; src += 2; break;
-        case '\\': *out++ = '\\'; src += 2; break;
-        case 'a': *out++ = '\a'; src += 2; break;
-        case 'b': *out++ = '\b'; src += 2; break;
-        case 'f': *out++ = '\f'; src += 2; break;
-        case 'n': *out++ = '\n'; src += 2; break;
-        case 'r': *out++ = '\r'; src += 2; break;
-        case 't': *out++ = '\t'; src += 2; break;
-        case 'v': *out++ = '\v'; src += 2; break;
+        switch (src[1]) {
+        case '"':
+            *out++ = '"';
+            src += 2;
+            break;
+        case '\'':
+            *out++ = '\'';
+            src += 2;
+            break;
+        case '?':
+            *out++ = '?';
+            src += 2;
+            break;
+        case '\\':
+            *out++ = '\\';
+            src += 2;
+            break;
+        case 'a':
+            *out++ = '\a';
+            src += 2;
+            break;
+        case 'b':
+            *out++ = '\b';
+            src += 2;
+            break;
+        case 'f':
+            *out++ = '\f';
+            src += 2;
+            break;
+        case 'n':
+            *out++ = '\n';
+            src += 2;
+            break;
+        case 'r':
+            *out++ = '\r';
+            src += 2;
+            break;
+        case 't':
+            *out++ = '\t';
+            src += 2;
+            break;
+        case 'v':
+            *out++ = '\v';
+            src += 2;
+            break;
         case 'x':
-        case 'X':
-        {
+        case 'X': {
             char c2 = src[2];
             char c3 = src[3];
-            int hi = (c2 >= '0' && c2 <= '9') ? c2 - '0'
-                : (c2 >= 'a' && c2 <= 'f')    ? c2 - 'a' + 10
-                : (c2 >= 'A' && c2 <= 'F')    ? c2 - 'A' + 10
-                                              : -1;
-            int lo = (c3 >= '0' && c3 <= '9') ? c3 - '0'
-                : (c3 >= 'a' && c3 <= 'f')    ? c3 - 'a' + 10
-                : (c3 >= 'A' && c3 <= 'F')    ? c3 - 'A' + 10
-                                              : -1;
-            if (hi >= 0 && lo >= 0)
-            {
-                *out++ = (char) (hi << 4 | lo);
+            int hi = (c2 >= '0' && c2 <= '9') ? c2 - '0' : (c2 >= 'a' && c2 <= 'f') ? c2 - 'a' + 10 : (c2 >= 'A' && c2 <= 'F') ? c2 - 'A' + 10 : -1;
+            int lo = (c3 >= '0' && c3 <= '9') ? c3 - '0' : (c3 >= 'a' && c3 <= 'f') ? c3 - 'a' + 10 : (c3 >= 'A' && c3 <= 'F') ? c3 - 'A' + 10 : -1;
+            if (hi >= 0 && lo >= 0) {
+                *out++ = (char)(hi << 4 | lo);
                 src += 4;
-            }
-            else if (c2 >= '0' && c2 <= '9')
-            {
-                *out++ = (char) (c2 - '0');
+            } else if (c2 >= '0' && c2 <= '9') {
+                *out++ = (char)(c2 - '0');
                 src += 3;
-            }
-            else
-            {
+            } else {
                 src += 1;
             }
             break;
@@ -259,7 +263,7 @@ int swrText_UnescapeString(char* dest, char* src)
     }
 
     *out = '\0';
-    return (int) (out - dest);
+    return (int)(out - dest);
 }
 
 // 0x0044fcc0
@@ -557,17 +561,12 @@ void swrText_SetEntryClipRect(int* rect)
 // 0x004503e0
 void swrText_CreateEntry(short x, short y, char r, char g, char b, char a, char* screenText, int formatInt, int isEntry2)
 {
-    if (isEntry2 == 0)
-    {
-        if (swrTextEntries1Count < 128)
-        {
-            if (formatInt < 0)
-            {
+    if (isEntry2 == 0) {
+        if (swrTextEntries1Count < 128) {
+            if (formatInt < 0) {
                 // DAT_004b2304 = "%s"
                 sprintf((char*)&swrTextEntries1Text[swrTextEntries1Count], swrTextFmtString1, screenText);
-            }
-            else
-            {
+            } else {
                 // DAT_004c3e48 = "~f%d%s"
                 sprintf((char*)&swrTextEntries1Text[swrTextEntries1Count], swrTextFmtString2, formatInt, screenText);
             }
@@ -580,16 +579,11 @@ void swrText_CreateEntry(short x, short y, char r, char g, char b, char a, char*
             swrTextEntries1Count = swrTextEntries1Count + 1;
             return;
         }
-    }
-    else if (swrTextEntries2Count < 32)
-    {
-        if (formatInt < 0)
-        {
+    } else if (swrTextEntries2Count < 32) {
+        if (formatInt < 0) {
             // DAT_004b2304 = "%s"
             sprintf((char*)&swrTextEntries2Text[swrTextEntries2Count], swrTextFmtString1, screenText);
-        }
-        else
-        {
+        } else {
             // DAT_004c3e48 = "~f%d%s"
             sprintf((char*)&swrTextEntries2Text[swrTextEntries2Count], swrTextFmtString2, formatInt, screenText);
         }
@@ -632,8 +626,7 @@ void swrText_CreateTimeEntryFormat(int x, int y, float time, int r, int g, int b
 {
     char* screen_text;
 
-    if (bFormat != 0)
-    {
+    if (bFormat != 0) {
         screen_text = swrText_Translate("~r~s");
         swrText_CreateTimeEntryPrecise(x, y, time, r, g, b, a, screen_text);
         return;

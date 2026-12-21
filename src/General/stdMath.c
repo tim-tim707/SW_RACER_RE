@@ -13,12 +13,10 @@ void stdMath_MultiplyAddClamped(float* res_inout, float value, float multiplier,
 {
     float tmp = multiplier * value + *res_inout;
     *res_inout = tmp;
-    if (tmp < min)
-    {
+    if (tmp < min) {
         *res_inout = min;
     }
-    if (max < *res_inout)
-    {
+    if (max < *res_inout) {
         *res_inout = max;
     }
 }
@@ -37,12 +35,10 @@ void stdMath_AddScaledValueAndClamp_i32(int* res_inout, float value, float multi
     // The scaled add was missing here entirely, so this only ever clamped.
     *res_inout = (int)((double)multiplier * (double)value + (double)*res_inout);
 
-    if (*res_inout < min)
-    {
+    if (*res_inout < min) {
         *res_inout = min;
     }
-    if (max < *res_inout)
-    {
+    if (max < *res_inout) {
         *res_inout = max;
     }
 }
@@ -97,8 +93,7 @@ static long double stdMath_ArcSinX87(float angle)
     {
         return 90.0f;
     }
-    if (angle < -0x1.ffffdep-1f)
-    {
+    if (angle < -0x1.ffffdep-1f) {
         return -90.0f;
     }
     if ((0x1.6a09e6p-1f <= angle) || (angle <= -0x1.6a09e6p-1f)) // 0.70710677f
@@ -109,9 +104,7 @@ static long double stdMath_ArcSinX87(float angle)
             angle = stdMath_Sqrt(1.0f - angle * angle);
         else
             angle = -stdMath_Sqrt(1.0f - angle * angle);
-    }
-    else
-    {
+    } else {
         reflected = false;
     }
     if ((0x1.0624dep-10f <= angle) || (angle <= -0x1.0624dep-10f)) // 0.001f
@@ -126,13 +119,10 @@ static long double stdMath_ArcSinX87(float angle)
         x7_32 = x7;
         x9 = x7 * x2_32;
         degrees = (angle - (x9 * -0x1.84ad7ap-5f + x3 * -0x1.555556p-3f + x5 * -0x1.333334p-4f + x7_32 * -0x1.6db6dcp-5f)) * 180.0f * 0x1.45f306dc9c883p-2; // 0.047446f, 1/6, 0.075f, 0.04464286f, 1/pi
-    }
-    else
-    {
+    } else {
         degrees = angle * 180.0f * 0x1.45f306dc9c883p-2;
     }
-    if (reflected)
-    {
+    if (reflected) {
         if (original_angle < 0.0f)
             return -90.0f - degrees;
         return 90.0f - degrees;
@@ -178,14 +168,12 @@ long double stdMath_ArcTan2(float x1, float x2)
     // Coefficients are the float32s at 0x004ac6b0..0x004ac6bc; 1/pi is a double.
     if ((0x1.a36e2ep-14f <= x2) || (x2 < -0x1.a36e2ep-14f)) // 0.0001f
     {
-        if ((0x1.a36e2ep-14f <= x1) || (x1 < -0x1.a36e2ep-14f))
-        {
+        if ((0x1.a36e2ep-14f <= x1) || (x1 < -0x1.a36e2ep-14f)) {
             abs1 = x1 < 0.0f ? -x1 : x1;
             abs2 = x2 < 0.0f ? -x2 : x2;
             swapped = abs2 < abs1;
             t = swapped ? abs2 / abs1 : abs1 / abs2;
-            if ((0x1.a36e2ep-14f <= t) || (t < -0x1.a36e2ep-14f))
-            {
+            if ((0x1.a36e2ep-14f <= t) || (t < -0x1.a36e2ep-14f)) {
                 // Odd powers at register width; t^2 and t^7 spilled to float and reused.
                 t2 = (long double)t * t;
                 t2_32 = t2;
@@ -195,21 +183,15 @@ long double stdMath_ArcTan2(float x1, float x2)
                 t7_32 = t7;
                 t9 = t7 * t2_32;
                 degrees = ((((t - t3 * 0x1.555556p-2f) - t5 * -0x1.99999ap-3f) - t7_32 * 0x1.24924ap-3f) - t9 * -0x1.0302b4p-4f) * 180.0f * 0x1.45f306dc9c883p-2; // 1/3, 0.2f, 1/7, 0.063235f, 1/pi
-            }
-            else
-            {
+            } else {
                 degrees = 0.0f;
             }
             if (swapped)
                 degrees = 90.0f - degrees;
-        }
-        else
-        {
+        } else {
             degrees = 0.0f;
         }
-    }
-    else
-    {
+    } else {
         degrees = 90.0f;
     }
     if (x2 < -0x1.a36e2ep-14f)
@@ -242,20 +224,14 @@ float stdMath_NormalizeAngle(float angle)
 {
     float retval;
 
-    if (angle >= 0.0)
-    {
+    if (angle >= 0.0) {
         if (angle < 360.0)
             return angle;
         retval = angle - stdMath_fround(angle / 360.0) * 360.0;
-    }
-    else
-    {
-        if (-angle >= 360.0)
-        {
+    } else {
+        if (-angle >= 360.0) {
             retval = 360.0 - (-angle - stdMath_fround(-angle / 360.0) * 360.0);
-        }
-        else
-        {
+        } else {
             retval = 360.0 + angle;
         }
     }
@@ -288,8 +264,7 @@ float stdMath_NormalizeAngleAcute(float angle)
     float tmp;
 
     tmp = stdMath_NormalizeAngle(angle);
-    if (180.0 < tmp)
-    {
+    if (180.0 < tmp) {
         tmp = -(360.0 - tmp);
     }
     return tmp;
@@ -484,8 +459,7 @@ float stdMath_FlexPower(float x, int exp)
     float res;
 
     res = x;
-    for (i = 0; i < exp + -1; i = i + 1)
-    {
+    for (i = 0; i < exp + -1; i = i + 1) {
         res = res * x;
     }
     return res;
@@ -514,9 +488,7 @@ float stdMath_ArcSin3(float x_)
         partial = stdMath_FlexPower(x, 3) / 6.0f + x;
         partial = stdMath_FlexPower(x, 5) * 0x1.333334p-4f + partial; // 0.075f
         res = (stdMath_FlexPower(x, 7) * 0x1.1199bcp-4f + partial) * 0x1.ca5dc4p+5f; // 0.066797f, 57.295784f
-    }
-    else
-    {
+    } else {
         x = stdMath_Sqrt_2(1.0f - x * x);
         partial = stdMath_FlexPower(x, 3) / 6.0f + x;
         partial = stdMath_FlexPower(x, 5) * 0x1.333334p-4f + partial;

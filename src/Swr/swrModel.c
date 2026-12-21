@@ -259,7 +259,6 @@ swrModel_Header* swrModel_LoadFromId(MODELID id)
     uint32_t mask_size = offsets.model_offset - offsets.mask_offset;
     int model_size = offsets.next_model_offset - offsets.model_offset;
 
-
     // check if model too big to load.
     if (mask_size > 153600)
         goto exit;
@@ -276,32 +275,24 @@ swrModel_Header* swrModel_LoadFromId(MODELID id)
 
     // read first bytes to determine if the model is compressed
     swrLoader_ReadAt(swrLoader_TYPE_MODEL_BLOCK, offsets.model_offset, model_buff, 12);
-    if (SWAP32(model_buff[0]) == TAG("Comp"))
-    {
+    if (SWAP32(model_buff[0]) == TAG("Comp")) {
         int decompressed_size = SWAP32(model_buff[2]);
         char* compressed_data_buff = (char*)((uintptr_t)(assetBufferEnd - (model_size - 12)) & 0xFFFFFFF8);
-        if (decompressed_size + 8 <= swrAssetBuffer_RemainingSize() && compressed_data_buff >= (char*)model_buff + decompressed_size)
-        {
+        if (decompressed_size + 8 <= swrAssetBuffer_RemainingSize() && compressed_data_buff >= (char*)model_buff + decompressed_size) {
             swrLoader_ReadAt(swrLoader_TYPE_MODEL_BLOCK, offsets.model_offset + 12, compressed_data_buff, model_size - 12);
             swrLoader_DecompressLZSS(compressed_data_buff, (char*)model_buff);
             swrAssetBuffer_SetBuffer((char*)model_buff + decompressed_size);
             // the pointer fix-up below covers the decompressed model
             model_size = decompressed_size;
-        }
-        else
-        {
+        } else {
             assetBufferOverflow = 1;
             goto exit;
         }
-    }
-    else if (model_size + 8 <= swrAssetBuffer_RemainingSize())
-    {
+    } else if (model_size + 8 <= swrAssetBuffer_RemainingSize()) {
         // read whole model data
         swrLoader_ReadAt(swrLoader_TYPE_MODEL_BLOCK, offsets.model_offset, model_buff, model_size);
         swrAssetBuffer_SetBuffer((char*)model_buff + model_size);
-    }
-    else
-    {
+    } else {
         assetBufferOverflow = 1;
         goto exit;
     }
@@ -310,21 +301,17 @@ swrModel_Header* swrModel_LoadFromId(MODELID id)
     assetBufferUnknownStats3 = (int)swrAssetBuffer_GetBuffer();
 
     // use mask to patch up addresses in the model data
-    for (int i = 0; i < model_size / 4; i++)
-    {
+    for (int i = 0; i < model_size / 4; i++) {
         uint32_t mask_bit_set = swrLoader_MaskBuffer[i / 32] & (1 << (31 - i % 32));
         if (!mask_bit_set)
             continue;
 
         model_buff[i] = SWAP32(model_buff[i]);
         uint32_t data = model_buff[i];
-        if ((data & 0xFF000000) == 0xA000000)
-        {
+        if ((data & 0xFF000000) == 0xA000000) {
             // this is a texture index
             swrModel_LoadModelTexture((TEXID)(data & 0xFFFFFF), (swrMaterial**)&model_buff[i], (uint8_t**)&model_buff[i + 1]);
-        }
-        else if (data != 0)
-        {
+        } else if (data != 0) {
             // this is a pointer
             model_buff[i] = (uintptr_t)model_buff + data;
         }
@@ -334,8 +321,7 @@ swrModel_Header* swrModel_LoadFromId(MODELID id)
     swrModel_ByteSwapModelData(header);
 
     uint32_t type = header->entries[0].value;
-    if (type == TAG("Modl") || type == TAG("Trak") || type == TAG("Podd") || type == TAG("Part") || type == TAG("Scen") || type == TAG("MAlt") || type == TAG("Pupp"))
-    {
+    if (type == TAG("Modl") || type == TAG("Trak") || type == TAG("Podd") || type == TAG("Part") || type == TAG("Scen") || type == TAG("MAlt") || type == TAG("Pupp")) {
         // skip type part in model header
         header = (swrModel_Header*)(model_buff + 1);
     }
@@ -361,8 +347,7 @@ void swrModel_ByteSwapModelData(swrModel_Header* header)
     swrModel_SkipByteswapCollisionVertices = 0;
     assetBufferUnknown = 0; // <- only used in this function?
 
-    while (curr->value != 0xFFFFFFFF)
-    {
+    while (curr->value != 0xFFFFFFFF) {
         if (curr->node)
             swrModel_ByteSwapNode(curr->node);
 
@@ -370,8 +355,7 @@ void swrModel_ByteSwapModelData(swrModel_Header* header)
     }
     curr++;
 
-    if (SWAP32(curr->value) == TAG("Data"))
-    {
+    if (SWAP32(curr->value) == TAG("Data")) {
         curr->value = TAG("Data");
         curr++;
 
@@ -379,35 +363,29 @@ void swrModel_ByteSwapModelData(swrModel_Header* header)
         uint32_t size = curr->value;
         curr++;
 
-        for (unsigned int i = 0; i < size; i++)
-        {
+        for (unsigned int i = 0; i < size; i++) {
             curr->value = SWAP32(curr->value);
             curr++;
         }
     }
 
-    if (SWAP32(curr->value) == TAG("Anim"))
-    {
+    if (SWAP32(curr->value) == TAG("Anim")) {
         curr->value = TAG("Anim");
         curr++;
 
-        while (curr->animation)
-        {
+        while (curr->animation) {
             swrModel_ByteSwapAnimation(curr->animation);
             curr++;
         }
         curr++;
     }
 
-    if (SWAP32(curr->value) == TAG("AltN"))
-    {
+    if (SWAP32(curr->value) == TAG("AltN")) {
         curr->value = TAG("AltN");
         curr++;
 
-        if (model_type == TAG("MAlt"))
-        {
-            while (curr->node)
-            {
+        if (model_type == TAG("MAlt")) {
+            while (curr->node) {
                 swrModel_ByteSwapNode(curr->node);
                 curr++;
             }
@@ -431,8 +409,7 @@ void swrModel_ByteSwapNode(swrModel_Node* node)
     node->light_index = SWAP16(node->light_index);
     node->flags_5 = SWAP32(node->flags_5);
 
-    switch (node->type)
-    {
+    switch (node->type) {
     case NODE_MESH_GROUP: {
         swrModel_NodeMeshGroup* mesh_group = (swrModel_NodeMeshGroup*)node;
         node->num_children = SWAP32(node->num_children);
@@ -440,23 +417,20 @@ void swrModel_ByteSwapNode(swrModel_Node* node)
         for (unsigned int i = 0; i < ARRAYSIZE(mesh_group->aabb); i++)
             FLOAT_SWAP32_INPLACE(&mesh_group->aabb[i]);
 
-        for (unsigned int i = 0; i < node->num_children; i++)
-        {
+        for (unsigned int i = 0; i < node->num_children; i++) {
             swrModel_Mesh* mesh = node->children.meshes[i];
             if (mesh == NULL)
                 continue;
 
             swrModel_MeshMaterial* mesh_material = mesh->mesh_material;
-            if (mesh_material && !swrModel_MeshMaterialAlreadyByteSwapped(mesh_material))
-            {
+            if (mesh_material && !swrModel_MeshMaterialAlreadyByteSwapped(mesh_material)) {
                 swrModel_AlreadyByteSwappedMeshMaterials[swrModel_NumAlreadyByteSwappedMeshMaterials++] = mesh_material;
                 mesh_material->type = SWAP32(mesh_material->type);
                 mesh_material->texture_offset[0] = SWAP16(mesh_material->texture_offset[0]);
                 mesh_material->texture_offset[1] = SWAP16(mesh_material->texture_offset[1]);
 
                 swrModel_MaterialTexture* mesh_texture = mesh_material->material_texture;
-                if (mesh_texture && !swrModel_MeshTextureAlreadyByteSwapped(mesh_texture))
-                {
+                if (mesh_texture && !swrModel_MeshTextureAlreadyByteSwapped(mesh_texture)) {
                     swrModel_AlreadyByteSwappedMeshTextures[swrModel_NumAlreadyByteSwappedMeshTextures++] = mesh_texture;
                     mesh_texture->unk0 = SWAP32(mesh_texture->unk0);
                     mesh_texture->res[0] = SWAP16(mesh_texture->res[0]);
@@ -473,8 +447,7 @@ void swrModel_ByteSwapNode(swrModel_Node* node)
                 }
 
                 swrModel_Material* material = mesh_material->material;
-                if (material && !swrModel_MaterialAlreadyByteSwapped(material))
-                {
+                if (material && !swrModel_MaterialAlreadyByteSwapped(material)) {
                     swrModel_AlreadyByteSwappedMaterials[swrModel_NumAlreadyByteSwappedMaterials++] = material;
                     material->unk1 = SWAP32(material->unk1);
                     material->unk2 = SWAP16(material->unk2);
@@ -491,8 +464,7 @@ void swrModel_ByteSwapNode(swrModel_Node* node)
             }
 
             swrModel_Behavior* behavior = mesh->behavior;
-            if (behavior)
-            {
+            if (behavior) {
                 behavior->unk1 = SWAP16(behavior->unk1);
                 behavior->fog_start = SWAP16(behavior->fog_start);
                 behavior->fog_end = SWAP16(behavior->fog_end);
@@ -516,8 +488,7 @@ void swrModel_ByteSwapNode(swrModel_Node* node)
 
                 swrModel_TriggerDescription* trigger = behavior->triggers;
                 // some kind of linked list
-                while (trigger)
-                {
+                while (trigger) {
                     for (unsigned int j = 0; j < 3; j++)
                         FLOAT_SWAP32_INPLACE(&trigger->center.x + j);
 
@@ -538,17 +509,14 @@ void swrModel_ByteSwapNode(swrModel_Node* node)
             mesh->num_primitives = SWAP16(mesh->num_primitives);
             mesh->primitive_type = SWAP16(mesh->primitive_type);
 
-            if (mesh->primitive_sizes)
-            {
+            if (mesh->primitive_sizes) {
                 for (int j = 0; j < mesh->num_primitives; j++)
                     mesh->primitive_sizes[j] = SWAP32(mesh->primitive_sizes[j]);
             }
 
             int num_unknown_vertices = 0;
-            if (mesh->collision_vertices && mesh->primitive_indices)
-            {
-                switch (mesh->primitive_type)
-                {
+            if (mesh->collision_vertices && mesh->primitive_indices) {
+                switch (mesh->primitive_type) {
                 case 3:
                     num_unknown_vertices = 3 * mesh->num_primitives;
                     break;
@@ -566,17 +534,14 @@ void swrModel_ByteSwapNode(swrModel_Node* node)
                     }
                 }
             }
-            if (num_unknown_vertices > 0)
-            {
+            if (num_unknown_vertices > 0) {
                 for (int j = 0; j < num_unknown_vertices; j++)
                     mesh->primitive_indices[j] = SWAP16(mesh->primitive_indices[j]);
             }
 
             mesh->num_collision_vertices = SWAP16(mesh->num_collision_vertices);
-            if (!swrModel_SkipByteswapCollisionVertices && mesh->collision_vertices)
-            {
-                for (int j = 0; j < mesh->num_collision_vertices; j++)
-                {
+            if (!swrModel_SkipByteswapCollisionVertices && mesh->collision_vertices) {
+                for (int j = 0; j < mesh->num_collision_vertices; j++) {
                     mesh->collision_vertices[j].x = SWAP16(mesh->collision_vertices[j].x);
                     mesh->collision_vertices[j].y = SWAP16(mesh->collision_vertices[j].y);
                     mesh->collision_vertices[j].z = SWAP16(mesh->collision_vertices[j].z);
@@ -643,11 +608,9 @@ void swrModel_ByteSwapNode(swrModel_Node* node)
     }
 
     // if node has children
-    if (node->type & NODE_HAS_CHILDREN)
-    {
+    if (node->type & NODE_HAS_CHILDREN) {
         node->num_children = SWAP32(node->num_children);
-        if (node->num_children > 0)
-        {
+        if (node->num_children > 0) {
             for (unsigned int i = 0; i < node->num_children; i++)
                 swrModel_ByteSwapNode(node->children.nodes[i]);
         }
@@ -676,8 +639,7 @@ void swrModel_ByteSwapAnimation(swrModel_Animation* animation)
     animation->unk11 = SWAP32(animation->unk11);
 
     int num_elems_per_value = 0;
-    switch (animation->type)
-    {
+    switch (animation->type) {
     case 0x1:
     case 0xB:
     case 0xC:
@@ -696,13 +658,11 @@ void swrModel_ByteSwapAnimation(swrModel_Animation* animation)
         num_elems_per_value = 3;
         break;
     }
-    if (animation->key_frame_times)
-    {
+    if (animation->key_frame_times) {
         for (unsigned int i = 0; i < animation->num_key_frames; i++)
             FLOAT_SWAP32_INPLACE(&animation->key_frame_times[i]);
     }
-    if (animation->key_frame_values && num_elems_per_value != 0)
-    {
+    if (animation->key_frame_values && num_elems_per_value != 0) {
         for (unsigned int i = 0; i < num_elems_per_value * animation->num_key_frames; i++)
             FLOAT_SWAP32_INPLACE(&animation->key_frame_values[i]);
     }
@@ -711,8 +671,7 @@ void swrModel_ByteSwapAnimation(swrModel_Animation* animation)
 // 0x004475F0
 int swrModel_MeshMaterialAlreadyByteSwapped(swrModel_MeshMaterial* material)
 {
-    for (int i = 0; i < swrModel_NumAlreadyByteSwappedMeshMaterials; i++)
-    {
+    for (int i = 0; i < swrModel_NumAlreadyByteSwappedMeshMaterials; i++) {
         if (swrModel_AlreadyByteSwappedMeshMaterials[i] == material)
             return true;
     }
@@ -722,8 +681,7 @@ int swrModel_MeshMaterialAlreadyByteSwapped(swrModel_MeshMaterial* material)
 // 0x00447630
 int swrModel_MeshTextureAlreadyByteSwapped(swrModel_MaterialTexture* texture)
 {
-    for (int i = 0; i < swrModel_NumAlreadyByteSwappedMeshTextures; i++)
-    {
+    for (int i = 0; i < swrModel_NumAlreadyByteSwappedMeshTextures; i++) {
         if (swrModel_AlreadyByteSwappedMeshTextures[i] == texture)
             return true;
     }
@@ -733,8 +691,7 @@ int swrModel_MeshTextureAlreadyByteSwapped(swrModel_MaterialTexture* texture)
 // 0x00447670
 int swrModel_MaterialAlreadyByteSwapped(swrModel_Material* material)
 {
-    for (int i = 0; i < swrModel_NumAlreadyByteSwappedMaterials; i++)
-    {
+    for (int i = 0; i < swrModel_NumAlreadyByteSwappedMaterials; i++) {
         if (swrModel_AlreadyByteSwappedMaterials[i] == material)
             return true;
     }
@@ -807,8 +764,7 @@ swrModel_Animation** swrModel_LoadAllAnimationsOfModel(swrModel_Header* model_he
 
     // skip over data...
     curr++;
-    if (curr->value == TAG("Data"))
-    {
+    if (curr->value == TAG("Data")) {
         // tag, size, then size entries
         curr++;
         int size = (int)curr->value;
@@ -819,14 +775,12 @@ swrModel_Animation** swrModel_LoadAllAnimationsOfModel(swrModel_Header* model_he
 
     uint32_t min_anim_ptr = 0xFFFFFFFF;
     swrModel_Animation** anim_list_ptr = NULL;
-    if (curr->value == TAG("Anim"))
-    {
+    if (curr->value == TAG("Anim")) {
         // load animations into buffer
         curr++;
         anim_list_ptr = &curr->animation;
 
-        while (curr->animation)
-        {
+        while (curr->animation) {
             if (curr->value < min_anim_ptr)
                 min_anim_ptr = curr->value;
 
@@ -835,8 +789,7 @@ swrModel_Animation** swrModel_LoadAllAnimationsOfModel(swrModel_Header* model_he
         }
     }
 
-    if (min_anim_ptr == 0xFFFFFFFF)
-    {
+    if (min_anim_ptr == 0xFFFFFFFF) {
         // did not find any animation
         assetBufferUnknownStats2 = 0;
         return anim_list_ptr;
@@ -854,8 +807,7 @@ swrModel_Animation* swrModel_FindLoadedAnimation(void* affected_object, int anim
     if (affected_object == NULL)
         return NULL;
 
-    for (int i = 0; i < swrScene_animations_count; i++)
-    {
+    for (int i = 0; i < swrScene_animations_count; i++) {
         swrModel_Animation* anim = swrScene_animations[i];
         if (anim == NULL)
             continue;
@@ -884,16 +836,11 @@ RETAIL_FP void swrModel_AnimationInterpolateSingleValue(float* result, swrModel_
     const float v0 = anim->key_frame_values[key_frame_index];
     const float v1 = anim->key_frame_values[key_frame_index + 1];
 
-    if (time > t1)
-    {
+    if (time > t1) {
         *result = v1;
-    }
-    else if (time <= t0)
-    {
+    } else if (time <= t0) {
         *result = v0;
-    }
-    else
-    {
+    } else {
         const float t = swrModel_AnimationComputeInterpFactor(anim, time, key_frame_index);
         *result = (1 - t) * v0 + t * v1;
     }
@@ -908,16 +855,11 @@ RETAIL_FP void swrModel_AnimationInterpolateVec3(rdVector3* result, swrModel_Ani
     const rdVector3 v0 = anim->key_frame_translations[key_frame_index];
     const rdVector3 v1 = anim->key_frame_translations[key_frame_index + 1];
 
-    if (time > t1)
-    {
+    if (time > t1) {
         *result = v1;
-    }
-    else if (time <= t0)
-    {
+    } else if (time <= t0) {
         *result = v0;
-    }
-    else
-    {
+    } else {
         const float t = swrModel_AnimationComputeInterpFactor(anim, time, key_frame_index);
         // retail rounds t * v1 into result before blending in v0
         result->x = t * v1.x;
@@ -936,16 +878,11 @@ void swrModel_AnimationInterpolateAxisAngle(rdVector4* result, swrModel_Animatio
     const rdVector4 v0 = anim->key_frame_axis_angle_rotations[key_frame_index];
     const rdVector4 v1 = anim->key_frame_axis_angle_rotations[key_frame_index + 1];
 
-    if (time > t1)
-    {
+    if (time > t1) {
         *result = v1;
-    }
-    else if (time <= t0)
-    {
+    } else if (time <= t0) {
         *result = v0;
-    }
-    else
-    {
+    } else {
         const float t = swrModel_AnimationComputeInterpFactor(anim, time, key_frame_index);
 
         rdVector4 q0;
@@ -965,8 +902,7 @@ RETAIL_FP void swrModel_UpdateTranslationAnimation(swrModel_Animation* anim)
 {
     rdVector3 result;
     swrModel_AnimationInterpolateVec3(&result, anim, anim->animation_time, anim->key_frame_index);
-    if (anim->flags & ANIMATION_TRANSITION)
-    {
+    if (anim->flags & ANIMATION_TRANSITION) {
         // lerp result with transition position; retail stores factor * result before adding
         // transition * (1 - factor)
         rdVector3 transition_result;
@@ -985,8 +921,7 @@ RETAIL_FP void swrModel_UpdateScaleAnimation(swrModel_Animation* anim)
 {
     rdVector3 result;
     swrModel_AnimationInterpolateVec3(&result, anim, anim->animation_time, anim->key_frame_index);
-    if (anim->flags & ANIMATION_TRANSITION)
-    {
+    if (anim->flags & ANIMATION_TRANSITION) {
         // lerp result with transition position; retail stores factor * result before adding
         // transition * (1 - factor)
         rdVector3 transition_result;
@@ -996,8 +931,7 @@ RETAIL_FP void swrModel_UpdateScaleAnimation(swrModel_Animation* anim)
         result.z = anim->transition_interp_factor * result.z;
         rdVector_Scale3Add3(&result, &result, 1 - anim->transition_interp_factor, &transition_result);
     }
-    if (anim->node_ptr)
-    {
+    if (anim->node_ptr) {
         rdMatrix44 matrix;
         swrModel_NodeGetTransform(anim->node_ptr, &matrix);
 
@@ -1016,8 +950,7 @@ void swrModel_UpdateAxisAngleAnimation(swrModel_Animation* anim)
 {
     rdVector4 result;
     swrModel_AnimationInterpolateAxisAngle(&result, anim, anim->animation_time, anim->key_frame_index);
-    if (anim->flags & ANIMATION_TRANSITION)
-    {
+    if (anim->flags & ANIMATION_TRANSITION) {
         // lerp result with transition position
         rdVector4 transition_result;
         swrModel_AnimationInterpolateAxisAngle(&transition_result, anim, anim->transition_from_this_animation_time, anim->transition_from_this_key_frame_index);
@@ -1032,10 +965,8 @@ void swrModel_UpdateAxisAngleAnimation(swrModel_Animation* anim)
 
         rdMath_QuaternionToAxisAngle(&result, &qr);
     }
-    if (anim->node_ptr)
-    {
-        if (result.w >= 0.0001 || result.w <= -0.0001)
-        {
+    if (anim->node_ptr) {
+        if (result.w >= 0.0001 || result.w <= -0.0001) {
             rdMatrix44 matrix;
             swrModel_NodeGetTransform(anim->node_ptr, &matrix);
 
@@ -1047,9 +978,7 @@ void swrModel_UpdateAxisAngleAnimation(swrModel_Animation* anim)
             rdMatrix_FromTransRotScale(&matrix, &translation, &rotation, &scale);
 
             swrModel_NodeSetTransform(anim->node_ptr, &matrix);
-        }
-        else
-        {
+        } else {
             swrModel_NodeSetRotationByEulerAngles(anim->node_ptr, 0, 0, 0);
         }
     }
@@ -1078,16 +1007,14 @@ void swrModel_UpdateTextureScrollAnimation(swrModel_Animation* anim, int coord)
 {
     float result;
     swrModel_AnimationInterpolateSingleValue(&result, anim, anim->animation_time, anim->key_frame_index);
-    if (anim->flags & ANIMATION_TRANSITION)
-    {
+    if (anim->flags & ANIMATION_TRANSITION) {
         // lerp result with transition position
         float transition_result;
         // game has a bug here and calls the Vec3 version instead
         swrModel_AnimationInterpolateSingleValue(&transition_result, anim, anim->transition_from_this_animation_time, anim->transition_from_this_key_frame_index);
         result = (1 - anim->transition_interp_factor) * transition_result + anim->transition_interp_factor * result;
     }
-    if (anim->material_ptr && anim->material_ptr->material_texture)
-    {
+    if (anim->material_ptr && anim->material_ptr->material_texture) {
         swrModel_MeshMaterial* mat = anim->material_ptr;
         swrModel_MaterialTexture* tex = mat->material_texture;
         int16_t* offset = &mat->texture_offset[coord];
@@ -1130,26 +1057,20 @@ void swrModel_AnimationUpdateTime(swrModel_Animation* anim)
     // first: set the animation time
 
     anim->flags &= ~ANIMATION_TRANSITIONING_NOW;
-    if (anim->flags & ANIMATION_RESET)
-    {
+    if (anim->flags & ANIMATION_RESET) {
         // setting animation time is skipped if the animation was reset.
         anim->flags &= ~ANIMATION_RESET;
-    }
-    else if (anim->flags & ANIMATION_TRANSITION)
-    {
+    } else if (anim->flags & ANIMATION_TRANSITION) {
         anim->flags |= ANIMATION_TRANSITIONING_NOW;
         // retail tests the unrounded factor, then carries the overshoot at the animation's speed
         long double factor = swrRace_deltaTimeSecs / anim->transition_speed + anim->transition_interp_factor;
         anim->transition_interp_factor = factor;
-        if (factor >= 1)
-        {
+        if (factor >= 1) {
             // transition is finished.
             anim->flags &= ~ANIMATION_TRANSITION;
             anim->animation_time = (anim->transition_interp_factor - 1.0f) * anim->animation_speed * swrModel_GlobalAnimationSpeed * anim->transition_speed + anim->animation_time;
         }
-    }
-    else
-    {
+    } else {
         anim->animation_time += anim->animation_speed * swrModel_GlobalAnimationSpeed * swrRace_deltaTimeSecs;
     }
 
@@ -1161,83 +1082,60 @@ void swrModel_AnimationUpdateTime(swrModel_Animation* anim)
     float duration = anim->animation_duration;
 
     // i dont understand this parts, its some kind of special mode.
-    if (anim->flags & 0x06000000)
-    {
-        if (anim->animation_time < anim->animation_start_time || anim->animation_time > anim->animation_end_time)
-        {
+    if (anim->flags & 0x06000000) {
+        if (anim->animation_time < anim->animation_start_time || anim->animation_time > anim->animation_end_time) {
             end_time = anim->duration3;
             start_time = 0.0;
             duration = anim->duration3;
-        }
-        else if (anim->flags & 0x02000000)
-        {
+        } else if (anim->flags & 0x02000000) {
             anim->flags &= ~0x02000000;
             anim->flags |= ANIMATION_LOOP;
-        }
-        else
-        {
+        } else {
             anim->flags &= ~0x04000000;
             anim->flags &= ~ANIMATION_LOOP;
         }
     }
 
     // special case1: animation reached end.
-    if (anim->animation_time > end_time)
-    {
-        if (anim->flags & ANIMATION_LOOP)
-        {
-            if (anim->flags & ANIMATION_LOOP_WITH_TRANSITION)
-            {
+    if (anim->animation_time > end_time) {
+        if (anim->flags & ANIMATION_LOOP) {
+            if (anim->flags & ANIMATION_LOOP_WITH_TRANSITION) {
                 swrModel_AnimationHandleLoopTransition(anim, end_time, start_time);
-            }
-            else
-            {
+            } else {
                 // rewind; retail tests the unrounded difference
                 long double t;
-                do
-                {
+                do {
                     t = anim->animation_time - duration;
                     anim->flags |= ANIMATION_TRANSITIONING_NOW;
                     anim->animation_time = t;
                 } while (t > end_time);
             }
-        }
-        else
-        {
+        } else {
             anim->animation_time = end_time; // just stop here.
         }
         anim->key_frame_index = swrModel_AnimationFindKeyFrameIndex(anim);
     }
     // special case 2: animation reached start (reversed animation speed)
-    else if (anim->animation_time < start_time)
-    {
-        if (anim->flags & ANIMATION_LOOP)
-        {
-            if (anim->flags & ANIMATION_LOOP_WITH_TRANSITION)
-            {
+    else if (anim->animation_time < start_time) {
+        if (anim->flags & ANIMATION_LOOP) {
+            if (anim->flags & ANIMATION_LOOP_WITH_TRANSITION) {
                 swrModel_AnimationHandleLoopTransition(anim, start_time, end_time);
-            }
-            else
-            {
+            } else {
                 // rewind; retail tests the unrounded sum
                 long double t;
-                do
-                {
+                do {
                     t = duration + anim->animation_time;
                     anim->flags |= ANIMATION_TRANSITIONING_NOW;
                     anim->animation_time = t;
                 } while (t < start_time);
             }
-        }
-        else
-        {
+        } else {
             anim->animation_time = start_time; // just stop here.
         }
         anim->key_frame_index = swrModel_AnimationFindKeyFrameIndex(anim);
     }
     // normal case: animation time within start/end bounds.
-    else
-    {
+    else {
         // this is just an optimized version of swrModel_AnimationFindKeyFrameIndex that starts the search at the current key frame index.
 
         while (anim->animation_time < anim->key_frame_times[anim->key_frame_index] && anim->key_frame_index > 0)
@@ -1272,16 +1170,14 @@ uint32_t swrModel_AnimationFindKeyFrameIndex(swrModel_Animation* anim)
 // 0x00426660
 void swrModel_UpdateAnimations()
 {
-    for (int i = 0; i < swrScene_animations_count; i++)
-    {
+    for (int i = 0; i < swrScene_animations_count; i++) {
         swrModel_Animation* anim = swrScene_animations[i];
         if ((anim == NULL) || (anim->flags & ANIMATION_DISABLED) || !(anim->flags & ANIMATION_ENABLED))
             continue;
 
         swrModel_AnimationUpdateTime(anim);
 
-        switch (anim->type)
-        {
+        switch (anim->type) {
         case 0x2:
             swrModel_UpdateTextureFlipbookAnimation(anim);
             break;
@@ -1373,40 +1269,29 @@ void swrModel_AnimationsSetSettings(swrModel_Animation** anims, float animation_
     if (anims == NULL)
         return;
 
-    while (*anims)
-    {
+    while (*anims) {
         swrModel_Animation* anim = *anims;
         swrModel_AnimationSetLoopPoints(anim, loop_start_time, loop_end_time);
 
-        if (set_loop)
-        {
+        if (set_loop) {
             swrModel_AnimationSetFlags(anim, 0x02000000 | ANIMATION_LOOP);
             swrModel_AnimationClearFlags(anim, 0x04000000);
 
-            if (loop_transition_speed <= 0)
-            {
+            if (loop_transition_speed <= 0) {
                 swrModel_AnimationClearFlags(anim, ANIMATION_LOOP_WITH_TRANSITION);
-            }
-            else
-            {
+            } else {
                 swrModel_AnimationSetFlags(anim, ANIMATION_LOOP_WITH_TRANSITION);
                 swrModel_AnimationSetLoopTransitionSpeed(anim, loop_transition_speed);
             }
-        }
-        else
-        {
+        } else {
             swrModel_AnimationSetFlags(anim, 0x04000000);
             swrModel_AnimationClearFlags(anim, 0x02000000);
         }
 
-        if (animation_time >= 0)
-        {
-            if (transition_speed <= 0)
-            {
+        if (animation_time >= 0) {
+            if (transition_speed <= 0) {
                 swrModel_AnimationSetTime(anim, animation_time);
-            }
-            else
-            {
+            } else {
                 swrModel_AnimationTransitionToTime(anim, animation_time, transition_speed);
             }
         }
@@ -1455,8 +1340,7 @@ void swrModel_LoadAllLightStreaks(swrModel_Header* header)
 // 0x0046D610
 void swrModel_AnimationsResetToZero(swrModel_Animation** anims)
 {
-    while (*anims)
-    {
+    while (*anims) {
         swrModel_Animation* anim = *anims;
         swrModel_AnimationClearFlags(anim, ANIMATION_ENABLED);
         swrModel_AnimationSetTime(anim, 0.0f);
@@ -1468,8 +1352,7 @@ void swrModel_AnimationsResetToZero(swrModel_Animation** anims)
 // 0x0046D5C0
 void swrModel_AnimationsResetToZero2(swrModel_Animation** anims, float animation_speed)
 {
-    while (*anims)
-    {
+    while (*anims) {
         swrModel_Animation* anim = *anims;
         swrModel_AnimationSetFlags(anim, ANIMATION_ENABLED);
         swrModel_AnimationSetTime(anim, 0.0f);
@@ -1530,13 +1413,13 @@ swrModel_MeshMaterial* swrModel_NodeFindFirstMeshMaterial(swrModel_Node* node)
         return NULL;
 
     if (swrModel_NodeGetFlags(node) == NODE_MESH_GROUP) {
-        for (int i = 0; i < (int) node->num_children; i++) {
+        for (int i = 0; i < (int)node->num_children; i++) {
             swrModel_MeshMaterial* material = node->children.meshes[i]->mesh_material;
             if (material != NULL)
                 return material;
         }
     } else if (swrModel_NodeGetFlags(node) & NODE_HAS_CHILDREN) {
-        for (int i = 0; i < (int) swrModel_NodeGetNumChildren(node); i++) {
+        for (int i = 0; i < (int)swrModel_NodeGetNumChildren(node); i++) {
             swrModel_MeshMaterial* material = swrModel_NodeFindFirstMeshMaterial(node->children.nodes[i]);
             if (material != NULL)
                 return material;
@@ -1558,17 +1441,17 @@ void swrModel_MeshMaterialSetColors(swrModel_MeshMaterial* a1, int16_t a2, int16
     // a2/a3 are the low/high bytes of unk8; a4..a7 are the RGBA primitive_color. A negative
     // argument means "leave this channel unchanged".
     if (a2 >= 0)
-        *(uint8_t*) &material->unk8 = (uint8_t) a2;
+        *(uint8_t*)&material->unk8 = (uint8_t)a2;
     if (a3 >= 0)
-        *((uint8_t*) &material->unk8 + 1) = (uint8_t) a3;
+        *((uint8_t*)&material->unk8 + 1) = (uint8_t)a3;
     if (a4 >= 0)
-        material->primitive_color[0] = (uint8_t) a4;
+        material->primitive_color[0] = (uint8_t)a4;
     if (a5_G >= 0)
-        material->primitive_color[1] = (uint8_t) a5_G;
+        material->primitive_color[1] = (uint8_t)a5_G;
     if (a6 >= 0)
-        material->primitive_color[2] = (uint8_t) a6;
+        material->primitive_color[2] = (uint8_t)a6;
     if (a7 >= 0)
-        material->primitive_color[3] = (uint8_t) a7;
+        material->primitive_color[3] = (uint8_t)a7;
 }
 
 // 0x0042B640
@@ -1578,10 +1461,10 @@ void swrModel_NodeSetColorsOnAllMaterials(swrModel_Node* a1_pJdge0x10, int a2, i
         return;
 
     if (swrModel_NodeGetFlags(a1_pJdge0x10) == NODE_MESH_GROUP) {
-        for (int i = 0; i < (int) a1_pJdge0x10->num_children; i++)
+        for (int i = 0; i < (int)a1_pJdge0x10->num_children; i++)
             swrModel_MeshMaterialSetColors(a1_pJdge0x10->children.meshes[i]->mesh_material, a2, a3, a4, a5_G, a6, a7);
     } else if (swrModel_NodeGetFlags(a1_pJdge0x10) & NODE_HAS_CHILDREN) {
-        for (int i = 0; i < (int) swrModel_NodeGetNumChildren(a1_pJdge0x10); i++)
+        for (int i = 0; i < (int)swrModel_NodeGetNumChildren(a1_pJdge0x10); i++)
             swrModel_NodeSetColorsOnAllMaterials(a1_pJdge0x10->children.nodes[i], a2, a3, a4, a5_G, a6, a7);
     }
 }
@@ -1985,8 +1868,7 @@ void rdMatrix_BuildLookAtTransform(rdVector3* from, rdVector3* to, rdMatrix44* o
 // writes that node's world matrix into outMatrix (a rdMatrix44). Only NODE_BASIC
 // and the transformed node types propagate/recurse; other node types are leaves.
 // 0x004816f0
-void swrModel_ComputeNodeWorldMatrix(swrModel_Node* target, float* outMatrix,
-                                           swrModel_Node* node, rdMatrix44* parentMatrix)
+void swrModel_ComputeNodeWorldMatrix(swrModel_Node* target, float* outMatrix, swrModel_Node* node, rdMatrix44* parentMatrix)
 {
     if (node == NULL)
         return;
@@ -2038,13 +1920,13 @@ swrModel_Node* swrModel_NodeGetChild(swrModel_Node* node, int child_index)
 // 0x004317b0
 int swrModel_MeshGetNumPrimitives(const swrModel_Mesh* mesh)
 {
-    return (int16_t) mesh->num_primitives;
+    return (int16_t)mesh->num_primitives;
 }
 
 // 0x004317c0
 int swrModel_MeshGetPrimitiveType(const swrModel_Mesh* mesh)
 {
-    return (int16_t) mesh->primitive_type;
+    return (int16_t)mesh->primitive_type;
 }
 
 // 0x004317d0
@@ -2178,13 +2060,13 @@ void swrModel_MeshMaterialSetTextureUVOffset(swrModel_MeshMaterial* a1, float a2
 
     // scroll the texture window by (a2, a3) in fractions of the texture resolution, wrapping the
     // resulting offset into [0, res).
-    a1->texture_offset[0] = (int16_t) (texture->res[0] * a2 + a1->texture_offset[0]);
+    a1->texture_offset[0] = (int16_t)(texture->res[0] * a2 + a1->texture_offset[0]);
     if (a1->texture_offset[0] > texture->res[0])
         a1->texture_offset[0] -= texture->res[0];
     if (a1->texture_offset[0] < 0)
         a1->texture_offset[0] += texture->res[0];
 
-    a1->texture_offset[1] = (int16_t) (texture->res[1] * a3 + a1->texture_offset[1]);
+    a1->texture_offset[1] = (int16_t)(texture->res[1] * a3 + a1->texture_offset[1]);
     if (a1->texture_offset[1] > texture->res[1])
         a1->texture_offset[1] -= texture->res[1];
     if (a1->texture_offset[1] < 0)
@@ -2254,7 +2136,7 @@ void swrModel_NodeSetAnimationFlagsAndSpeed(swrModel_Node* node, swrModel_Animat
         }
     }
 
-    for (int i = 0; i < (int) swrModel_NodeGetNumChildren(node); i++)
+    for (int i = 0; i < (int)swrModel_NodeGetNumChildren(node); i++)
         swrModel_NodeSetAnimationFlagsAndSpeed(node->children.nodes[i], flags_to_disable, flags_to_enable, speed);
 }
 
@@ -2274,18 +2156,18 @@ int swrModel_NodeComputeFirstMeshAABB(swrModel_Node* node, float* aabb, int a3)
             return 0;
 
         swrModel_MeshGetAABB(*node->children.meshes, aabb);
-        rdMatrix_Transform3((rdVector3*) aabb, (rdVector3*) aabb, &cman_unk_mat44);
-        rdMatrix_Transform3((rdVector3*) (aabb + 3), (rdVector3*) (aabb + 3), &cman_unk_mat44);
+        rdMatrix_Transform3((rdVector3*)aabb, (rdVector3*)aabb, &cman_unk_mat44);
+        rdMatrix_Transform3((rdVector3*)(aabb + 3), (rdVector3*)(aabb + 3), &cman_unk_mat44);
         return 1;
     }
 
     if (flags == NODE_TRANSFORMED_WITH_PIVOT || flags == NODE_TRANSFORMED) {
         rdMatrix44 transform;
-        swrModel_NodeGetTransform((swrModel_NodeTransformed*) node, &transform);
+        swrModel_NodeGetTransform((swrModel_NodeTransformed*)node, &transform);
         rdMatrix_Multiply44Acc(&cman_unk_mat44, &transform);
     }
 
-    for (int i = 0; i < (int) swrModel_NodeGetNumChildren(node); i++) {
+    for (int i = 0; i < (int)swrModel_NodeGetNumChildren(node); i++) {
         if (swrModel_NodeComputeFirstMeshAABB(node->children.nodes[i], aabb, a3 | 1))
             return 1;
     }
@@ -2397,7 +2279,7 @@ void swrModel_NodeModifyFlags(swrModel_Node* node, int flag_id, int value, char 
     }
 
     if ((modify_children & 0x20) != 0 && (swrModel_NodeGetFlags(node) & NODE_HAS_CHILDREN) != 0) {
-        for (int i = 0; i < (int) swrModel_NodeGetNumChildren(node); i++) {
+        for (int i = 0; i < (int)swrModel_NodeGetNumChildren(node); i++) {
             swrModel_Node* child = swrModel_NodeGetChild(node, i);
             swrModel_NodeModifyFlags(child, flag_id, value, modify_children & 0x10, modify_op);
         }
@@ -2427,7 +2309,7 @@ void swrModel_NodeSetLodDistances(swrModel_NodeLODSelector* node, float* a2)
     if (flags & NODE_HAS_CHILDREN) {
         uint32_t num_children = swrModel_NodeGetNumChildren(&node->node);
         for (uint32_t i = 0; i < num_children; i++)
-            swrModel_NodeSetLodDistances((swrModel_NodeLODSelector*) node->node.children.nodes[i], a2);
+            swrModel_NodeSetLodDistances((swrModel_NodeLODSelector*)node->node.children.nodes[i], a2);
     }
 }
 
@@ -2519,7 +2401,7 @@ void swrModel_DeformPoddConnectionMesh(swrModel_Node* node, rdVector3* unk2, rdV
 // 0x00431750
 void swrModel_NodeSetLodDistance(swrModel_NodeLODSelector* node, unsigned int lod_index, float distance)
 {
-    if ((int) lod_index < 8 && (int) lod_index >= 0) {
+    if ((int)lod_index < 8 && (int)lod_index >= 0) {
         node->lod_distances[lod_index] = distance;
     }
 }
@@ -2555,14 +2437,19 @@ void swrModel_LoadPuppet(MODELID model, INGAME_MODELID index, int kind, float a4
 // the dominant component is read signed for X/Y but absolute for Z (the original abs's n.z in
 // place), so a Z-dominant axis always takes the ">= 0" branch.
 // 0x00441040
-int swrModel_PointInTriangle(float* origin, float* a, float* b, float* c,
-                             rdVector3* edgeAB, rdVector3* edgeBC, rdVector3* edgeCA)
+int swrModel_PointInTriangle(float* origin, float* a, float* b, float* c, rdVector3* edgeAB, rdVector3* edgeBC, rdVector3* edgeCA)
 {
     rdVector3 toA, toB, toC, faceN, n0, n1, n2;
 
-    toA.x = a[0] - origin[0]; toA.y = a[1] - origin[1]; toA.z = a[2] - origin[2];
-    toB.x = b[0] - origin[0]; toB.y = b[1] - origin[1]; toB.z = b[2] - origin[2];
-    toC.x = c[0] - origin[0]; toC.y = c[1] - origin[1]; toC.z = c[2] - origin[2];
+    toA.x = a[0] - origin[0];
+    toA.y = a[1] - origin[1];
+    toA.z = a[2] - origin[2];
+    toB.x = b[0] - origin[0];
+    toB.y = b[1] - origin[1];
+    toB.z = b[2] - origin[2];
+    toC.x = c[0] - origin[0];
+    toC.y = c[1] - origin[1];
+    toC.z = c[2] - origin[2];
 
     rdVector_Cross3(&faceN, edgeAB, edgeBC);
     if (faceN.x == 0.0f && faceN.y == 0.0f && faceN.z == 0.0f)
@@ -2587,16 +2474,20 @@ int swrModel_PointInTriangle(float* origin, float* a, float* b, float* c,
             return 1;
         int axis = (ay <= ax) ? ((az <= ax) ? 0 : 2) : ((az <= ay) ? 1 : 2);
         if (0.0f <= (&n1.x)[axis]) {
-            if (0.0f <= (&n2.x)[axis]) return 1;
+            if (0.0f <= (&n2.x)[axis])
+                return 1;
         } else {
-            if ((&n2.x)[axis] <= 0.0f) return 1;
+            if ((&n2.x)[axis] <= 0.0f)
+                return 1;
         }
     } else {
         int axis = (ay <= ax) ? ((az <= ax) ? 0 : 2) : ((az <= ay) ? 1 : 2);
         if (0.0f <= (&n0.x)[axis]) {
-            if (0.0f <= (&n1.x)[axis] && 0.0f <= (&n2.x)[axis]) return 1;
+            if (0.0f <= (&n1.x)[axis] && 0.0f <= (&n2.x)[axis])
+                return 1;
         } else {
-            if ((&n1.x)[axis] <= 0.0f && (&n2.x)[axis] <= 0.0f) return 1;
+            if ((&n1.x)[axis] <= 0.0f && (&n2.x)[axis] <= 0.0f)
+                return 1;
         }
     }
     return 0;
@@ -2819,8 +2710,7 @@ RETAIL_FP void rdMath_IntersectSegmentPlane(rdVector3* out, rdVector3* segStart,
     dir.y = segEnd->y - segStart->y;
     dir.z = segEnd->z - segStart->z;
     rdVector_Normalize3Acc(&dir);
-    float t = (planeDist - ((planeNormal->y * segStart->y + planeNormal->z * segStart->z) + segStart->x * planeNormal->x)) /
-              ((dir.z * planeNormal->z + dir.y * planeNormal->y) + dir.x * planeNormal->x);
+    float t = (planeDist - ((planeNormal->y * segStart->y + planeNormal->z * segStart->z) + segStart->x * planeNormal->x)) / ((dir.z * planeNormal->z + dir.y * planeNormal->y) + dir.x * planeNormal->x);
     float offX = dir.x * t;
     float offY = dir.y * t;
     float offZ = dir.z * t;
@@ -3129,15 +3019,21 @@ RETAIL_FP void swrModel_CollideRayTriangle(float* plane, float* a, float* b, flo
         return;
 
     rdVector3 edgeAB, edgeBC, edgeCA;
-    edgeAB.x = b[0] - a[0]; edgeAB.y = b[1] - a[1]; edgeAB.z = b[2] - a[2];
-    edgeBC.x = c[0] - b[0]; edgeBC.y = c[1] - b[1]; edgeBC.z = c[2] - b[2];
-    edgeCA.x = a[0] - c[0]; edgeCA.y = a[1] - c[1]; edgeCA.z = a[2] - c[2];
+    edgeAB.x = b[0] - a[0];
+    edgeAB.y = b[1] - a[1];
+    edgeAB.z = b[2] - a[2];
+    edgeBC.x = c[0] - b[0];
+    edgeBC.y = c[1] - b[1];
+    edgeBC.z = c[2] - b[2];
+    edgeCA.x = a[0] - c[0];
+    edgeCA.y = a[1] - c[1];
+    edgeCA.z = a[2] - c[2];
 
     if (swrModel_PointInTriangle(&hit.x, a, b, c, &edgeAB, &edgeBC, &edgeCA)) {
         swrModel_collisionResultDist = t;
         swrModel_collisionHitPoint = hit;
         swrModel_collisionUnk250 = 1;
-        swrModel_collisionResultNode = (swrModel_Node*) swrModel_collisionCurrentMesh;
+        swrModel_collisionResultNode = (swrModel_Node*)swrModel_collisionCurrentMesh;
         if (backFace) {
             swrModel_collisionHitNormal.x = -plane[0];
             swrModel_collisionHitNormal.y = -plane[1];
@@ -3160,8 +3056,10 @@ static int faceBBoxOverlapsRay(const rdVector3* verts, int count)
         int aboveMin = 0, belowMax = 0;
         for (int i = 0; i < count; i++) {
             float coord = (&verts[i].x)[axis];
-            if (mn[axis] <= coord) aboveMin = 1;
-            if (coord <= mx[axis]) belowMax = 1;
+            if (mn[axis] <= coord)
+                aboveMin = 1;
+            if (coord <= mx[axis])
+                belowMax = 1;
         }
         if (!aboveMin || !belowMax)
             return 0;
@@ -3176,27 +3074,27 @@ void swrModel_MeshCollisionFaceCallbackIndexed(swrModel_CollisionVertex* vertice
 {
     rdVector3 v[4];
     rdVector4 plane;
-    float* ray = (float*) &swrModel_collisionRayOrigin;
+    float* ray = (float*)&swrModel_collisionRayOrigin;
     int n = (primitive_type == 2) ? 4 : 3;
     for (int i = 0; i < n; i++) {
         swrModel_CollisionVertex* vp = &vertices[indices[i]];
-        v[i].x = (float) vp->x;
-        v[i].y = (float) vp->y;
-        v[i].z = (float) vp->z;
+        v[i].x = (float)vp->x;
+        v[i].y = (float)vp->y;
+        v[i].z = (float)vp->z;
     }
     if (!faceBBoxOverlapsRay(v, n))
         return;
     if (primitive_type == 2) {
         rdMath_CalcSurfaceNormal2(&plane, &v[0], &v[1], &v[3]);
-        swrModel_CollideRayTriangle((float*) &plane, &v[0].x, &v[1].x, &v[3].x, ray);
+        swrModel_CollideRayTriangle((float*)&plane, &v[0].x, &v[1].x, &v[3].x, ray);
         rdMath_CalcSurfaceNormal2(&plane, &v[1], &v[2], &v[3]);
-        swrModel_CollideRayTriangle((float*) &plane, &v[1].x, &v[2].x, &v[3].x, ray);
+        swrModel_CollideRayTriangle((float*)&plane, &v[1].x, &v[2].x, &v[3].x, ray);
     } else if (primitive_type == 1) {
         rdMath_CalcSurfaceNormal2(&plane, &v[0], &v[2], &v[1]);
-        swrModel_CollideRayTriangle((float*) &plane, &v[0].x, &v[2].x, &v[1].x, ray);
+        swrModel_CollideRayTriangle((float*)&plane, &v[0].x, &v[2].x, &v[1].x, ray);
     } else {
         rdMath_CalcSurfaceNormal2(&plane, &v[0], &v[1], &v[2]);
-        swrModel_CollideRayTriangle((float*) &plane, &v[0].x, &v[1].x, &v[2].x, ray);
+        swrModel_CollideRayTriangle((float*)&plane, &v[0].x, &v[1].x, &v[2].x, ray);
     }
 }
 
@@ -3207,26 +3105,26 @@ void swrModel_MeshCollisionFaceCallback(swrModel_CollisionVertex* vertices, int1
 {
     rdVector3 v[4];
     rdVector4 plane;
-    float* ray = (float*) &swrModel_collisionRayOrigin;
+    float* ray = (float*)&swrModel_collisionRayOrigin;
     int n = (primitive_type == 2) ? 4 : 3;
     for (int i = 0; i < n; i++) {
-        v[i].x = (float) vertices[i].x;
-        v[i].y = (float) vertices[i].y;
-        v[i].z = (float) vertices[i].z;
+        v[i].x = (float)vertices[i].x;
+        v[i].y = (float)vertices[i].y;
+        v[i].z = (float)vertices[i].z;
     }
     if (!faceBBoxOverlapsRay(v, n))
         return;
     if (primitive_type == 2) {
         rdMath_CalcSurfaceNormal2(&plane, &v[0], &v[1], &v[3]);
-        swrModel_CollideRayTriangle((float*) &plane, &v[0].x, &v[1].x, &v[3].x, ray);
+        swrModel_CollideRayTriangle((float*)&plane, &v[0].x, &v[1].x, &v[3].x, ray);
         rdMath_CalcSurfaceNormal2(&plane, &v[1], &v[2], &v[3]);
-        swrModel_CollideRayTriangle((float*) &plane, &v[1].x, &v[2].x, &v[3].x, ray);
+        swrModel_CollideRayTriangle((float*)&plane, &v[1].x, &v[2].x, &v[3].x, ray);
     } else if (primitive_type == 1) {
         rdMath_CalcSurfaceNormal2(&plane, &v[0], &v[2], &v[1]);
-        swrModel_CollideRayTriangle((float*) &plane, &v[0].x, &v[2].x, &v[1].x, ray);
+        swrModel_CollideRayTriangle((float*)&plane, &v[0].x, &v[2].x, &v[1].x, ray);
     } else {
         rdMath_CalcSurfaceNormal2(&plane, &v[0], &v[1], &v[2]);
-        swrModel_CollideRayTriangle((float*) &plane, &v[0].x, &v[1].x, &v[2].x, ray);
+        swrModel_CollideRayTriangle((float*)&plane, &v[0].x, &v[1].x, &v[2].x, ray);
     }
 }
 
@@ -3347,7 +3245,7 @@ float swrModel_MeshIterateOverCollisionFaces(swrModel_Mesh* mesh)
             int base = 0;
             for (int strip = 0; strip < num_primitives; strip++) {
                 int flip = 0;
-                for (int j = 0; j < (int) strip_lengths[strip] - 2; j++) {
+                for (int j = 0; j < (int)strip_lengths[strip] - 2; j++) {
                     swrModel_meshCollisionFaceCallback(vertices + base + j, flip);
                     flip = 1 - flip;
                 }
@@ -3372,7 +3270,7 @@ float swrModel_MeshIterateOverCollisionFaces(swrModel_Mesh* mesh)
             int base = 0;
             for (int strip = 0; strip < num_primitives; strip++) {
                 int flip = 0;
-                for (int j = 0; j < (int) strip_lengths[strip] - 2; j++) {
+                for (int j = 0; j < (int)strip_lengths[strip] - 2; j++) {
                     swrModel_meshCollisionFaceCallbackIndexed(vertices, flip, indices + base + j);
                     flip = 1 - flip;
                 }
@@ -3645,13 +3543,17 @@ int swrModel_CollideSphereWithModel(swrModel_NodeTransformed* node, rdVector3* c
 // 0x004447b0
 void swrModel_TransformCollisionVerts(unsigned char flags, int count, int dst, rdVector3* src)
 {
-    float* d = (float*) dst;
-    float* s = (float*) src;
+    float* d = (float*)dst;
+    float* s = (float*)src;
 
     if ((flags & 1) == 0) {
         for (int i = 0; i < count; i++) {
-            d[0] = s[0]; d[1] = s[1]; d[2] = s[2];
-            d[3] = s[3]; d[4] = s[4]; d[5] = s[5];
+            d[0] = s[0];
+            d[1] = s[1];
+            d[2] = s[2];
+            d[3] = s[3];
+            d[4] = s[4];
+            d[5] = s[5];
             d += 7;
             s += 7;
         }
@@ -3665,7 +3567,9 @@ void swrModel_TransformCollisionVerts(unsigned char flags, int count, int dst, r
             d[0] = s[0] - stack.vD.x;
             d[1] = s[1] - stack.vD.y;
             d[2] = s[2] - stack.vD.z;
-            d[3] = s[3]; d[4] = s[4]; d[5] = s[5];
+            d[3] = s[3];
+            d[4] = s[4];
+            d[5] = s[5];
             d += 7;
             s += 7;
         }
@@ -3675,8 +3579,8 @@ void swrModel_TransformCollisionVerts(unsigned char flags, int count, int dst, r
     rdMatrix44 mat;
     rdMatrix_Unk1(&mat, &stack);
     for (int i = 0; i < count; i++) {
-        rdMatrix_Transform3((rdVector3*) d, (rdVector3*) s, &mat);
-        rdMatrix_Multiply3((rdVector3*) (d + 3), (rdVector3*) (s + 3), &mat);
+        rdMatrix_Transform3((rdVector3*)d, (rdVector3*)s, &mat);
+        rdMatrix_Multiply3((rdVector3*)(d + 3), (rdVector3*)(s + 3), &mat);
         d += 7;
         s += 7;
     }
@@ -3725,7 +3629,7 @@ static void selectFaceAcceptance(swrModel_Mesh* mesh)
         swrModel_collisionAcceptFrontFaces = 1;
         return;
     }
-    swrModel_MeshMaterial* material = (swrModel_MeshMaterial*) swrModel_NodeGetFlags((swrModel_Node*) mesh);
+    swrModel_MeshMaterial* material = (swrModel_MeshMaterial*)swrModel_NodeGetFlags((swrModel_Node*)mesh);
     int facing = swrModel_ClassifyMaterialFacing(material, 1);
     swrModel_collisionAcceptBackFaces = (facing == 1 || facing == 3) ? 0 : 1;
     swrModel_collisionAcceptFrontFaces = (facing == 2 || facing == 3) ? 0 : 1;
@@ -3742,17 +3646,17 @@ void swrModel_CollideMeshNodeRay(swrModel_Node* node, void* query, unsigned int 
     }
     if (swrModel_collisionUnkE70 != 0) {
         swrModel_collisionUnkE70 = 0;
-        swrModel_TransformCollisionVerts(flags, 1, (int) &swrModel_collisionRayOrigin, query);
+        swrModel_TransformCollisionVerts(flags, 1, (int)&swrModel_collisionRayOrigin, query);
     }
     buildRayAABB();
 
     // the node's own AABB is stored as six floats immediately after the node header
-    const float* node_aabb = (const float*) (node + 1);
+    const float* node_aabb = (const float*)(node + 1);
     if (!rayAABBOverlaps(node_aabb))
         return;
 
     uint32_t num_children = swrModel_NodeGetNumChildren(node);
-    for (int i = 0; i < (int) num_children; i++) {
+    for (int i = 0; i < (int)num_children; i++) {
         swrModel_Mesh* mesh = node->children.meshes[i];
         if (rayAABBOverlaps(mesh->aabb)) {
             selectFaceAcceptance(mesh);
@@ -3789,12 +3693,10 @@ void swrModel_CollideNodeRecursiveRay(swrModel_NodeTransformed* node, void* quer
     }
 
     uint32_t num_children = swrModel_NodeGetNumChildren(&node->node);
-    for (int i = 0; i < (int) num_children; i++) {
+    for (int i = 0; i < (int)num_children; i++) {
         swrModel_Node* child = node->node.children.nodes[i];
-        if (child != NULL &&
-            (swrModel_NodeGetFlags1Or2(child, 0) & swrModel_collisionNodeAllMask) == swrModel_collisionNodeAllMask &&
-            (swrModel_NodeGetFlags1Or2(child, 0) & swrModel_collisionNodeAnyMask) != 0) {
-            swrModel_CollideNodeRecursiveRay((swrModel_NodeTransformed*) child, query, flags);
+        if (child != NULL && (swrModel_NodeGetFlags1Or2(child, 0) & swrModel_collisionNodeAllMask) == swrModel_collisionNodeAllMask && (swrModel_NodeGetFlags1Or2(child, 0) & swrModel_collisionNodeAnyMask) != 0) {
+            swrModel_CollideNodeRecursiveRay((swrModel_NodeTransformed*)child, query, flags);
         }
     }
 

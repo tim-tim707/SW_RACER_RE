@@ -409,9 +409,7 @@ void swrRace_PollPauseInput(void)
     if ((jdge->obj.flags & 0x1000) == 0) {
         if (swrObjJdge_CheckIfPauseRequested() != 0)
             swrRace_RequestPause();
-    } else if ((swrRace_DebugFlag & 1) != 0 &&
-               ((inRaceLocalPlayerInputBitset1[0] & 0x200) != 0 || (inRaceLocalPlayerInputBitset1[1] & 0x200) != 0) &&
-               (pauseState == 1 || (inRaceLocalPlayerInputBitset3[0] & 0x400) != 0)) {
+    } else if ((swrRace_DebugFlag & 1) != 0 && ((inRaceLocalPlayerInputBitset1[0] & 0x200) != 0 || (inRaceLocalPlayerInputBitset1[1] & 0x200) != 0) && (pauseState == 1 || (inRaceLocalPlayerInputBitset3[0] & 0x400) != 0)) {
         swrRace_RequestPause();
     }
 }
@@ -1804,8 +1802,7 @@ void swrObjHang_SetMenuState(swrObjHang* hang, swrObjHang_STATE state)
         hang->unk54 = 0;
         hang->unk58 = 0;
         hang->unk5c = 1;
-        if (swrObjHang_fadeState != 0 || hang->room == Cantina ||
-            (hang->menuScreenPrev != swrObjHang_STATE_MAIN_MENU && hang->menuScreen != swrObjHang_STATE_MAIN_MENU)) {
+        if (swrObjHang_fadeState != 0 || hang->room == Cantina || (hang->menuScreenPrev != swrObjHang_STATE_MAIN_MENU && hang->menuScreen != swrObjHang_STATE_MAIN_MENU)) {
             if (hang->menuScreen != swrObjHang_STATE_LEGAL) {
                 swrObjHang_LoadScreenAssets(hang);
                 swrObjHang_SetupScreenScene(hang);
@@ -1931,8 +1928,7 @@ void swrObjHang_SetMenuState(swrObjHang* hang, swrObjHang_STATE state)
             swrSound_SetSfxFlag(0, swrSound_HANGSFXFLAG_GREETING_PENDING);
             swrSound_ClearSfxFlag(0, swrSound_HANGSFXFLAG_IN_WATTO_SHOP);
         }
-    } else if (hang->menuScreen == swrObjHang_STATE_WATTO &&
-               (hang->roomPrev != Shop || hang->menuScreenPrev == swrObjHang_STATE_MAIN_MENU)) {
+    } else if (hang->menuScreen == swrObjHang_STATE_WATTO && (hang->roomPrev != Shop || hang->menuScreenPrev == swrObjHang_STATE_MAIN_MENU)) {
         swrSound_SetSfxFlag(0, swrSound_HANGSFXFLAG_GREETING_PENDING);
         swrSound_SetSfxFlag(0, swrSound_HANGSFXFLAG_IN_WATTO_SHOP);
     }
@@ -2294,8 +2290,7 @@ void swrObjHang_NavigateMenu(swrObjHang* hang, short dir, int wrap)
 void swrObjHang_FocusMenuItem(swrObjHang* hang, int itemIndex, swrObjHang_STATE nextState, int resetCamera)
 {
     hang->cameraState = itemIndex;
-    swrObjHang_SetHoloCameraTarget(&swrObjHang_cameraPlacements[itemIndex].position1,
-                                   &swrObjHang_cameraPlacements[itemIndex].position2, 1, 0, resetCamera);
+    swrObjHang_SetHoloCameraTarget(&swrObjHang_cameraPlacements[itemIndex].position1, &swrObjHang_cameraPlacements[itemIndex].position2, 1, 0, resetCamera);
     if (nextState != ~swrObjHang_STATE_LEGAL)
         swrObjHang_state2 = nextState;
 }
@@ -4725,14 +4720,7 @@ void swrUI_ResetMenuInputBitsets(void)
 void swrObjHang_Init(swrObjHang* hang)
 {
     static char* const planetNames[SWR_PLANET_COUNT] = {
-        "/SCREENTEXT_578/~f4~c~sTatooine",
-        "/SCREENTEXT_579/~f4~c~sAndo Prime",
-        "/SCREENTEXT_580/~f4~c~sAquilaris",
-        "/SCREENTEXT_581/~f4~c~sOrd Ibanna",
-        "/SCREENTEXT_582/~f4~c~sBaroonda",
-        "/SCREENTEXT_583/~f4~c~sMon Gazza",
-        "/SCREENTEXT_576/~f4~c~sOovo IV",
-        "/SCREENTEXT_584/~f4~c~sMalastare",
+        "/SCREENTEXT_578/~f4~c~sTatooine", "/SCREENTEXT_579/~f4~c~sAndo Prime", "/SCREENTEXT_580/~f4~c~sAquilaris", "/SCREENTEXT_581/~f4~c~sOrd Ibanna", "/SCREENTEXT_582/~f4~c~sBaroonda", "/SCREENTEXT_583/~f4~c~sMon Gazza", "/SCREENTEXT_576/~f4~c~sOovo IV", "/SCREENTEXT_584/~f4~c~sMalastare",
     };
     int moonCounts[SWR_PLANET_COUNT];
     swrPlanetInfo* planet;
@@ -5539,9 +5527,9 @@ RETAIL_FP void swrObjJdge_UpdateStandings(swrObjJdge* jdge)
                 pod->gapToLocalPlayer1 = 0;
             } else {
                 // retail ranks the rivals on the unrounded ST0 gap
-                long double gap = (long double) firstLocalRank - rankValues[maxIdx];
+                long double gap = (long double)firstLocalRank - rankValues[maxIdx];
                 bool neg = gap < 0.0f;
-                pod->gapToLocalPlayer1 = (float) gap;
+                pod->gapToLocalPlayer1 = (float)gap;
                 if (neg)
                     gap = -gap;
                 if (aGapA <= gap) {
@@ -5567,10 +5555,10 @@ RETAIL_FP void swrObjJdge_UpdateStandings(swrObjJdge* jdge)
             pod->gapToLocalPlayer2 = 0;
             pod->gapToLocalPlayer1 = firstLocalRank - secondLocalRank;
         } else {
-            long double gapP1 = (long double) firstLocalRank - rankValues[maxIdx];
+            long double gapP1 = (long double)firstLocalRank - rankValues[maxIdx];
             float gapP2 = secondLocalRank - rankValues[maxIdx]; // retail reloads it from a float spill
             bool neg = gapP1 < 0.0f;
-            pod->gapToLocalPlayer1 = (float) gapP1;
+            pod->gapToLocalPlayer1 = (float)gapP1;
             pod->gapToLocalPlayer2 = gapP2;
             if (neg)
                 gapP1 = -gapP1;
@@ -12959,7 +12947,8 @@ void swrCam_CamState_ApplyToViewport(swrViewport* viewport)
 
 // Cosine ease driving the front-end camera moves: 0 at t == 0, `period` at t == period.
 // 0x0045a420
-long double swrObjHang_CosineEase(float t, float period) {
+long double swrObjHang_CosineEase(float t, float period)
+{
     float sine;
     // The original passes its own `t` slot as the cosine out-param and reads it back.
     stdMath_SinCos((t / period) * 180.0f, &sine, &t);

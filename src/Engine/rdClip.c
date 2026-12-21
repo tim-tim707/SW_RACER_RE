@@ -33,8 +33,7 @@ int rdClip_Line2(rdCanvas* canvas, int* pX1, int* pY1, int* pX2, int* pY2)
     if (clipOutcodeX2Y2 & clipOutcodeX1Y1)
         return 0;
 
-    while (1)
-    {
+    while (1) {
         if (!(clipOutcodeX1Y1 | clipOutcodeX2Y2))
             break;
 
@@ -45,35 +44,25 @@ int rdClip_Line2(rdCanvas* canvas, int* pX1, int* pY1, int* pX2, int* pY2)
         if (!clipOutcodeX1Y1)
             clipCode = clipOutcodeX2Y2;
 
-        if (clipCode & CLIP_TOP)
-        {
+        if (clipCode & CLIP_TOP) {
             x_clipped = (fY2 == fY1) ? fX1 : (fX2 - fX1) / (fY2 - fY1) * ((double)canvas->yStart - fY1) + fX1;
             y_clipped = (double)canvas->yStart;
-        }
-        else if (clipCode & CLIP_BOTTOM)
-        {
+        } else if (clipCode & CLIP_BOTTOM) {
             x_clipped = (fY2 == fY1) ? fX1 : (fX2 - fX1) / (fY2 - fY1) * ((double)canvas->heightMinusOne - fY1) + fX1;
             y_clipped = (double)canvas->heightMinusOne;
-        }
-        else if (clipCode & CLIP_RIGHT)
-        {
+        } else if (clipCode & CLIP_RIGHT) {
             x_clipped = (double)canvas->widthMinusOne;
             y_clipped = (fX2 == fX1) ? fY1 : (fY2 - fY1) / (fX2 - fX1) * ((double)canvas->widthMinusOne - fX1) + fY1;
-        }
-        else if (clipCode & CLIP_LEFT)
-        {
+        } else if (clipCode & CLIP_LEFT) {
             x_clipped = (double)canvas->xStart;
             y_clipped = (fX2 == fX1) ? fY1 : (float)((fY2 - fY1) / (fX2 - fX1) * ((double)canvas->xStart - fX1) + fY1);
         }
 
-        if (clipCode == clipOutcodeX1Y1)
-        {
+        if (clipCode == clipOutcodeX1Y1) {
             fX1 = x_clipped;
             fY1 = y_clipped;
             clipOutcodeX1Y1 = rdClip_CalcOutcode2(canvas, round(x_clipped), round(y_clipped));
-        }
-        else
-        {
+        } else {
             fX2 = x_clipped;
             fY2 = y_clipped;
             clipOutcodeX2Y2 = rdClip_CalcOutcode2(canvas, round(x_clipped), round(y_clipped));
@@ -2498,8 +2487,7 @@ int rdClip_Face3T(rdClipFrustum* pFrustrum, rdVector3* aVertices, rdVector2* aTe
         i = numVertices;
         do {
             if (pFrustrum->rightPlane * pPrev->y <= pPrev->x || pFrustrum->rightPlane * pCur->y <= pCur->x) {
-                if (pPrev->x != pFrustrum->rightPlane * pPrev->y && pCur->x != pFrustrum->rightPlane * pCur->y &&
-                    (pPrev->x < pFrustrum->rightPlane * pPrev->y || pCur->x < pFrustrum->rightPlane * pCur->y)) {
+                if (pPrev->x != pFrustrum->rightPlane * pPrev->y && pCur->x != pFrustrum->rightPlane * pCur->y && (pPrev->x < pFrustrum->rightPlane * pPrev->y || pCur->x < pFrustrum->rightPlane * pCur->y)) {
                     dR = pCur->y - pPrev->y;
                     dC = pCur->x - pPrev->x;
                     denom = pFrustrum->rightPlane * dR - dC;
@@ -2567,8 +2555,7 @@ int rdClip_Face3T(rdClipFrustum* pFrustrum, rdVector3* aVertices, rdVector2* aTe
     i = numIn;
     do {
         if (pPrev->x <= pFrustrum->bottomPlane * pPrev->y || pCur->x <= pFrustrum->bottomPlane * pCur->y) {
-            if (pPrev->x != pFrustrum->bottomPlane * pPrev->y && pCur->x != pFrustrum->bottomPlane * pCur->y &&
-                (pFrustrum->bottomPlane * pPrev->y < pPrev->x || pFrustrum->bottomPlane * pCur->y < pCur->x)) {
+            if (pPrev->x != pFrustrum->bottomPlane * pPrev->y && pCur->x != pFrustrum->bottomPlane * pCur->y && (pFrustrum->bottomPlane * pPrev->y < pPrev->x || pFrustrum->bottomPlane * pCur->y < pCur->x)) {
                 dR = pCur->y - pPrev->y;
                 dC = pCur->x - pPrev->x;
                 denom = pFrustrum->bottomPlane * dR - dC;
@@ -2635,8 +2622,7 @@ int rdClip_Face3T(rdClipFrustum* pFrustrum, rdVector3* aVertices, rdVector2* aTe
     i = numIn;
     do {
         if (pPrev->z <= pFrustrum->leftPlane * pPrev->y || pCur->z <= pFrustrum->leftPlane * pCur->y) {
-            if (pPrev->z != pFrustrum->leftPlane * pPrev->y && pCur->z != pFrustrum->leftPlane * pCur->y &&
-                (pFrustrum->leftPlane * pPrev->y < pPrev->z || pFrustrum->leftPlane * pCur->y < pCur->z)) {
+            if (pPrev->z != pFrustrum->leftPlane * pPrev->y && pCur->z != pFrustrum->leftPlane * pCur->y && (pFrustrum->leftPlane * pPrev->y < pPrev->z || pFrustrum->leftPlane * pCur->y < pCur->z)) {
                 dR = pCur->y - pPrev->y;
                 dC = pCur->z - pPrev->z;
                 denom = pFrustrum->leftPlane * dR - dC;
@@ -2703,8 +2689,7 @@ int rdClip_Face3T(rdClipFrustum* pFrustrum, rdVector3* aVertices, rdVector2* aTe
     i = numIn;
     do {
         if (pFrustrum->orthoBottomPlane * pPrev->y <= pPrev->z || pFrustrum->orthoBottomPlane * pCur->y <= pCur->z) {
-            if (pPrev->z != pFrustrum->orthoBottomPlane * pPrev->y && pCur->z != pFrustrum->orthoBottomPlane * pCur->y &&
-                (pPrev->z < pFrustrum->orthoBottomPlane * pPrev->y || pCur->z < pFrustrum->orthoBottomPlane * pCur->y)) {
+            if (pPrev->z != pFrustrum->orthoBottomPlane * pPrev->y && pCur->z != pFrustrum->orthoBottomPlane * pCur->y && (pPrev->z < pFrustrum->orthoBottomPlane * pPrev->y || pCur->z < pFrustrum->orthoBottomPlane * pCur->y)) {
                 dR = pCur->y - pPrev->y;
                 dC = pCur->z - pPrev->z;
                 denom = pFrustrum->orthoBottomPlane * dR - dC;

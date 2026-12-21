@@ -14,7 +14,7 @@ void swrEvent_AllocateAndLoadObjs(int event, int count)
     char* objs = swrAssetBuffer_GetBuffer();
     void* used = swrEvent_SetObjs(event, count, objs);
     swrEvent_Initialize(event);
-    swrAssetBuffer_SetBuffer(objs + (int) used);
+    swrAssetBuffer_SetBuffer(objs + (int)used);
     int subEvent = 0x4c6f6164; // 'Load'
     swrEvent_CallF4(event, &subEvent);
 }
@@ -28,18 +28,15 @@ void swrEvent_ClearObjs(int event)
 // 0x00450850
 void swrEvent_Initialize(int event)
 {
-    for (swrEventManager** it = eventManagerMain; *it != NULL; it++)
-    {
+    for (swrEventManager** it = eventManagerMain; *it != NULL; it++) {
         swrEventManager* manager = *it;
-        if (manager->event == event)
-        {
+        if (manager->event == event) {
             swrObj* obj = manager->head;
-            for (short i = 0; i < manager->count; i++)
-            {
+            for (short i = 0; i < manager->count; i++) {
                 obj->id = i;
                 obj->event = manager->event;
-                obj->flags = (short) manager->flags;
-                obj = (swrObj*) ((char*) obj + manager->size);
+                obj->flags = (short)manager->flags;
+                obj = (swrObj*)((char*)obj + manager->size);
             }
         }
     }
@@ -48,17 +45,14 @@ void swrEvent_Initialize(int event)
 // 0x004508b0
 void swrEvent_CallAllF0(void)
 {
-    for (swrEventManager** it = eventManagerMain; *it != NULL; it++)
-    {
+    for (swrEventManager** it = eventManagerMain; *it != NULL; it++) {
         swrEventManager* manager = *it;
-        if (manager->f0 != NULL && (manager->flags & swrEvent_f0SkipMask) == 0)
-        {
+        if (manager->f0 != NULL && (manager->flags & swrEvent_f0SkipMask) == 0) {
             swrObj* obj = manager->head;
-            for (short i = 0; i < manager->count; i++)
-            {
+            for (short i = 0; i < manager->count; i++) {
                 if ((obj->flags & 0x1100) == 0)
                     manager->f0(obj);
-                obj = (swrObj*) ((char*) obj + manager->size);
+                obj = (swrObj*)((char*)obj + manager->size);
                 swr_noop4();
             }
         }
@@ -68,17 +62,14 @@ void swrEvent_CallAllF0(void)
 // 0x00450930
 void swrEvent_CallAllF1(void)
 {
-    for (swrEventManager** it = eventManagerMain; *it != NULL; it++)
-    {
+    for (swrEventManager** it = eventManagerMain; *it != NULL; it++) {
         swrEventManager* manager = *it;
-        if (manager->f1 != NULL && (manager->flags & swrEvent_f0SkipMask) == 0)
-        {
+        if (manager->f1 != NULL && (manager->flags & swrEvent_f0SkipMask) == 0) {
             swrObj* obj = manager->head;
-            for (short i = 0; i < manager->count; i++)
-            {
+            for (short i = 0; i < manager->count; i++) {
                 if ((obj->flags & 0x1100) == 0)
                     manager->f1(obj);
-                obj = (swrObj*) ((char*) obj + manager->size);
+                obj = (swrObj*)((char*)obj + manager->size);
                 swr_noop4();
             }
         }
@@ -88,17 +79,14 @@ void swrEvent_CallAllF1(void)
 // 0x004509b0
 void swrEvent_CallAllF2(void)
 {
-    for (swrEventManager** it = eventManagerMain; *it != NULL; it++)
-    {
+    for (swrEventManager** it = eventManagerMain; *it != NULL; it++) {
         swrEventManager* manager = *it;
-        if (manager->f2 != NULL && (manager->flags & swrEvent_f0SkipMask) == 0)
-        {
+        if (manager->f2 != NULL && (manager->flags & swrEvent_f0SkipMask) == 0) {
             swrObj* obj = manager->head;
-            for (short i = 0; i < manager->count; i++)
-            {
+            for (short i = 0; i < manager->count; i++) {
                 if ((obj->flags & 0x1100) == 0)
                     manager->f2(obj);
-                obj = (swrObj*) ((char*) obj + manager->size);
+                obj = (swrObj*)((char*)obj + manager->size);
                 swr_noop4();
             }
         }
@@ -108,17 +96,14 @@ void swrEvent_CallAllF2(void)
 // 0x00450a30
 void swrEvent_CallAllF3(void)
 {
-    for (swrEventManager** it = eventManagerMain; *it != NULL; it++)
-    {
+    for (swrEventManager** it = eventManagerMain; *it != NULL; it++) {
         swrEventManager* manager = *it;
-        if (manager->f3 != NULL)
-        {
+        if (manager->f3 != NULL) {
             swrObj* obj = manager->head;
-            for (short i = 0; i < manager->count; i++)
-            {
+            for (short i = 0; i < manager->count; i++) {
                 if ((obj->flags & 0x1100) == 0)
                     manager->f3(obj);
-                obj = (swrObj*) ((char*) obj + manager->size);
+                obj = (swrObj*)((char*)obj + manager->size);
             }
             swr_noop4();
         }
@@ -128,17 +113,14 @@ void swrEvent_CallAllF3(void)
 // 0x00450aa0
 void* swrEvent_FindObjectById(int event, int id)
 {
-    for (swrEventManager** it = eventManagerMain; *it != NULL; it++)
-    {
+    for (swrEventManager** it = eventManagerMain; *it != NULL; it++) {
         swrEventManager* manager = *it;
-        if (manager->event == event)
-        {
+        if (manager->event == event) {
             swrObj* obj = manager->head;
-            for (short i = 0; i < manager->count; i++)
-            {
+            for (short i = 0; i < manager->count; i++) {
                 if ((obj->flags & 0x100) == 0 && obj->id == id)
                     return obj;
-                obj = (swrObj*) ((char*) obj + manager->size);
+                obj = (swrObj*)((char*)obj + manager->size);
             }
         }
     }
@@ -148,8 +130,7 @@ void* swrEvent_FindObjectById(int event, int id)
 // 0x00450b00
 int swrEvent_GetEventCount(int event)
 {
-    for (swrEventManager** it = eventManagerMain; *it != NULL; it++)
-    {
+    for (swrEventManager** it = eventManagerMain; *it != NULL; it++) {
         swrEventManager* manager = *it;
         if (manager->event == event)
             return manager->count;
@@ -166,18 +147,16 @@ void* swrEvent_GetItem(int event, int index)
     if (manager == NULL)
         return NULL;
 
-    while (manager->event != event)
-    {
+    while (manager->event != event) {
         manager = *++it;
         if (manager == NULL)
             return NULL;
     }
 
-    if (index < manager->count)
-    {
+    if (index < manager->count) {
         swrEvent_lastManager = manager;
         swrEvent_lastIndex = index;
-        return (char*) manager->head + manager->size * index;
+        return (char*)manager->head + manager->size * index;
     }
     return NULL;
 }
@@ -196,34 +175,30 @@ void swrEvent_DispatchSubEvents(void* obj, int* subEvents)
     if (manager == NULL)
         return;
 
-    while (manager->event != ((swrObj*) obj)->event)
-    {
+    while (manager->event != ((swrObj*)obj)->event) {
         manager = *++it;
         if (manager == NULL)
             return;
     }
 
-    if (manager->f4 != NULL && (((swrObj*) obj)->flags & 0x100) == 0)
-        ((swrEvent_F4Call) manager->f4)(obj, subEvents, subEvents);
+    if (manager->f4 != NULL && (((swrObj*)obj)->flags & 0x100) == 0)
+        ((swrEvent_F4Call)manager->f4)(obj, subEvents, subEvents);
 }
 
 // 0x00450c50
 void swrEvent_CallF4(int event, void* forward_param)
 {
-    for (swrEventManager** it = eventManagerMain; *it != NULL; it++)
-    {
+    for (swrEventManager** it = eventManagerMain; *it != NULL; it++) {
         swrEventManager* manager = *it;
         if (manager->event != event && event != 0x416c6c21 /* 'All!' */)
             continue;
 
-        if (manager->f4 != NULL)
-        {
+        if (manager->f4 != NULL) {
             swrObj* obj = manager->head;
-            for (int i = 0; i < manager->count; i++)
-            {
-                if ((obj->flags & 0x100) == 0 && ((swrEvent_F4Call) manager->f4)(obj, forward_param, forward_param) == 2)
+            for (int i = 0; i < manager->count; i++) {
+                if ((obj->flags & 0x100) == 0 && ((swrEvent_F4Call)manager->f4)(obj, forward_param, forward_param) == 2)
                     return;
-                obj = (swrObj*) ((char*) obj + manager->size);
+                obj = (swrObj*)((char*)obj + manager->size);
             }
         }
 
@@ -235,14 +210,12 @@ void swrEvent_CallF4(int event, void* forward_param)
 // 0x00450ce0
 void* swrEvent_SetObjs(int event, int count, void* objs)
 {
-    for (swrEventManager** it = eventManagerMain; *it != NULL; it++)
-    {
+    for (swrEventManager** it = eventManagerMain; *it != NULL; it++) {
         swrEventManager* manager = *it;
-        if (manager->event == event)
-        {
+        if (manager->event == event) {
             manager->head = objs;
             manager->count = count;
-            return (void*) (manager->size * count);
+            return (void*)(manager->size * count);
         }
     }
     return NULL;
@@ -256,8 +229,7 @@ void* swrEvent_AllocObj(int event)
     if (manager == NULL)
         return NULL;
 
-    while (manager->event != event)
-    {
+    while (manager->event != event) {
         manager = *++it;
         if (manager == NULL)
             return NULL;
@@ -267,16 +239,14 @@ void* swrEvent_AllocObj(int event)
         return NULL;
 
     swrObj* obj = manager->head;
-    for (int i = 0; i < manager->count; i++)
-    {
-        if ((obj->flags & 0x100) != 0)
-        {
-            *((unsigned char*) obj + 7) &= 0xfe;
+    for (int i = 0; i < manager->count; i++) {
+        if ((obj->flags & 0x100) != 0) {
+            *((unsigned char*)obj + 7) &= 0xfe;
             int subEvent = 0x416c6f63; // 'Aloc'
             swrEvent_DispatchSubEvents(obj, &subEvent);
             return obj;
         }
-        obj = (swrObj*) ((char*) obj + manager->size);
+        obj = (swrObj*)((char*)obj + manager->size);
     }
     return NULL;
 }
@@ -285,20 +255,16 @@ void* swrEvent_AllocObj(int event)
 void swrEvent_FreeObjs(int event)
 {
     int subEvent = 0x46726565; // 'Free'
-    for (swrEventManager** it = eventManagerMain; *it != NULL; it++)
-    {
+    for (swrEventManager** it = eventManagerMain; *it != NULL; it++) {
         swrEventManager* manager = *it;
-        if (manager->event == event)
-        {
+        if (manager->event == event) {
             swrObj* obj = manager->head;
-            for (short i = 0; i < manager->count; i++)
-            {
-                if ((obj->flags & 0x100) == 0)
-                {
+            for (short i = 0; i < manager->count; i++) {
+                if ((obj->flags & 0x100) == 0) {
                     swrEvent_DispatchSubEvents(obj, &subEvent);
-                    *((unsigned char*) obj + 7) |= 1;
+                    *((unsigned char*)obj + 7) |= 1;
                 }
-                obj = (swrObj*) ((char*) obj + manager->size);
+                obj = (swrObj*)((char*)obj + manager->size);
             }
         }
     }
@@ -345,7 +311,7 @@ RETAIL_FP int swrEvent_FindNearestObjects(int event, rdVector3* pos, float maxDi
             // retail: dx and the sum stay in ST0, dy is squared raw x its float spill, dz from its spill
             long double dx = objPos->x - pos->x;
             long double dyRaw = objPos->y - pos->y;
-            float dy = (float) dyRaw;
+            float dy = (float)dyRaw;
             float dz = objPos->z - pos->z;
             long double distSq = dx * dx + dyRaw * dy + dz * dz;
             if (maxDistSq <= distSq)
@@ -368,9 +334,9 @@ RETAIL_FP int swrEvent_FindNearestObjects(int event, rdVector3* pos, float maxDi
                 outDistances[j] = outDistances[j - 1];
                 outDeltas[j] = outDeltas[j - 1];
             }
-            outDistances[insertIdx] = (float) distSq;
+            outDistances[insertIdx] = (float)distSq;
             outObjects[insertIdx] = obj;
-            outDeltas[insertIdx].x = (float) dx;
+            outDeltas[insertIdx].x = (float)dx;
             outDeltas[insertIdx].y = dy;
             outDeltas[insertIdx].z = dz;
         }

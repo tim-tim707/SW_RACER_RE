@@ -1312,22 +1312,22 @@ void swrRender_SetFogParameters(int fogStart_, int fogEnd_, int fogColorR, int f
 {
     // a negative component leaves that field unchanged
     if (fogStart_ >= 0) {
-        fogStartInt16 = (int16_t) fogStart_;
+        fogStartInt16 = (int16_t)fogStart_;
     }
     if (fogEnd_ >= 0) {
-        fogEndInt16 = (int16_t) fogEnd_;
+        fogEndInt16 = (int16_t)fogEnd_;
     }
     if (fogColorR >= 0) {
-        fogColorInt16[0] = (int16_t) fogColorR;
+        fogColorInt16[0] = (int16_t)fogColorR;
     }
     if (fogColorG >= 0) {
-        fogColorInt16[1] = (int16_t) fogColorG;
+        fogColorInt16[1] = (int16_t)fogColorG;
     }
     if (fogColorB >= 0) {
-        fogColorInt16[2] = (int16_t) fogColorB;
+        fogColorInt16[2] = (int16_t)fogColorB;
     }
     if (fogColorA >= 0) {
-        fogColorInt16[3] = (int16_t) fogColorA;
+        fogColorInt16[3] = (int16_t)fogColorA;
     }
 }
 
@@ -1375,10 +1375,10 @@ void swrRender_SetGroupLight2(int light_index, BOOL light_type2, short* light_co
 // 0x0044E290
 void rdProcEntry_SetCurrentColor(int a1, int a2, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
 {
-    rdProcEntry_CurrentColor.x = (float) r * oneOver255f;
-    rdProcEntry_CurrentColor.y = (float) g * oneOver255f;
-    rdProcEntry_CurrentColor.z = (float) b * oneOver255f;
-    rdProcEntry_CurrentColor.w = (float) a * oneOver255f;
+    rdProcEntry_CurrentColor.x = (float)r * oneOver255f;
+    rdProcEntry_CurrentColor.y = (float)g * oneOver255f;
+    rdProcEntry_CurrentColor.z = (float)b * oneOver255f;
+    rdProcEntry_CurrentColor.w = (float)a * oneOver255f;
 }
 
 // Float-input primary/secondary light. Normalizes light_position to a length-120 direction

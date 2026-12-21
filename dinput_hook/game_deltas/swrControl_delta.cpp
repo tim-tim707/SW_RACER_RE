@@ -311,8 +311,10 @@ static void rumble_set(float left, float right) {
 // The pause state is the named `pauseState` global (globals.h): non-zero while the pause menu is up.
 // swrRace_UpdateEnergyBinder parks the hidden binder (player->binderXfL) at translation
 // z = -100000 until it lights in the pre-race sweep, so a rising edge on z marks ignition.
-#define ENGINE_FIRE_BIT 0x08    // engineStatus: engine damaged / on fire (drives smoke FX in UpdateEngineDamageFX)
-#define ENGINE_REPAIR_BIT 0x04  // engineStatus: actively repairing (swrRace_Repair sets this only after the ~1s hold)
+#define ENGINE_FIRE_BIT                                                                            \
+    0x08// engineStatus: engine damaged / on fire (drives smoke FX in UpdateEngineDamageFX)
+#define ENGINE_REPAIR_BIT                                                                          \
+    0x04// engineStatus: actively repairing (swrRace_Repair sets this only after the ~1s hold)
 // flags0 scrape-spark bits, set by the wall-scrape detection and consumed (cleared) by
 // swrRace_UpdateScrapeSparks each frame -- so they must be captured from a hook on that
 // function, not at present-time. One bit per engine side (spark nodes 0x41 / 0x42).
@@ -332,47 +334,64 @@ static void rumble_set(float left, float right) {
 #define TRIG_DESC_ID 0x24
 
 // Collision curve is the original's: motor = clamp(vibrator^2 * gain).
-static const float RUMBLE_HIT_GAIN_DIR = 65535.0f; // single-motor (biased) collision gain
-static const float RUMBLE_HIT_GAIN_BOTH = 22674.0f;// both-motor (unbiased) collision gain (orig /1.7)
-static const float RUMBLE_DAMAGE_GAIN = 0.7f;      // engine-trouble rumble per side = engineHealth (0..1 damage) * this
-static const float RUMBLE_DEATH_PEAK = 1.0f;       // death jolt strength
-static const float RUMBLE_DEATH_DECAY_S = 0.6f;    // death jolt fade time
-static const float RUMBLE_BOOST_KICK = 1.0f;       // strong initial pulse when boost engages (countdown + regular)
+static const float RUMBLE_HIT_GAIN_DIR = 65535.0f;// single-motor (biased) collision gain
+static const float RUMBLE_HIT_GAIN_BOTH =
+    22674.0f;// both-motor (unbiased) collision gain (orig /1.7)
+static const float RUMBLE_DAMAGE_GAIN =
+    0.7f;// engine-trouble rumble per side = engineHealth (0..1 damage) * this
+static const float RUMBLE_DEATH_PEAK = 1.0f;   // death jolt strength
+static const float RUMBLE_DEATH_DECAY_S = 0.6f;// death jolt fade time
+static const float RUMBLE_BOOST_KICK =
+    1.0f;// strong initial pulse when boost engages (countdown + regular)
 static const float RUMBLE_BOOST_KICK_DECAY_S = 0.50f;
-static const float RUMBLE_BOOST_SUSTAIN = 0.40f;   // steady rumble while boost is held
-static const float RUMBLE_REPAIR_PULSE = 1.0f;     // repair-engage pulse strength (delivered as a double tap)
-static const float RUMBLE_SCRAPE_LEVEL = 0.20f;    // light rumble while a wall-scrape spark is active (per side)
-static const float RUMBLE_TERRAIN_RUFF = 0.45f;    // harder steady rumble on a Ruff (rough) surface, both motors
-static const float RUMBLE_TERRAIN_SLOW = 0.20f;    // lighter steady rumble on a Slow surface, both motors
-static const float RUMBLE_TERRAIN_MIN_SPEED = 20.0f;// speed floor before the terrain rumble kicks in (game gates on _DAT_004ac3ac; tune in-game)
-static const float RUMBLE_FLAMEJET_LEVEL = 0.55f;  // right-side rumble while Sebulba's flame plume is active
-static const float RUMBLE_FLAMEJET_WINDOW_S = 5.0f;// flamejet rumble length (matches the extended flame plume)
-static const float RUMBLE_QUAKE_SOFT = 0.30f;      // light earthquake rumble (trigger 105), both motors
-static const float RUMBLE_QUAKE_HARD = 0.60f;      // strong earthquake rumble (triggers 213/306), both motors
-static const float RUMBLE_QUAKE_DURATION_S = 3.5f; // earthquake rumble length from the one-shot trigger (matches the camera shake)
-static const float RUMBLE_BINDER_PULSE = 0.30f;    // subtle one-shot pulse when the engine binder lights during the pre-race sweep
-static const float RUMBLE_BINDER_DECAY_S = 0.25f;  // binder pulse length
-static const float RUMBLE_LEFT_GAIN = 1.5f;        // boost the low-frequency (left) motor so it feels balanced with the right
-static const float UNPAUSE_MUTE_S = 0.25f;         // silence just after unpausing (kills the quit->menu blip)
+static const float RUMBLE_BOOST_SUSTAIN = 0.40f;// steady rumble while boost is held
+static const float RUMBLE_REPAIR_PULSE =
+    1.0f;// repair-engage pulse strength (delivered as a double tap)
+static const float RUMBLE_SCRAPE_LEVEL =
+    0.20f;// light rumble while a wall-scrape spark is active (per side)
+static const float RUMBLE_TERRAIN_RUFF =
+    0.45f;// harder steady rumble on a Ruff (rough) surface, both motors
+static const float RUMBLE_TERRAIN_SLOW =
+    0.20f;// lighter steady rumble on a Slow surface, both motors
+static const float RUMBLE_TERRAIN_MIN_SPEED =
+    20.0f;// speed floor before the terrain rumble kicks in (game gates on _DAT_004ac3ac; tune in-game)
+static const float RUMBLE_FLAMEJET_LEVEL =
+    0.55f;// right-side rumble while Sebulba's flame plume is active
+static const float RUMBLE_FLAMEJET_WINDOW_S =
+    5.0f;// flamejet rumble length (matches the extended flame plume)
+static const float RUMBLE_QUAKE_SOFT = 0.30f;// light earthquake rumble (trigger 105), both motors
+static const float RUMBLE_QUAKE_HARD =
+    0.60f;// strong earthquake rumble (triggers 213/306), both motors
+static const float RUMBLE_QUAKE_DURATION_S =
+    3.5f;// earthquake rumble length from the one-shot trigger (matches the camera shake)
+static const float RUMBLE_BINDER_PULSE =
+    0.30f;// subtle one-shot pulse when the engine binder lights during the pre-race sweep
+static const float RUMBLE_BINDER_DECAY_S = 0.25f;// binder pulse length
+static const float RUMBLE_LEFT_GAIN =
+    1.5f;// boost the low-frequency (left) motor so it feels balanced with the right
+static const float UNPAUSE_MUTE_S =
+    0.25f;// silence just after unpausing (kills the quit->menu blip)
 
-static bool g_prevDead = false;      // rising-edge detect for the death jolt
-static bool g_prevBoost = false;     // rising-edge detect for the boost kick
-static bool g_prevRepairing = false; // rising-edge detect for the repair pulse
-static bool g_prevPaused = false;    // unpause-transition detect for the mute
-static bool g_repairArmed = false;   // repair double-tap in progress
+static bool g_prevDead = false;        // rising-edge detect for the death jolt
+static bool g_prevBoost = false;       // rising-edge detect for the boost kick
+static bool g_prevRepairing = false;   // rising-edge detect for the repair pulse
+static bool g_prevPaused = false;      // unpause-transition detect for the mute
+static bool g_repairArmed = false;     // repair double-tap in progress
 static bool g_prevBinderHidden = false;// rising-edge detect for the engine-binder ignition
 static float g_binderPulse = 0.0f;
 static float g_deathBurst = 0.0f;
 static float g_boostBurst = 0.0f;
-static float g_repairPulseT = 0.0f;  // seconds since the repair double-tap armed
+static float g_repairPulseT = 0.0f;// seconds since the repair double-tap armed
 static float g_unpauseMute = 0.0f;
-static volatile uint32_t g_scrapeFlags = 0;// scrape-spark bits captured by the UpdateScrapeSparks hook
-static volatile bool g_boostActive = false;// afterburner lit (boost flag / flags1 0x2000), captured by that hook
+static volatile uint32_t g_scrapeFlags =
+    0;// scrape-spark bits captured by the UpdateScrapeSparks hook
+static volatile bool g_boostActive =
+    false;// afterburner lit (boost flag / flags1 0x2000), captured by that hook
 // The trigger is one-shot but the shake plays for seconds, so arm a fixed timer at the id's level.
 static volatile float g_quakeTimer = 0.0f;// seconds of earthquake rumble remaining
 static volatile float g_quakeLevel = 0.0f;// its intensity (soft vs strong, by trigger id)
-static bool g_prevFlame = false;     // flame plume active last frame (unk31c), for the rising edge
-static float g_flamejetTimer = 0.0f; // remaining flamejet rumble window
+static bool g_prevFlame = false;    // flame plume active last frame (unk31c), for the rising edge
+static float g_flamejetTimer = 0.0f;// remaining flamejet rumble window
 static uint32_t g_lastTickMs = 0;
 
 static float clamp01(float v) {
@@ -398,11 +417,13 @@ void swrControl_RumbleUpdate(void) {
     if (dt > 0.1f)
         dt = 0.1f;
 
-    const swrObjJdge *jdge = (const swrObjJdge *) ((swrEvent_GetItemFn) swrEvent_GetItem_ADDR)(JDGE_EVENT, 0);
+    const swrObjJdge *jdge =
+        (const swrObjJdge *) ((swrEvent_GetItemFn) swrEvent_GetItem_ADDR)(JDGE_EVENT, 0);
     const bool inRace = jdge != nullptr;
     // currentPlayer_Test is never cleared. From swrObjJdge_Clear on, the pods are freed (and the next
     // track's load reuses their memory) while the judge lives on in TEARDOWN, so don't touch it.
-    const bool tearingDown = inRace && (jdge->flag & swrObjJdge_STATE_MASK) == swrObjJdge_STATE_TEARDOWN;
+    const bool tearingDown =
+        inRace && (jdge->flag & swrObjJdge_STATE_MASK) == swrObjJdge_STATE_TEARDOWN;
     swrRace *player = tearingDown ? nullptr : currentPlayer_Test;
     const bool paused = pauseState != 0;
 
@@ -516,8 +537,8 @@ void swrControl_RumbleUpdate(void) {
         if ((player->flags1 & swrObjTest_FLAG1_AIRBORNE) == 0 && player->terrainModel != nullptr &&
             player->speedValue > RUMBLE_TERRAIN_MIN_SPEED) {
             swrModel_Behavior *behavior =
-                    ((swrModel_MeshGetBehaviorFn) swrModel_MeshGetBehavior_ADDR)(
-                            (swrModel_Mesh *) player->terrainModel);
+                ((swrModel_MeshGetBehaviorFn) swrModel_MeshGetBehavior_ADDR)(
+                    (swrModel_Mesh *) player->terrainModel);
             if (behavior != nullptr) {
                 float terrain = 0.0f;
                 if ((behavior->vehicle_reaction & swrVehicleReaction_Ruff) != 0)
@@ -640,4 +661,4 @@ void __cdecl swrControl_RumbleOnTrigger(int trigObj, int racer, char flags) {
     }
 }
 
-#endif // ENABLE_XINPUT_RUMBLE
+#endif// ENABLE_XINPUT_RUMBLE

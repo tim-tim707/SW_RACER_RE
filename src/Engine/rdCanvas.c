@@ -9,8 +9,7 @@
 rdCanvas* rdCanvas_New(uint32_t bIdk, tVBuffer* vbuf, uint32_t x, uint32_t y, uint32_t width, uint32_t height)
 {
     rdCanvas* canvas = (*rdroid_hostServices_ptr->alloc)(sizeof(rdCanvas));
-    if (canvas == NULL)
-    {
+    if (canvas == NULL) {
         return NULL;
     }
 
@@ -23,15 +22,12 @@ int rdCanvas_NewEntry(rdCanvas* canvas, uint32_t bIdk, tVBuffer* vbuf, uint32_t 
 {
     canvas->bIdk = bIdk;
     canvas->vbuffer = vbuf;
-    if ((bIdk & 1) == 0)
-    {
+    if ((bIdk & 1) == 0) {
         canvas->xStart = 0;
         canvas->yStart = 0;
         canvas->widthMinusOne = (vbuf->rasterInfo).width + -1;
         canvas->heightMinusOne = (vbuf->rasterInfo).height + -1;
-    }
-    else
-    {
+    } else {
         canvas->xStart = x;
         canvas->yStart = y;
         canvas->widthMinusOne = width;
@@ -46,8 +42,7 @@ int rdCanvas_NewEntry(rdCanvas* canvas, uint32_t bIdk, tVBuffer* vbuf, uint32_t 
 // 0x00490b50
 void rdCanvas_Free(rdCanvas* canvas)
 {
-    if (canvas != NULL)
-    {
+    if (canvas != NULL) {
         swr_noop2();
         rdroid_hostServices_ptr->free(canvas);
     }

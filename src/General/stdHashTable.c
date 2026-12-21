@@ -55,10 +55,8 @@ int stdHashTable_GetPrime(int x)
 
     i = 0;
     piVar1 = stdMath_Primes;
-    do
-    {
-        if (x < *piVar1)
-        {
+    do {
+        if (x < *piVar1) {
             res = stdMath_Primes[i];
             break;
         }
@@ -66,8 +64,7 @@ int stdHashTable_GetPrime(int x)
         i = i + 1;
         res = x;
     } while ((int)piVar1 < 0x4aef30);
-    if (1999 < x)
-    {
+    if (1999 < x) {
         res = stdHashTable_nextPrime(x);
     }
     return res;
@@ -79,8 +76,7 @@ int stdHashTable_nextPrime(int x)
     int isPrime;
 
     isPrime = stdHashTable_isPrime(x);
-    while (isPrime == 0)
-    {
+    while (isPrime == 0) {
         x = x + 1;
         isPrime = stdHashTable_isPrime(x);
     }
@@ -93,14 +89,11 @@ int stdHashTable_isPrime(int x)
     int i;
 
     i = 2;
-    if (x + -1 < 3)
-    {
+    if (x + -1 < 3) {
         return 1;
     }
-    do
-    {
-        if (x % i == 0)
-        {
+    do {
+        if (x % i == 0) {
             return 0;
         }
         i = i + 1;
@@ -115,8 +108,7 @@ tLinkListNode* stdHashTable_GetTailNode(tLinkListNode* pCur)
     tLinkListNode* ptVar2;
 
     ptVar2 = pCur->next;
-    while (ptVar1 = ptVar2, ptVar1 != NULL)
-    {
+    while (ptVar1 = ptVar2, ptVar1 != NULL) {
         pCur = ptVar1;
         ptVar2 = ptVar1->next;
     }
@@ -130,8 +122,7 @@ void stdHashTable_FreeListNodes(tLinkListNode* pNode)
     tLinkListNode* next_next;
 
     next = pNode->next;
-    while (next != NULL)
-    {
+    while (next != NULL) {
         next_next = next->next;
         (*stdPlatform_hostServices_ptr->free)(next);
         next = next_next;
@@ -146,11 +137,9 @@ int stdHashTable_Free(tHashTable* pTable)
     int result;
 
     result = 0;
-    if (0 < pTable->numNodes)
-    {
+    if (0 < pTable->numNodes) {
         iVar1 = 0;
-        do
-        {
+        do {
             stdHashTable_FreeListNodes((tLinkListNode*)((int)&pTable->paNodes->prev + iVar1));
             result = result + 1;
             iVar1 = iVar1 + 0x10;
@@ -170,14 +159,12 @@ int stdHashTable_Add(tHashTable* pTable, char* pName, void* pData)
     tLinkListNode* pNodeToAdd;
 
     pvVar1 = stdHashTable_Find(pTable, pName);
-    if (pvVar1 != NULL)
-    {
+    if (pvVar1 != NULL) {
         return 0;
     }
     uVar2 = (*pTable->hashFunc)(pName, pTable->numNodes);
     ptVar3 = stdHashTable_GetTailNode(pTable->paNodes + uVar2);
-    if (ptVar3->name == NULL)
-    {
+    if (ptVar3->name == NULL) {
         ptVar3 = pTable->paNodes + uVar2;
         ptVar3->prev = NULL;
         ptVar3->next = NULL;
@@ -188,8 +175,7 @@ int stdHashTable_Add(tHashTable* pTable, char* pName, void* pData)
         return 1;
     }
     pNodeToAdd = (tLinkListNode*)(*stdPlatform_hostServices_ptr->alloc)(0x10);
-    if (pNodeToAdd == NULL)
-    {
+    if (pNodeToAdd == NULL) {
         return 0;
     }
     pNodeToAdd->prev = NULL;
@@ -245,17 +231,14 @@ int stdHashTable_Remove(tHashTable* pTable, char* pName)
     tLinkListNode* ptVar3;
 
     ptVar2 = stdHashTable_FindNode(pTable, pName, (int*)&pName);
-    if (ptVar2 == NULL)
-    {
+    if (ptVar2 == NULL) {
         return 0;
     }
     ptVar1 = ptVar2->next;
     stdLinkList_RemoveNode(ptVar2);
     ptVar3 = pTable->paNodes + (int)pName;
-    if (ptVar3 == ptVar2)
-    {
-        if (ptVar1 == NULL)
-        {
+    if (ptVar3 == ptVar2) {
+        if (ptVar1 == NULL) {
             ptVar3->prev = NULL;
             ptVar3->next = NULL;
             ptVar3->name = NULL;
@@ -267,8 +250,7 @@ int stdHashTable_Remove(tHashTable* pTable, char* pName)
         ptVar3->name = ptVar1->name;
         ptVar3->data = ptVar1->data;
         ptVar2 = pTable->paNodes[(int)pName].next;
-        if (ptVar2 != NULL)
-        {
+        if (ptVar2 != NULL) {
             ptVar2->prev = pTable->paNodes + (int)pName;
         }
         (*stdPlatform_hostServices_ptr->free)(ptVar1);

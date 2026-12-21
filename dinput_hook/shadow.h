@@ -93,7 +93,7 @@ struct ShadowMismatch {
     bool live;
     bool unreliable;
     const char *known;// a known retail quirk's explanation, or null for a real mismatch
-    char what[160];// first differing bytes, or the return-value difference
+    char what[160];   // first differing bytes, or the return-value difference
 };
 
 void shadow_get_status(ShadowStatus *st);

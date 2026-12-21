@@ -65,8 +65,7 @@ void rdVector_Copy3(rdVector3* v1, const rdVector3* v2)
 // 0x0042f7f0
 int rdVector_AreSame3(rdVector3* v1, rdVector3* v2)
 {
-    if (((v1->x == v2->x) && (v1->y == v2->y)) && (v1->z == v2->z))
-    {
+    if (((v1->x == v2->x) && (v1->y == v2->y)) && (v1->z == v2->z)) {
         return 1;
     }
     return 0;
@@ -208,8 +207,7 @@ float rdVector_Normalize3Acc_2(rdVector3* v1)
     // Unlike rdVector_Normalize3Acc: inline FSQRT, only an exactly-zero length is skipped,
     // and the components are scaled by the register-width reciprocal rather than divided.
     len = stdMath_Sqrt(((long double)v1->y * v1->y + (long double)v1->z * v1->z) + (long double)v1->x * v1->x);
-    if (len != 0.0f)
-    {
+    if (len != 0.0f) {
         inv_len = 1.0f / (long double)len;
         v1->x = inv_len * v1->x;
         v1->y = v1->y * inv_len;

@@ -54,11 +54,9 @@ int swrAssetBuffer_GetNewIndex(unsigned int offset)
     unsigned int* puVar1;
 
     i = assetBufferIndex + -1;
-    if (0 < i)
-    {
+    if (0 < i) {
         puVar1 = ((unsigned int*)&assetBuffer) + i;
-        do
-        {
+        do {
             if (*puVar1 <= offset)
                 break;
             i = i + -1;

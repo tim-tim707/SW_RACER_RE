@@ -41,7 +41,8 @@ void lockstep_vanilla_filter(void);
 
 // Forward hook on swrObjHang_StartRace (0x0045b290): pins the RNG the AI roster is rolled from.
 struct swrObjHang;
-void __cdecl swrObjHang_StartRace_lockstep(struct swrObjHang *hang, int *rosterArg, int noBroadcast);
+void __cdecl swrObjHang_StartRace_lockstep(struct swrObjHang *hang, int *rosterArg,
+                                           int noBroadcast);
 
 #ifdef __cplusplus
 }
@@ -52,8 +53,8 @@ void __cdecl swrObjHang_StartRace_lockstep(struct swrObjHang *hang, int *rosterA
 
 // Read-out and controls for the Verification window (Debug > Verification).
 struct LockstepStatus {
-    int mode;// 0 off, 1 record, 2 replay
-    bool armed;// record: waiting for the next race to start
+    int mode;   // 0 off, 1 record, 2 replay
+    bool armed; // record: waiting for the next race to start
     bool active;// inside a captured race
     bool finished;
     uint32_t frame;

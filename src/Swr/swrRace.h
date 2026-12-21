@@ -392,8 +392,7 @@ void swrRace_ComputeTiltAngles(rdVector3* fwd, rdVector3* right, rdVector3* ref,
 void swrRace_ResetGravityDown(swrRace* player);
 // Builds a surface-aligned basis from the pod forward + surface normal and accumulates the heading/tilt
 // correction into pRDot (turn input). The +-85 deg pitch clamp + the magnet (flags1 0x400) gating live here.
-void swrRace_AlignToSurface(swrRace* player, rdVector3* up, rdVector3* fwd_vB, rdVector3* vA_fallback,
-                            rdVector3* down_ref, float groundDist, float hoverHi, float hoverLo, rdVector3* pRDot);
+void swrRace_AlignToSurface(swrRace* player, rdVector3* up, rdVector3* fwd_vB, rdVector3* vA_fallback, rdVector3* down_ref, float groundDist, float hoverHi, float hoverLo, rdVector3* pRDot);
 
 void swrRace_UpdateTurn2(swrRace* player, rdVector3* pos, rdVector3* turnInput);
 

@@ -179,7 +179,8 @@ static GLuint g_reflective_texture_handle = 0;
 // across frames and needs no invalidation here.
 static bool g_mesh_gl_state_valid = false;
 static uint32_t g_last_render_mode = 0;
-static int g_last_render_mode_flags = -1;// set_render_mode also reads g_pod_shadow_depth/g_weather_terrain_depth
+static int g_last_render_mode_flags =
+    -1;// set_render_mode also reads g_pod_shadow_depth/g_weather_terrain_depth
 static GLuint g_last_program = 0;
 static GLuint g_last_texture = 0;
 static GLuint g_last_vao = 0;
@@ -818,15 +819,15 @@ void debug_render_mesh(const swrModel_Mesh *mesh, int light_index, int num_enabl
         const swrModel_Material *material = mesh->mesh_material->material;
         const uint32_t mode = material->render_mode_1 | material->render_mode_2;
         const RenderMode &rm = (const RenderMode &) mode;
-        if (!rm.z_update && rm.z_compare &&
-            render_mode_is_alpha_blend(mode)) {
+        if (!rm.z_update && rm.z_compare && render_mode_is_alpha_blend(mode)) {
             const std::vector<Vertex> *parsed = parse_mesh_without_drawing(mesh, model_matrix);
             int preparsed_first = -1;
             int preparsed_count = 0;
             if (parsed) {
                 preparsed_first = (int) g_deferred_vertices.size();
                 preparsed_count = (int) parsed->size();
-                g_deferred_vertices.insert(g_deferred_vertices.end(), parsed->begin(), parsed->end());
+                g_deferred_vertices.insert(g_deferred_vertices.end(), parsed->begin(),
+                                           parsed->end());
             }
             const float cx = (mesh->aabb[0] + mesh->aabb[3]) * 0.5f;
             const float cy = (mesh->aabb[1] + mesh->aabb[4]) * 0.5f;
@@ -834,10 +835,10 @@ void debug_render_mesh(const swrModel_Mesh *mesh, int light_index, int num_enabl
             rdMatrix44 mv;
             rdMatrix_Multiply44(&mv, &model_matrix, &view_matrix);
             const float view_z = cx * mv.vA.z + cy * mv.vB.z + cz * mv.vC.z + mv.vD.z;
-            g_deferred_translucent.push_back(
-                {mesh, light_index, num_enabled_lights, mirrored, proj_matrix, view_matrix,
-                 model_matrix, model_id, g_weather_terrain_depth, -view_z, preparsed_first,
-                 preparsed_count});
+            g_deferred_translucent.push_back({mesh, light_index, num_enabled_lights, mirrored,
+                                              proj_matrix, view_matrix, model_matrix, model_id,
+                                              g_weather_terrain_depth, -view_z, preparsed_first,
+                                              preparsed_count});
             return;
         }
     }
@@ -943,8 +944,7 @@ void debug_render_mesh(const swrModel_Mesh *mesh, int light_index, int num_enabl
     // texture-object state the UI path may have flipped on a shared texture between traversals,
     // so they're shadowed per handle and the shadow is cleared on invalidation.
     TexParamShadow &tex_params = g_tex_param_shadow[current_texture_handle];
-    const GLint mag_filter =
-        imgui_state.tex_mag_filter == TEX_MAG_POINT ? GL_NEAREST : GL_LINEAR;
+    const GLint mag_filter = imgui_state.tex_mag_filter == TEX_MAG_POINT ? GL_NEAREST : GL_LINEAR;
     if (tex_params.mag_filter != mag_filter) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, mag_filter);
         tex_params.mag_filter = mag_filter;
@@ -1345,12 +1345,11 @@ void debug_render_node(const swrViewport &current_vp, const swrModel_Node *node,
         // instead of stamping the single global currentPlayer_Test. This is the fix for the "pile of
         // pods riding the player". Null in the hangar / for part-LOD AI -> legacy node-path draw.
         swrRace *pod_owner = find_entity_for_node(node);
-        const bool replaced =
-            pod_owner != nullptr
-                ? try_replace_pod_entity(node_model_id.value(), pod_owner, proj_mat, view_mat,
-                                         envInfos, false)
-                : try_replace_pod(node_model_id.value(), proj_mat, view_mat, model_mat, envInfos,
-                                  false);
+        const bool replaced = pod_owner != nullptr
+                                  ? try_replace_pod_entity(node_model_id.value(), pod_owner,
+                                                           proj_mat, view_mat, envInfos, false)
+                                  : try_replace_pod(node_model_id.value(), proj_mat, view_mat,
+                                                    model_mat, envInfos, false);
         if (replaced && !imgui_state.show_original_and_replacements) {
             return;
         }
@@ -1784,8 +1783,8 @@ void swrViewport_Render_Hook(int x) {
     // sets rdCache_currentZNear = frustum->zNear), and it is effectively constant. The live draw
     // distance is only tracked on the viewport; the static rdCamera frustum zFar (15 at init) is
     // never updated to it, so far must be read from vp, not the frustum.
-    float projC = -1.0f;      // vC.z (infinite far)
-    float projD = -2.0f * n;  // vD.z
+    float projC = -1.0f;    // vC.z (infinite far)
+    float projD = -2.0f * n;// vD.z
     if (imgui_state.console_far_clip) {
         const float far_dist = vp.far_clipping * imgui_state.console_far_scale;
         if (far_dist > n) {// guard against an unset/degenerate viewport far clip (menus etc.)
@@ -1932,10 +1931,10 @@ void swrViewport_Render_Hook(int x) {
         glBindFramebuffer(GL_READ_FRAMEBUFFER, g_scale_resolve_fbo);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_present_fbo);
         // Depth can only blit with GL_NEAREST; the overlays after this depth-test against it.
-        glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, width, height,
-                          GL_COLOR_BUFFER_BIT, GL_LINEAR);
-        glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, width, height,
-                          GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, width, height, GL_COLOR_BUFFER_BIT,
+                          GL_LINEAR);
+        glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, width, height, GL_DEPTH_BUFFER_BIT,
+                          GL_NEAREST);
         if (g_present_fbo != 0) {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, g_present_fbo);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
@@ -2293,10 +2292,10 @@ static void limit_framerate(int target_fps) {
         using create_timer_ex_t = HANDLE(WINAPI *)(LPSECURITY_ATTRIBUTES, LPCWSTR, DWORD, DWORD);
         auto create_timer_ex = reinterpret_cast<create_timer_ex_t>(
             GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "CreateWaitableTimerExW"));
-        return create_timer_ex ? create_timer_ex(nullptr, nullptr,
-                                                 CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
-                                                 TIMER_ALL_ACCESS)
-                               : nullptr;
+        return create_timer_ex
+                   ? create_timer_ex(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                     TIMER_ALL_ACCESS)
+                   : nullptr;
     }();
 
     const auto spin_margin = std::chrono::microseconds(500);
@@ -2497,8 +2496,8 @@ static void draw_letterbox_bars(float frac) {
     static GLuint program = 0, vao = 0, vbo = 0;
     if (!init) {
         init = true;
-        static const char *vs =
-            "#version 330 core\nlayout(location=0) in vec2 p;\nvoid main(){gl_Position=vec4(p,0.0,1.0);}\n";
+        static const char *vs = "#version 330 core\nlayout(location=0) in vec2 p;\nvoid "
+                                "main(){gl_Position=vec4(p,0.0,1.0);}\n";
         static const char *fs =
             "#version 330 core\nout vec4 c;\nvoid main(){c=vec4(0.0,0.0,0.0,1.0);}\n";
         std::optional<GLuint> prog = compileProgram(1, &vs, 1, &fs);
@@ -2521,8 +2520,8 @@ static void draw_letterbox_bars(float frac) {
     const float bh = 0.24f * frac;
     const float top0 = 1.0f - bh, bot1 = -1.0f + bh;
     const float verts[24] = {
-        -1.0f, top0,  1.0f, top0,  1.0f, 1.0f,  -1.0f, top0,  1.0f, 1.0f,  -1.0f, 1.0f, // top bar
-        -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, bot1,  -1.0f, -1.0f, 1.0f, bot1,  -1.0f, bot1, // bottom bar
+        -1.0f, top0,  1.0f, top0,  1.0f, 1.0f, -1.0f, top0,  1.0f, 1.0f, -1.0f, 1.0f,// top bar
+        -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, bot1, -1.0f, -1.0f, 1.0f, bot1, -1.0f, bot1,// bottom bar
     };
 
     // Save the little state we touch so the following HUD-text draw is unaffected.
@@ -2578,9 +2577,9 @@ static void draw_deferred_sprite_pass2(void) {
 
 // swrSprite_Draw clamps the quad to spriteViewportMin/Max but takes the UV span from the clamped
 // size, so edge sprites crop from the wrong side. GL clips on its own: widen a full-screen viewport.
-typedef void(__cdecl *swrSprite_Draw_t)(int *, swrSpriteTexture *, RdMaterial **, float, float, float,
-                                        float, int, int, int, int, int, int, int, short, float, float,
-                                        int);
+typedef void(__cdecl *swrSprite_Draw_t)(int *, swrSpriteTexture *, RdMaterial **, float, float,
+                                        float, float, int, int, int, int, int, int, int, short,
+                                        float, float, int);
 static void __cdecl swrSprite_Draw_delta(int *arg0, swrSpriteTexture *tex, RdMaterial **page,
                                          float x0, float y0, float x1, float y1, int p8, int p9,
                                          int p10, int p11, int p12, int p13, int p14, short p15,
@@ -2688,7 +2687,8 @@ extern "C" void init_renderer_hooks() {
                   (uint8_t *) swrUI_ProcessMouse_delta);
     hook_function("swrUI_UpdatePlayerMenuInput", (uint32_t) swrUI_UpdatePlayerMenuInput_ADDR,
                   (uint8_t *) swrUI_UpdatePlayerMenuInput_delta);
-    hook_function("swrRace_UpdateInRaceInputBitsets", (uint32_t) swrRace_UpdateInRaceInputBitsets_ADDR,
+    hook_function("swrRace_UpdateInRaceInputBitsets",
+                  (uint32_t) swrRace_UpdateInRaceInputBitsets_ADDR,
                   (uint8_t *) swrRace_UpdateInRaceInputBitsets_delta);
     hook_function("swrObjHang_UpdateTauntScene", (uint32_t) swrObjHang_UpdateTauntScene_ADDR,
                   (uint8_t *) swrObjHang_UpdateTauntScene_delta);
@@ -3121,7 +3121,8 @@ extern "C" void init_renderer_hooks() {
     // swrPlayerHUD_RenderDistanceText (hooked by address; not reimplemented) reuses the game's own
     // projection/occlusion/fade and only redirects the text it draws -- via swrText_CreateTextEntry2
     // -- to the racer's name. Single-player is untouched (redirect only when swrMultiplayer_enabled).
-    hook_function("swrPlayerHUD_RenderDistanceText", (uint32_t) swrPlayerHUD_RenderDistanceText_ADDR,
+    hook_function("swrPlayerHUD_RenderDistanceText",
+                  (uint32_t) swrPlayerHUD_RenderDistanceText_ADDR,
                   (uint8_t *) swrPlayerHUD_RenderDistanceText_delta);
     // swrText_CreateTextEntry2 is reimplemented (already registered in hook_generated.c), so a plain
     // hook_replace overrides it -- same as the other reimplemented-function deltas above.
@@ -3133,8 +3134,7 @@ extern "C" void init_renderer_hooks() {
 
     // Record each pod's cable-curve state per frame so the GL walk can bend the cables
     // (the game's cable deformer only touches the rd3d mesh the replacement doesn't use).
-    hook_function("swrRace_PoddAnimateVariousThings",
-                  (uint32_t) swrRace_PoddAnimateVariousThings,
+    hook_function("swrRace_PoddAnimateVariousThings", (uint32_t) swrRace_PoddAnimateVariousThings,
                   (uint8_t *) swrRace_PoddAnimateVariousThings_ADDR);
     hook_replace(swrRace_PoddAnimateVariousThings, swrRace_PoddAnimateVariousThings_delta);
 
@@ -3161,10 +3161,10 @@ extern "C" void init_renderer_hooks() {
     // trail + splash sound, draining the fixed 16-slot Toss pool and hammering the shared splash
     // voice so the player's trail/sound restarts. Reserve pool headroom + silence the sound for
     // non-local pods. Both originals are dormant (reverse-hooked); hooked by address.
-    hook_function("swrRace_SpawnGroundDustKick",
-                  (uint32_t) swrRace_SpawnGroundDustKick_ADDR,
+    hook_function("swrRace_SpawnGroundDustKick", (uint32_t) swrRace_SpawnGroundDustKick_ADDR,
                   (uint8_t *) swrRace_SpawnGroundDustKick_delta);
-    hook_function("swrSound_Play2D", (uint32_t) swrSound_Play2D_ADDR, (uint8_t *) swrSound_Play2D_delta);
+    hook_function("swrSound_Play2D", (uint32_t) swrSound_Play2D_ADDR,
+                  (uint8_t *) swrSound_Play2D_delta);
     // Enlarge the dust-kick Toss pool so full-LOD AI dust doesn't starve the player's trail.
     hook_function("swrObjToss_AddDustKickModelsToScene",
                   (uint32_t) swrObjToss_AddDustKickModelsToScene_ADDR,
@@ -3238,11 +3238,13 @@ extern "C" void init_renderer_hooks() {
 
     // Cinematic letterbox ("Game" panel): draw black bars over the pre-race binder cinematic + the
     // victory lap, injected at the HUD text flush so the lap/total-time text renders on top.
-    hook_function("swrText_DrawEntries1", (uint32_t) swrText_DrawEntries1, (uint8_t *) swrText_DrawEntries1_ADDR);
+    hook_function("swrText_DrawEntries1", (uint32_t) swrText_DrawEntries1,
+                  (uint8_t *) swrText_DrawEntries1_ADDR);
     hook_replace(swrText_DrawEntries1, swrText_DrawEntries1_delta);
     hook_function("swrSprite_DrawSprites", (uint32_t) swrSprite_DrawSprites_ADDR,
                   (uint8_t *) swrSprite_DrawSprites_delta);
-    hook_function("swrSprite_Draw", (uint32_t) swrSprite_Draw_ADDR, (uint8_t *) swrSprite_Draw_delta);
+    hook_function("swrSprite_Draw", (uint32_t) swrSprite_Draw_ADDR,
+                  (uint8_t *) swrSprite_Draw_delta);
     hook_function("swrPlayerHUD_SampleOcclusion", (uint32_t) swrPlayerHUD_SampleOcclusion_ADDR,
                   (uint8_t *) swrPlayerHUD_SampleOcclusion_delta);
 
@@ -3266,7 +3268,8 @@ extern "C" void init_renderer_hooks() {
                   (uint8_t *) swrObjHang_CourseInfoMenu_delta);
     hook_function("swrObjHang_MainMenu", (uint32_t) swrObjHang_MainMenu_ADDR,
                   (uint8_t *) swrObjHang_MainMenu_delta);
-    hook_function("swrObjHang_DrawTracks", (uint32_t) swrObjHang_DrawTracks_ADDR, (uint8_t *) swrObjHang_DrawTracks_delta);
+    hook_function("swrObjHang_DrawTracks", (uint32_t) swrObjHang_DrawTracks_ADDR,
+                  (uint8_t *) swrObjHang_DrawTracks_delta);
 
     // swrModel_LoadFromId is already hooked for model replacement
     hook_function("swrSpline_LoadSplineById", (uint32_t) swrSpline_LoadSplineById,

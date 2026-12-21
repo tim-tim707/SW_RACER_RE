@@ -100,8 +100,7 @@ void stdControl_Shutdown(void)
 // 0x00485570
 int stdControl_Open(void)
 {
-    if (stdControl_g_bStartup == 0)
-    {
+    if (stdControl_g_bStartup == 0) {
         return 1;
     }
     stdControl_g_bOpen = 1;
@@ -112,8 +111,7 @@ int stdControl_Open(void)
 // 0x004855a0
 void stdControl_Close(void)
 {
-    if (stdControl_g_bOpen != 0)
-    {
+    if (stdControl_g_bOpen != 0) {
         stdControl_SetActivation(0);
         stdControl_g_bOpen = 0;
     }
@@ -242,8 +240,7 @@ int stdControl_ReadKey(unsigned int keyNum, int* pNumPressed)
 {
     if (keyNum < 0)
         return 0;
-    if (!stdControl_bControlsActive)
-    {
+    if (!stdControl_bControlsActive) {
         if (pNumPressed)
             *pNumPressed = 0;
         return 0;

@@ -56,8 +56,7 @@ void swrLoader_DecompressLZSS(char* compressed, char* decompressed)
 // 0x0042d600
 FILE** swrLoader_TypeToFile(swrLoader_TYPE type)
 {
-    switch (type)
-    {
+    switch (type) {
     case swrLoader_TYPE_MODEL_BLOCK:
         return &swrLoader_model_file;
     case swrLoader_TYPE_SPRITE_BLOCK:
@@ -88,8 +87,7 @@ void swrLoader_OpenBlock(swrLoader_TYPE type)
     char* filename;
 
     // the paths are read through pointer slots, not as literals
-    switch (type)
-    {
+    switch (type) {
     case swrLoader_TYPE_MODEL_BLOCK:
         filename = swrLoader_model_path;
         break;
@@ -108,14 +106,11 @@ void swrLoader_OpenBlock(swrLoader_TYPE type)
         break;
     }
     file = swrLoader_TypeToFile(type);
-    if (*file == NULL)
-    {
+    if (*file == NULL) {
         opened_file = fopen(filename, "rb");
         *file = opened_file;
-        if (opened_file == NULL)
-        {
-            do
-            {
+        if (opened_file == NULL) {
+            do {
             } while (true);
         }
     }

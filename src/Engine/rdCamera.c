@@ -38,14 +38,10 @@ int rdCamera_NewEntry(rdCamera* camera, float fov, float a3, float zNear, float 
 
     clipFrustum = (rdClipFrustum*)(*rdroid_hostServices_ptr->alloc)(100);
     camera->pClipFrustum = clipFrustum;
-    if (clipFrustum != NULL)
-    {
-        if (fov < 5.0)
-        {
+    if (clipFrustum != NULL) {
+        if (fov < 5.0) {
             fov = 5.0;
-        }
-        else if (179.0 < fov)
-        {
+        } else if (179.0 < fov) {
             fov = 179.0;
         }
         camera->fov = fov;
@@ -73,8 +69,7 @@ int rdCamera_NewEntry(rdCamera* camera, float fov, float a3, float zNear, float 
 // 0x0048fc10
 void rdCamera_Free(rdCamera* camera)
 {
-    if (camera != NULL)
-    {
+    if (camera != NULL) {
         rdCamera_FreeEntry(camera);
         rdroid_hostServices_ptr->free(camera);
     }
@@ -83,8 +78,7 @@ void rdCamera_Free(rdCamera* camera)
 // 0x0048fc30
 void rdCamera_FreeEntry(rdCamera* camera)
 {
-    if (camera->pClipFrustum)
-    {
+    if (camera->pClipFrustum) {
         rdroid_hostServices_ptr->free(camera->pClipFrustum);
     }
 }
@@ -100,8 +94,7 @@ int rdCamera_SetCanvas(rdCamera* camera, rdCanvas* canvas)
 // 0x0048fc70
 int rdCamera_SetCurrent(rdCamera* camera)
 {
-    if (rdCamera_pCurCamera != camera)
-    {
+    if (rdCamera_pCurCamera != camera) {
         rdCamera_pCurCamera = camera;
     }
     return 1;
@@ -112,28 +105,19 @@ int rdCamera_SetProjectType(rdCamera* camera, rdCameraProjectType type)
 {
     camera->projectType = type;
 
-    if (type == rdCameraProjectType_Ortho)
-    {
-        if (camera->screenAspectRatio == 1.0)
-        {
+    if (type == rdCameraProjectType_Ortho) {
+        if (camera->screenAspectRatio == 1.0) {
             camera->fnProject = rdCamera_OrthoProjectSquare;
             camera->fnProjectLst = rdCamera_OrthoProjectSquareLst;
-        }
-        else
-        {
+        } else {
             camera->fnProject = rdCamera_OrthoProject;
             camera->fnProjectLst = rdCamera_OrthoProjectLst;
         }
-    }
-    else if (type == rdCameraProjectType_Perspective)
-    {
-        if (camera->screenAspectRatio == 1.0)
-        {
+    } else if (type == rdCameraProjectType_Perspective) {
+        if (camera->screenAspectRatio == 1.0) {
             camera->fnProject = rdCamera_PerspProjectSquare;
             camera->fnProjectLst = rdCamera_PerspProjectSquareLst;
-        }
-        else
-        {
+        } else {
             camera->fnProject = rdCamera_PerspProject;
             camera->fnProjectLst = rdCamera_PerspProjectLst;
         }
@@ -149,10 +133,8 @@ int rdCamera_SetProjectType(rdCamera* camera, rdCameraProjectType type)
 int rdCamera_UpdateProject(rdCamera* camera, float aspectRatio)
 {
     camera->screenAspectRatio = aspectRatio;
-    if (camera->projectType == rdCameraProjectType_Ortho)
-    {
-        if (aspectRatio == 1.0)
-        {
+    if (camera->projectType == rdCameraProjectType_Ortho) {
+        if (aspectRatio == 1.0) {
             camera->fnProject = rdCamera_OrthoProjectSquare;
             camera->fnProjectLst = rdCamera_OrthoProjectSquareLst;
             rdCamera_BuildFOV(camera);
@@ -160,11 +142,8 @@ int rdCamera_UpdateProject(rdCamera* camera, float aspectRatio)
         }
         camera->fnProject = rdCamera_OrthoProject;
         camera->fnProjectLst = rdCamera_OrthoProjectLst;
-    }
-    else if (camera->projectType == rdCameraProjectType_Perspective)
-    {
-        if (aspectRatio == 1.0)
-        {
+    } else if (camera->projectType == rdCameraProjectType_Perspective) {
+        if (aspectRatio == 1.0) {
             camera->fnProject = rdCamera_PerspProjectSquare;
             camera->fnProjectLst = rdCamera_PerspProjectSquareLst;
             rdCamera_BuildFOV(camera);
@@ -296,8 +275,7 @@ void rdCamera_OrthoProjectSquare(rdVector3* out, rdVector3* v)
 // 0x004901a0
 void rdCamera_OrthoProjectSquareLst(rdVector3* vertices_out, rdVector3* vertices_in, unsigned int num_vertices)
 {
-    for (unsigned int i = 0; i < num_vertices; i++)
-    {
+    for (unsigned int i = 0; i < num_vertices; i++) {
         rdCamera_OrthoProjectSquare(vertices_out, vertices_in);
         ++vertices_in;
         ++vertices_out;
@@ -315,8 +293,7 @@ void rdCamera_PerspProject(rdVector3* out, rdVector3* v)
 // 0x00490250
 void rdCamera_PerspProjectLst(rdVector3* vertices_out, rdVector3* vertices_in, unsigned int num_vertices)
 {
-    for (unsigned int i = 0; i < num_vertices; i++)
-    {
+    for (unsigned int i = 0; i < num_vertices; i++) {
         rdCamera_PerspProject(vertices_out, vertices_in);
         ++vertices_in;
         ++vertices_out;
@@ -372,18 +349,14 @@ void rdCamera_SetAttenuation(rdCamera* camera, float minVal, float maxVal)
     camera->attenuationMin = minVal;
     i = 0;
     camera->attenuationMax = maxVal;
-    if (camera->numLights != 0)
-    {
+    if (camera->numLights != 0) {
         lights = camera->lights;
-        do
-        {
+        do {
             light = *lights;
-            if (light->falloffMin == 0.0)
-            {
+            if (light->falloffMin == 0.0) {
                 light->falloffMin = camera->attenuationMin * 40.0;
             }
-            if (light->falloffMax == 0.0)
-            {
+            if (light->falloffMax == 0.0) {
                 light->falloffMax = camera->attenuationMax * 50.0;
             }
             i = i + 1;
@@ -409,13 +382,11 @@ int rdCamera_AddLight(rdCamera* camera, rdLight* light, rdVector3* lightPos)
     pos->x = lightPos->x;
     pos->y = lightPos->y;
     pos->z = lightPos->z;
-    if (light->falloffMin == 0.0)
-    {
+    if (light->falloffMin == 0.0) {
         intensity = rdLight_GetIntensity(&light->color);
         light->falloffMin = intensity / camera->attenuationMin;
     }
-    if (light->falloffMax == 0.0)
-    {
+    if (light->falloffMax == 0.0) {
         intensity = rdLight_GetIntensity(&light->color);
         light->falloffMax = intensity / camera->attenuationMax;
     }

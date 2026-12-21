@@ -374,31 +374,7 @@ static const struct
     short x;
     short y;
 } swrUI_devPhotoNames[] = {
-    { "~c~sMark H.H.", 0x2e, 0x8a },
-    { "~c~sJon", 0x55, 200 },
-    { "~c~sJustin", 0x77, 0x81 },
-    { "~c~sPaul T.", 0x8d, 0x59 },
-    { "~c~sEric", 0x91, 0xd8 },
-    { "~c~sBrett", 0xba, 0xbf },
-    { "~c~sPaul Z.", 200, 0x5f },
-    { "~c~sJacob", 0xdd, 0xcd },
-    { "~c~sLisa", 0xee, 0x68 },
-    { "~c~sSun-Inn", 0x10c, 0x91 },
-    { "~c~sArmando", 0x10f, 0x5d },
-    { "~c~sDuncan", 0x122, 0xd9 },
-    { "~c~sChristina", 0x135, 0x6b },
-    { "~c~sCamela", 0x15b, 199 },
-    { "~c~sMark B.", 0x167, 0x55 },
-    { "~c~sJapeth", 0x17c, 0xb2 },
-    { "~c~sDino", 0x18a, 0xcb },
-    { "~c~sLivia", 0x19c, 0x5d },
-    { "~c~sDarren", 0x1b9, 0x77 },
-    { "~c~sClint", 0x1c6, 0xc2 },
-    { "~c~sAmit", 0x1d2, 0x5c },
-    { "~c~sJim", 0x1fe, 0xb7 },
-    { "~c~sBrad", 0x207, 0x5a },
-    { "~c~sBill", 0x234, 0xd5 },
-    { "~c~sNathan", 0x23c, 0x55 },
+    { "~c~sMark H.H.", 0x2e, 0x8a }, { "~c~sJon", 0x55, 200 }, { "~c~sJustin", 0x77, 0x81 }, { "~c~sPaul T.", 0x8d, 0x59 }, { "~c~sEric", 0x91, 0xd8 }, { "~c~sBrett", 0xba, 0xbf }, { "~c~sPaul Z.", 200, 0x5f }, { "~c~sJacob", 0xdd, 0xcd }, { "~c~sLisa", 0xee, 0x68 }, { "~c~sSun-Inn", 0x10c, 0x91 }, { "~c~sArmando", 0x10f, 0x5d }, { "~c~sDuncan", 0x122, 0xd9 }, { "~c~sChristina", 0x135, 0x6b }, { "~c~sCamela", 0x15b, 199 }, { "~c~sMark B.", 0x167, 0x55 }, { "~c~sJapeth", 0x17c, 0xb2 }, { "~c~sDino", 0x18a, 0xcb }, { "~c~sLivia", 0x19c, 0x5d }, { "~c~sDarren", 0x1b9, 0x77 }, { "~c~sClint", 0x1c6, 0xc2 }, { "~c~sAmit", 0x1d2, 0x5c }, { "~c~sJim", 0x1fe, 0xb7 }, { "~c~sBrad", 0x207, 0x5a }, { "~c~sBill", 0x234, 0xd5 }, { "~c~sNathan", 0x23c, 0x55 },
 };
 
 // 0x00411950
@@ -1507,8 +1483,7 @@ int swrUI_RunCallbacksScreenText(swrUI_unk* ui, char* screenText, int bool_unk)
 // 0x00414ba0
 char* swrUI_GetAllocatedString(swrUI_unk* ui, char* str_out, int len)
 {
-    if ((str_out != NULL) && (ui->str_allocated != NULL))
-    {
+    if ((str_out != NULL) && (ui->str_allocated != NULL)) {
         strncpy(str_out, ui->str_allocated, len - 1);
         str_out[len + -1] = '\0';
         return str_out;
@@ -1664,10 +1639,8 @@ swrUI_unk* swrUI_GetLastSibling(swrUI_unk* element)
 // 0x00414e30
 void swrUI_SetSelected(swrUI_unk* ui, int bSelected)
 {
-    if (ui != NULL)
-    {
-        if (bSelected != 0)
-        {
+    if (ui != NULL) {
+        if (bSelected != 0) {
             ui->flags = ui->flags | swrUI_SELECTED;
             return;
         }
@@ -1922,14 +1895,11 @@ int swrUI_RunCallbacks(swrUI_unk* ui, int forward1, int forward2, int forward3)
 {
     int res;
 
-    if (ui != NULL)
-    {
-        if ((ui->fun2 != NULL) && (res = (ui->fun2)(ui, forward1, (void*)forward2, (swrUI_unk*)forward3), res != 0))
-        {
+    if (ui != NULL) {
+        if ((ui->fun2 != NULL) && (res = (ui->fun2)(ui, forward1, (void*)forward2, (swrUI_unk*)forward3), res != 0)) {
             return res;
         }
-        if (ui->fun != NULL)
-        {
+        if (ui->fun != NULL) {
             res = (ui->fun)(ui, forward1, (void*)forward2, forward3);
             return res;
         }
@@ -2046,8 +2016,7 @@ int swrUI_ExchangeSlotValue2_Maybe(swrUI_unk* ui, int value)
 // 0x00415810
 void swrUI_SetBBox(swrUI_unk* ui, int x, int y, int x2, int y2)
 {
-    if (ui != NULL)
-    {
+    if (ui != NULL) {
         (ui->bbox).x = x;
         (ui->bbox).y = y;
         (ui->bbox).x2 = x2;
@@ -2430,21 +2399,18 @@ void swrUI_Enqueue(swrUI_unk* ui1, swrUI_unk* toEnqueue)
     swrUI_unk* psVar1;
     swrUI_unk* next;
 
-    if (ui1 == NULL)
-    {
+    if (ui1 == NULL) {
         ui1 = swrUI_unk_ptr;
     }
     toEnqueue->prev2 = NULL;
     toEnqueue->next2 = NULL;
     toEnqueue->prev = ui1;
     next = ui1->next;
-    if (next == NULL)
-    {
+    if (next == NULL) {
         ui1->next = toEnqueue;
         return;
     }
-    for (psVar1 = next->next2; psVar1 != NULL; psVar1 = psVar1->next2)
-    {
+    for (psVar1 = next->next2; psVar1 != NULL; psVar1 = psVar1->next2) {
         next = psVar1;
     }
     next->next2 = toEnqueue;
@@ -2780,12 +2746,9 @@ unsigned int swrUI_GetButtonRowBBox(int* bbox_out, char* label1, char* label2, c
 // 0x00417060
 void swrUI_ClearAllSprites(swrUI_unk* ui)
 {
-    if (ui != NULL)
-    {
-        do
-        {
-            if (ui->next != NULL)
-            {
+    if (ui != NULL) {
+        do {
+            if (ui->next != NULL) {
                 swrUI_ClearAllSprites(ui->next);
             }
             swrSprite_ClearSprites(ui);
@@ -2830,12 +2793,10 @@ char* swrUI_replaceAllocatedStr(char* str, char* mondo_text)
     char* res;
 
     res = NULL;
-    if (str != NULL)
-    {
+    if (str != NULL) {
         free(str);
     }
-    if (mondo_text != NULL)
-    {
+    if (mondo_text != NULL) {
         len = strlen(mondo_text);
         res = (char*)malloc(len + 1);
         strncpy(res, mondo_text, len);
@@ -4196,21 +4157,17 @@ swrUI_unk* swrUI_GetByValue(swrUI_unk* ui, int value)
 {
     int* this_id;
 
-    if (ui == NULL)
-    {
+    if (ui == NULL) {
         return NULL;
     }
     this_id = &ui->id;
-    do
-    {
+    do {
         if (((*(byte*)&ui->flags & 0x80) != 0) && (ui->prev2->id != *this_id))
             break;
         ui = ui->prev2;
     } while (ui != NULL);
-    while (true)
-    {
-        if (ui == NULL)
-        {
+    while (true) {
+        if (ui == NULL) {
             return NULL;
         }
         if (((ui->widget_class == 10) && (ui->id == *this_id)) && (ui->option_value == value))
@@ -5031,8 +4988,7 @@ void swrUI_Front_DrawRecord(swrObjHang* hang, int x, int y, float alpha, char re
 char* swrUI_Front_GetTrackNameFromId(int trackId) // swrRace_TRACK
 {
     char* res = NULL;
-    switch (trackId)
-    {
+    switch (trackId) {
     case 0:
         res = swrText_Translate("/SCREENTEXT_497/~~The Boonta Training Course");
         return res;
@@ -5186,15 +5142,13 @@ void swrUI_Front_LoadUIElements(void)
 
     tex = swrSprite_LoadTextureById(swrSprite_whitesquare_rgb);
     spriteId = swrUISprite_newflare1_rgb_49;
-    do
-    {
+    do {
         swrSprite_NewSprite(spriteId, tex);
         spriteId = spriteId + swrUISprite_dial_lap_pos_rgb_1;
     } while ((short)spriteId < 0x90);
     tex = swrSprite_LoadTextureById(swrSprite_whitesquare_rgb);
     spriteId = swrUISprite_lightstar_glowstreak_rgb_3;
-    do
-    {
+    do {
         swrSprite_NewSprite(spriteId, tex);
         swrSprite_SetFlag((short)spriteId, 0x2000);
         spriteId = spriteId + swrUISprite_dial_lap_pos_rgb_1;
@@ -5203,8 +5157,7 @@ void swrUI_Front_LoadUIElements(void)
     swrSprite_NewSprite(swrUISprite_newflare1_rgb_6, tex);
     tex = swrSprite_LoadTextureById(swrSprite_rectangle_blue_rgb);
     spriteId = swrUISprite_newflare1_rgb_7;
-    do
-    {
+    do {
         swrSprite_NewSprite(spriteId, tex);
         spriteId = spriteId + swrUISprite_dial_lap_pos_rgb_1;
     } while ((short)spriteId < 0x5f);
@@ -5215,8 +5168,7 @@ void swrUI_Front_LoadUIElements(void)
     tex = swrSprite_LoadTextureById(swrSprite_window1_select_blue_rgb);
     swrSprite_NewSprite(swrUISprite_newflare1_rgb_16, tex);
     id = 0x57;
-    do
-    {
+    do {
         swrSprite_SetFlag(id, 0x8000);
         id = id + 1;
     } while (id < 0x62);
@@ -5285,8 +5237,7 @@ void swrUI_Front_LoadPartsUIElements(void)
     swrSprite_NewSprite(swrUISprite_newflare1_rgb_47, tex);
     swrSprite_NewSprite(swrUISprite_newflare1_rgb_48, tex);
     id = 0x74;
-    do
-    {
+    do {
         swrSprite_SetFlag((short)id, 0x2000);
         swrSprite_SetFlag((short)id, 0x8000);
         id = id + 1;
@@ -5327,14 +5278,12 @@ void swrUI_Front_LoadSelectionsUIElements(void)
     tex = swrSprite_LoadTextureById(swrSprite_select_bars_rgb);
     swrSprite_NewSprite(swrUISprite_select_bars_rgb, tex);
     id = 0xad;
-    do
-    {
+    do {
         swrSprite_SetFlag((short)id, 4);
         id = id + 1;
     } while (id < 0xb0);
     id = 0xaa;
-    do
-    {
+    do {
         swrSprite_SetFlag((short)id, 0x8000);
         id = id + 1;
     } while (id < 0xb1);
@@ -5350,14 +5299,12 @@ void swrUI_Front_LoadSelectionsUIElements(void)
     tex = swrSprite_LoadTextureById(swrSprite_select_bars_v_rgb);
     swrSprite_NewSprite(swrUISprite_select_bars_v_rgb, tex);
     id = 0xb4;
-    do
-    {
+    do {
         swrSprite_SetFlag((short)id, 8);
         id = id + 1;
     } while (id < 0xb7);
     id = 0xb1;
-    do
-    {
+    do {
         swrSprite_SetFlag((short)id, 0x8000);
         id = id + 1;
     } while (id < 0xb8);

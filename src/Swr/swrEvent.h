@@ -158,7 +158,7 @@ swrEventManager eventManagerMain[][9] = {
 
 #define swrEvent_FindNearestObjects_ADDR (0x00450e70)
 
-void  swrEvent_AllocateAndLoadObjs(int event, int count);
+void swrEvent_AllocateAndLoadObjs(int event, int count);
 void swrEvent_ClearObjs(int event);
 
 void swrEvent_Initialize(int event);

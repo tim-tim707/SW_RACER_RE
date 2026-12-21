@@ -547,32 +547,32 @@ typedef enum swrModel_AnimationFlags
 typedef enum swrModel_TriggerType
 {
     swrModel_TriggerType_BreakDestructable_100 = 100, // ice explosion (break ice)
-    swrModel_TriggerType_StartAnimDoor = 101,         // start animation (door)
+    swrModel_TriggerType_StartAnimDoor = 101, // start animation (door)
     swrModel_TriggerType_BreakDestructable_102 = 102, // rock explosion (break asteroid)
-    swrModel_TriggerType_RemoveTargetTent = 103,      // remove target (tent shortcut)
-    swrModel_TriggerType_KillPlayer = 104,            // vengeance death binder
-    swrModel_TriggerType_CollapsingGlacier = 105,     // start animation + earthquake
-    swrModel_TriggerType_FallingAsteroids = 106,      // flame hazards + asteroid sounds
-    swrModel_TriggerType_RedCarpet = 107,             // red carpet
-    swrModel_TriggerType_SpawnFlag = 108,             // spawn thing (slalom flag)
+    swrModel_TriggerType_RemoveTargetTent = 103, // remove target (tent shortcut)
+    swrModel_TriggerType_KillPlayer = 104, // vengeance death binder
+    swrModel_TriggerType_CollapsingGlacier = 105, // start animation + earthquake
+    swrModel_TriggerType_FallingAsteroids = 106, // flame hazards + asteroid sounds
+    swrModel_TriggerType_RedCarpet = 107, // red carpet
+    swrModel_TriggerType_SpawnFlag = 108, // spawn thing (slalom flag)
     swrModel_TriggerType_BreakDestructable_201 = 201, // slot 0 ice ("same as 202")
     swrModel_TriggerType_BreakDestructable_202 = 202, // rock explosion (break rocks)
-    swrModel_TriggerType_TuskenRaiders = 203,         // flame hazards + tusken sounds
-    swrModel_TriggerType_BalloonSpawner = 208,        // spawn thing (ballooncraft), node-follow
-    swrModel_TriggerType_FlameSpawner = 211,          // spawn thing (flame)
+    swrModel_TriggerType_TuskenRaiders = 203, // flame hazards + tusken sounds
+    swrModel_TriggerType_BalloonSpawner = 208, // spawn thing (ballooncraft), node-follow
+    swrModel_TriggerType_FlameSpawner = 211, // spawn thing (flame)
     swrModel_TriggerType_BreakDestructable_212 = 212, // tree explosion (break branches)
-    swrModel_TriggerType_EarthquakeShortcut = 213,    // remove target + earthquake + rock
-    swrModel_TriggerType_LakeMystery = 301,           // m100 lake mystery
-    swrModel_TriggerType_StartTram = 304,             // start animation (tram)
-    swrModel_TriggerType_Earthquake = 306,            // earthquake (rng lap 2)
-    swrModel_TriggerType_StartAnimDoor2 = 307,        // start animation (door)
-    swrModel_TriggerType_SpawnFish = 308,             // spawn thing (aquilaris fish), node-follow
-    swrModel_TriggerType_DozerSpawner = 310,          // spawn thing (dozer)
-    swrModel_TriggerType_FallingPillar = 312,         // start animation (pillar, camera shake)
-    swrModel_TriggerType_MethaneVapor = 314,          // methane vapor
-    swrModel_TriggerType_LavaSplash = 501,            // lava explosion
-    swrModel_TriggerType_Unknown503 = 503,            // ? near first hairpin
-    swrModel_TriggerType_TeleportToSpline = 900,      // teleport player to spline
+    swrModel_TriggerType_EarthquakeShortcut = 213, // remove target + earthquake + rock
+    swrModel_TriggerType_LakeMystery = 301, // m100 lake mystery
+    swrModel_TriggerType_StartTram = 304, // start animation (tram)
+    swrModel_TriggerType_Earthquake = 306, // earthquake (rng lap 2)
+    swrModel_TriggerType_StartAnimDoor2 = 307, // start animation (door)
+    swrModel_TriggerType_SpawnFish = 308, // spawn thing (aquilaris fish), node-follow
+    swrModel_TriggerType_DozerSpawner = 310, // spawn thing (dozer)
+    swrModel_TriggerType_FallingPillar = 312, // start animation (pillar, camera shake)
+    swrModel_TriggerType_MethaneVapor = 314, // methane vapor
+    swrModel_TriggerType_LavaSplash = 501, // lava explosion
+    swrModel_TriggerType_Unknown503 = 503, // ? near first hairpin
+    swrModel_TriggerType_TeleportToSpline = 900, // teleport player to spline
 } swrModel_TriggerType;
 
 // swrModel_TriggerDescription.flags: conditions under which swrRace_ActivateTriggersInRange
@@ -646,8 +646,8 @@ typedef enum swrModel_TriggerDescription_FLAG
 // swrObjTrig.flag: runtime state of a live trigger object
 typedef enum swrObjTrig_FLAG
 {
-    swrObjTrig_FLAG_ACTIVE = 0x1,     // the trigger's effect is running (per-frame updates apply)
-    swrObjTrig_FLAG_FIRED = 0x2,      // one-shot consumed; FindOrCreate won't hand it out again
+    swrObjTrig_FLAG_ACTIVE = 0x1, // the trigger's effect is running (per-frame updates apply)
+    swrObjTrig_FLAG_FIRED = 0x2, // one-shot consumed; FindOrCreate won't hand it out again
     swrObjTrig_FLAG_FX_SPAWNED = 0x4, // earthquake FX has been spawned (SpawnEarthquakeShake phase gate)
 } swrObjTrig_FLAG;
 
@@ -721,12 +721,12 @@ typedef enum swrObjHang_STATE
     swrObjHang_STATE_SELECT_PLANET = 12,
     swrObjHang_STATE_SELECT_TRACK = 13,
     // States 14-18 are the transition/cutscene handlers dispatched by swrObjHang_F0.
-    swrObjHang_STATE_LOAD_SCREEN = 14,         // swrObjHang_UpdateLoadScreen (reload + planet cinematic)
-    swrObjHang_STATE_TAUNT_SCENE = 15,         // swrObjHang_UpdateTauntScene (cantina opponent taunt)
+    swrObjHang_STATE_LOAD_SCREEN = 14, // swrObjHang_UpdateLoadScreen (reload + planet cinematic)
+    swrObjHang_STATE_TAUNT_SCENE = 15, // swrObjHang_UpdateTauntScene (cantina opponent taunt)
     swrObjHang_STATE_PLANET_SELECT_INTRO = 16, // swrObjHang_UpdatePlanetSelectIntro (camera fly-through)
-    swrObjHang_STATE_RESULTS_INTRO = 17,       // swrObjHang_UpdateResultsIntro (post-race winning pod)
-    swrObjHang_STATE_VEHICLE_SELECT_INTRO = 18,// swrObjHang_UpdateVehicleSelectIntro (holo-planet intro)
-    swrObjHang_STATE_MP_OTHER_SCREEN = 19,     // broadcast-only: MP host is on a screen other than main/planet/track
+    swrObjHang_STATE_RESULTS_INTRO = 17, // swrObjHang_UpdateResultsIntro (post-race winning pod)
+    swrObjHang_STATE_VEHICLE_SELECT_INTRO = 18, // swrObjHang_UpdateVehicleSelectIntro (holo-planet intro)
+    swrObjHang_STATE_MP_OTHER_SCREEN = 19, // broadcast-only: MP host is on a screen other than main/planet/track
 } swrObjHang_STATE;
 
 // swrObjHang_mainMenuItems entries: one row of the hangar main menu (swrObjHang_MainMenu)

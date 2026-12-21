@@ -289,7 +289,7 @@ unsigned int swrMultiplayer_SetSessionDesc(StdCommSessionSettings* pSettings);
 int swrMultiplayer_PumpPackets(void);
 
 // Multiplayer menu UI: host/join/race-setup screen builders + their helpers.
-int swrMultiplayer_IsAvailable(void);                               // can a session start? gates the MP menu entry
+int swrMultiplayer_IsAvailable(void); // can a session start? gates the MP menu entry
 unsigned int swrMultiplayer_CreateSession(wchar_t* playerName, wchar_t* sessionName, wchar_t* password, char* sessionSuffix, int user3);
 char* swrMultiplayer_GetSessionName(void);
 void swrMultiplayer_SetNetworkTick(int value); // sets swrMultiplayer_networkTick (read by UpdateNetworkTick/ApplyEvent)
@@ -298,20 +298,20 @@ void swrMultiplayer_SetNetworkTick(int value); // sets swrMultiplayer_networkTic
 void swrMultiplayer_ClearChatLines(void);
 void swrMultiplayer_SetRacerListDisplay(int enabled, int x, int y); // toggle the chat overlay + free its lines
 void swrMultiplayer_FreeRacerSlot(int slot);
-void swrMultiplayer_ResetRaceSettings(void);                        // reset racer ids + track (Boonta) / laps (3)
-void swrMultiplayer_BroadcastRaceSettings(void);                    // host -> all: track/laps/racers (msg 0x3a)
-void swrMultiplayer_SendRacerSelection(void);                       // client -> server: racer pick (msg 0x3b)
+void swrMultiplayer_ResetRaceSettings(void); // reset racer ids + track (Boonta) / laps (3)
+void swrMultiplayer_BroadcastRaceSettings(void); // host -> all: track/laps/racers (msg 0x3a)
+void swrMultiplayer_SendRacerSelection(void); // client -> server: racer pick (msg 0x3b)
 int swrMultiplayer_GetActivePlayerCount(void);
-void swrMultiplayer_PopulateRacerList(void);                        // fill racer list with connected players
-void swrMultiplayer_JoinGame(swrUI_unk* page);                      // connect to the entered game
+void swrMultiplayer_PopulateRacerList(void); // fill racer list with connected players
+void swrMultiplayer_JoinGame(swrUI_unk* page); // connect to the entered game
 int swrMultiplayer_ValidateGameFields(swrUI_unk* page, int id1, int id2, int id3); // fields non-empty -> enable OK
 void swrMultiplayer_FillLastPlayerName(swrUI_unk* field);
 void swrMultiplayer_FillDefaultGameName(swrUI_unk* field);
 // Screen builders (each registers its swrUI_Menu_Mp* page proc):
-int swrMultiplayer_BuildSessionTypeUI(void);   // window 0x186a5: Host / Join root
-int swrMultiplayer_BuildJoinGameUI(void);      // window 0x186ab
-int swrMultiplayer_BuildRaceSetupUI(void);     // window 0x186b8
-int swrMultiplayer_BuildRacerListUI(void);     // window 0x30d41
+int swrMultiplayer_BuildSessionTypeUI(void); // window 0x186a5: Host / Join root
+int swrMultiplayer_BuildJoinGameUI(void); // window 0x186ab
+int swrMultiplayer_BuildRaceSetupUI(void); // window 0x186b8
+int swrMultiplayer_BuildRacerListUI(void); // window 0x30d41
 
 // --- chat (text entry + send + receive) ---
 // Pointer to a player's name in swrMultiplayer_playerNames (per-player stride swrMultiplayer_PLAYER_NAME_STRIDE).

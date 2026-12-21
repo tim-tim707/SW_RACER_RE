@@ -703,8 +703,10 @@ static void interpolateProperty(TRS &trs, const float currentTime,
         return;
     }
     // Types and counts are checked by gltf_validate_model at load (animation_error).
-    const std::optional<GltfByteSpan> keyframes = gltf_accessor_data(asset, animationSampler.inputAccessor);
-    const std::optional<GltfByteSpan> properties = gltf_accessor_data(asset, animationSampler.outputAccessor);
+    const std::optional<GltfByteSpan> keyframes =
+        gltf_accessor_data(asset, animationSampler.inputAccessor);
+    const std::optional<GltfByteSpan> properties =
+        gltf_accessor_data(asset, animationSampler.outputAccessor);
     if (!keyframes || !properties)
         return;
     auto keyframeBuffer = reinterpret_cast<const float *>(keyframes->data);
@@ -1492,8 +1494,8 @@ static void renderer_viewFromTransforms(rdMatrix44 *view_mat, rdVector3 *positio
         {xAxis.x, yAxis.x, zAxis.x, 0},
         {xAxis.y, yAxis.y, zAxis.y, 0},
         {xAxis.z, yAxis.z, zAxis.z, 0},
-        {(float)-rdVector_Dot3(&xAxis, position), (float)-rdVector_Dot3(&yAxis, position),
-         (float)-rdVector_Dot3(&zAxis, position), 1},
+        {(float) -rdVector_Dot3(&xAxis, position), (float) -rdVector_Dot3(&yAxis, position),
+         (float) -rdVector_Dot3(&zAxis, position), 1},
     };
 }
 
