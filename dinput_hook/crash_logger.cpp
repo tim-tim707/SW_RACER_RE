@@ -321,6 +321,15 @@ static DWORD WINAPI watchdog_thread(LPVOID) {
             reported = false;
             continue;
         }
+#if !RENDERER_REPLACEMENT
+        // The game's own message loop stops running frames while its window is in the background.
+        DWORD foreground_pid = 0;
+        GetWindowThreadProcessId(GetForegroundWindow(), &foreground_pid);
+        if (foreground_pid != GetCurrentProcessId()) {
+            stalled_ms = 0;
+            continue;
+        }
+#endif
         stalled_ms += 1000;
         if (stalled_ms >= HANG_TIMEOUT_MS && !reported) {
             reported = true;// one report per stall; re-arms when the heartbeat moves again

@@ -310,8 +310,14 @@ void read_settings_ini() {
     imgui_state.render_scale =
         (render_scale >= RENDER_SCALE_MIN && render_scale <= 1.0f) ? render_scale : 1.0f;
 
+#if RENDERER_REPLACEMENT
     imgui_state.ai_full_lod =
         set_mod_enabled(mod_ai_full_lod, config::get_int("settings", "ai_full_lod", 1));
+#else
+    // Left off: a full pod model per racer overflows the game's own scene pools
+    // (RDMODEL_ROOT_MAX_MESHES, unchecked) in rdModel_AddMeshGroupToScene2.
+    imgui_state.ai_full_lod = config::get_int("settings", "ai_full_lod", 1);
+#endif
 
     imgui_state.HD_replacement = config::get_int("settings", "hd_replacement", 1);
     if (!hd_model_assets_available()) {

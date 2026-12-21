@@ -2648,6 +2648,9 @@ extern "C" void init_renderer_hooks() {
     // ========================================
     // Hooks required for renderer replacement
     // ========================================
+    // Hooks that draw through GL, take over the window, or lay the UI out for the GL pipeline are
+    // gated on RENDERER_REPLACEMENT; with it off the game renders through its own DirectDraw/Direct3D
+    // path and only the gameplay, input, audio, custom-track and multiplayer deltas apply.
 
     // Debounce the accept/cancel rising edges so one held press = one transition. A screen load
     // resets the game's per-device down-trackers, which makes a held Enter/Escape re-fire and skip
@@ -2661,6 +2664,7 @@ extern "C" void init_renderer_hooks() {
     // the Smush skip hook.)
     hook_replace(swrSound_Startup, swrSound_Startup_delta);
 
+#if RENDERER_REPLACEMENT
     // F12 screenshot (issue #289). Reverse-hooked (registered in hook_generated) -> replace it.
     hook_replace(sithRender_MakeScreenShot, sithRender_MakeScreenShot_delta);
 
@@ -2669,10 +2673,12 @@ extern "C" void init_renderer_hooks() {
     // look, Shift/Alt for fast/slow.
     freecam_RegisterHooks();
     playercam_RegisterHooks();
+#endif// RENDERER_REPLACEMENT
     ai_tuning_RegisterHooks();
     audio_mix_RegisterHooks();
     swrSound_delta_RegisterHooks();
 
+#if RENDERER_REPLACEMENT
     // issue #165: the DirectDraw video-surface path in Window_PlayCinematic (0x004252a0) is dead under
     // the GL renderer (frames go through renderer_drawSmushFrame), and stock only takes it while the
     // backbuffer is < 640x480 -- i.e. at boot, where the call faults inside Smush.dll on AMD + dgVoodoo.
@@ -2681,6 +2687,7 @@ extern "C" void init_renderer_hooks() {
     static const uint8_t nop2[2] = {0x90, 0x90};
     WriteMemory("smush_no_directdraw", (void *) 0x004252cd, nop2, sizeof(nop2));
     WriteMemory("smush_no_directdraw", (void *) 0x004252db, nop2, sizeof(nop2));
+#endif// RENDERER_REPLACEMENT
 
 #if ENABLE_GAMEPAD_NAV
     // Feed the gamepad's D-pad / START / BACK into the game's menu + in-race input.
@@ -2729,13 +2736,16 @@ extern "C" void init_renderer_hooks() {
                   (uint8_t *) Window_PlayCinematic_ADDR);
     hook_replace(Window_PlayCinematic, Window_PlayCinematic_delta);
 
+#if RENDERER_REPLACEMENT
     // main
     hook_function("WinMain", (uint32_t) WinMain_ADDR, (uint8_t *) WinMain_delta);
+#endif// RENDERER_REPLACEMENT
 
     // "Instant respawn" cheat: collapse the death-camera respawn wait (see the delta above).
     hook_function("swrObjcMan_UpdateDeathCamera", (uint32_t) swrObjcMan_UpdateDeathCamera_ADDR,
                   (uint8_t *) swrObjcMan_UpdateDeathCamera_delta);
 
+#if RENDERER_REPLACEMENT
     // rdMaterial
     hook_function("rdMaterial_InvertTextureAlphaR4G4B4A4 nooped",
                   (uint32_t) rdMaterial_InvertTextureAlphaR4G4B4A4_ADDR, (uint8_t *) noop);
@@ -2748,6 +2758,7 @@ extern "C" void init_renderer_hooks() {
     hook_function("rdMaterial_SaturateTextureR4G4B4A4",
                   (uint32_t) rdMaterial_SaturateTextureR4G4B4A4_ADDR,
                   (uint8_t *) rdMaterial_SaturateTextureR4G4B4A4_delta);
+#endif// RENDERER_REPLACEMENT
 
     // rdMatrix
     hook_function("rdMatrix_Multiply44", (uint32_t) rdMatrix_Multiply44_ADDR,
@@ -2777,6 +2788,7 @@ extern "C" void init_renderer_hooks() {
     hook_function("rdMatrix_TransformPoint34", (uint32_t) rdMatrix_TransformPoint34_ADDR,
                   (uint8_t *) rdMatrix_TransformPoint34_delta);
 
+#if RENDERER_REPLACEMENT
     // std3D
     hook_function("std3D_Startup", (uint32_t) 0x00489dc0, (uint8_t *) std3D_Startup_delta);
     hook_function("std3D_Open", (uint32_t) 0x00489ec0, (uint8_t *) std3D_Open_delta);
@@ -2804,6 +2816,7 @@ extern "C" void init_renderer_hooks() {
                   (uint8_t *) std3D_RemoveTextureFromCacheList_delta);
     hook_function("std3D_PurgeTextureCache", (uint32_t) 0x0048bb50,
                   (uint8_t *) std3D_PurgeTextureCache_delta);
+#endif// RENDERER_REPLACEMENT
 
     // stdControl: enumerate only game device classes so a non-game HID device
     // (e.g. some USB headsets) can't crash DirectInput startup on launch.
@@ -2816,6 +2829,7 @@ extern "C" void init_renderer_hooks() {
                   (uint8_t *) stdControl_SetActivation_delta);
 #endif
 
+#if RENDERER_REPLACEMENT
     // swrDisplay
     hook_function("swrDisplay_SetWindowSize", (uint32_t) 0x004238a0,
                   (uint8_t *) swrDisplay_SetWindowSize_delta);
@@ -2951,9 +2965,11 @@ extern "C" void init_renderer_hooks() {
                   (uint8_t *) stdDisplay_FillMainSurface_delta);
     hook_function("stdDisplay_ColorFillSurface", (uint32_t) 0x00489bd0,
                   (uint8_t *) stdDisplay_ColorFillSurface_delta);
+#endif// RENDERER_REPLACEMENT
 
     // swrViewport
     hook_function("swrViewport_Render", (uint32_t) swrViewport_Render, (uint8_t *) 0x00483A90);
+#if RENDERER_REPLACEMENT
     hook_replace(swrViewport_Render, swrViewport_Render_Hook);
     // Re-align projected overlays (flares/weather/HUD labels) with the Hor+ scene projection above.
     hook_function("swrViewport_ProjectToScreen", (uint32_t) swrViewport_ProjectToScreen_ADDR,
@@ -2963,6 +2979,7 @@ extern "C" void init_renderer_hooks() {
     hook_function("swrText_InitFonts", (uint32_t) swrText_InitFonts_ADDR,
                   (uint8_t *) swrText_InitFonts_delta);
     mod_hd_font = register_mod(&swrText_HdFontMod);
+#endif// RENDERER_REPLACEMENT
 
     // swrModel
     hook_function("swrModel_LoadFromId", (uint32_t) swrModel_LoadFromId, (uint8_t *) 0x00448780);
@@ -2976,6 +2993,7 @@ extern "C" void init_renderer_hooks() {
                   (uint32_t) swrModel_DoConvertTextureDataToRdMaterial_ADDR,
                   (uint8_t *) swrModel_DoConvertTextureDataToRdMaterial_delta);
 
+#if RENDERER_REPLACEMENT
     // Window
     hook_function("Window_SetActivated", (uint32_t) Window_SetActivated_ADDR,
                   (uint8_t *) Window_SetActivated_delta);
@@ -2985,6 +3003,7 @@ extern "C" void init_renderer_hooks() {
     hook_function("Window_Main", (uint32_t) Window_Main_ADDR, (uint8_t *) Window_Main_delta);
     hook_function("Window_CreateMainWindow", (uint32_t) Window_CreateMainWindow_ADDR,
                   (uint8_t *) Window_CreateMainWindow_delta);
+#endif// RENDERER_REPLACEMENT
 
     // ========================================
     // Hooks required for custom tracks
@@ -3191,6 +3210,7 @@ extern "C" void init_renderer_hooks() {
     // was stubbed out) is replaced with our own particle simulation drawn in the GL layer --
     // swrWeather_RenderParticles_delta runs the tick + draw instead of the original. Enable/Disable
     // flip the per-region spawner (Disable fades out gracefully at a SNW->NSNW edge).
+#if RENDERER_REPLACEMENT
     hook_function("swrWeather_Enable", (uint32_t) swrWeather_Enable_ADDR,
                   (uint8_t *) swrWeather_Enable_delta);
     hook_function("swrWeather_Disable", (uint32_t) swrWeather_Disable_ADDR,
@@ -3201,6 +3221,7 @@ extern "C" void init_renderer_hooks() {
     // weather off there bounds it to the active race so it can't bleed into the 3D menus afterward.
     hook_function("swrWeather_ResetParticles", (uint32_t) swrWeather_ResetParticles_ADDR,
                   (uint8_t *) swrWeather_ResetParticles_delta);
+#endif// RENDERER_REPLACEMENT
 
     // 5+ laps in multiplayer: the MP lobby's host lap stepper was the only thing still capping the
     // count at 5 (the race itself shares the crash-safe single-player path above). Give it free-play
@@ -3229,6 +3250,7 @@ extern "C" void init_renderer_hooks() {
                   (uint8_t *) swrObjJdge_CycleHudMode_delta);
     // Scope the per-racer position-marker draw so the sprite/text sinks can remap the markers by
     // HUD mode (right strip in mode 0, full-width ring in mode 1) instead of plain centering.
+#if RENDERER_REPLACEMENT
     hook_function("swrObjJdge_DrawRaceHUD", (uint32_t) swrObjJdge_DrawRaceHUD_ADDR,
                   (uint8_t *) swrObjJdge_DrawRaceHUD_delta);
     // Scope the per-player HUD draw so the id-based HUD edge-anchoring fires only in-race, not on
@@ -3236,15 +3258,18 @@ extern "C" void init_renderer_hooks() {
     hook_function("swrObjJdge_UpdatePlayerHUD", (uint32_t) swrObjJdge_UpdatePlayerHUD_ADDR,
                   (uint8_t *) swrObjJdge_UpdatePlayerHUD_delta);
 
+#endif// RENDERER_REPLACEMENT
     // Cinematic letterbox ("Game" panel): draw black bars over the pre-race binder cinematic + the
     // victory lap, injected at the HUD text flush so the lap/total-time text renders on top.
     hook_function("swrText_DrawEntries1", (uint32_t) swrText_DrawEntries1, (uint8_t *) swrText_DrawEntries1_ADDR);
+#if RENDERER_REPLACEMENT
     hook_replace(swrText_DrawEntries1, swrText_DrawEntries1_delta);
     hook_function("swrSprite_DrawSprites", (uint32_t) swrSprite_DrawSprites_ADDR,
                   (uint8_t *) swrSprite_DrawSprites_delta);
     hook_function("swrSprite_Draw", (uint32_t) swrSprite_Draw_ADDR, (uint8_t *) swrSprite_Draw_delta);
     hook_function("swrPlayerHUD_SampleOcclusion", (uint32_t) swrPlayerHUD_SampleOcclusion_ADDR,
                   (uint8_t *) swrPlayerHUD_SampleOcclusion_delta);
+#endif// RENDERER_REPLACEMENT
 
     // Cutscene auto-skip ("Game" panel): skip the pre-race camera sweep by raising the accept edge
     // in the race manager's intro states (the game's own skip path). See swrObjJdge_delta.cpp.

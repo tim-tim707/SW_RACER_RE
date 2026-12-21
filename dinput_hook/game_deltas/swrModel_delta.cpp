@@ -263,7 +263,9 @@ swrModel_Header *swrModel_LoadFromId_delta(MODELID id) {
     // setting this to 0 skips the generation of the renderDroid scene graph in the RenderAll
     // functions. it's not needed since the renderer replacement uses the swrModel_Node scene graph #
     // directly.
+#if RENDERER_REPLACEMENT
     assetBufferModelLoaded = 0;
+#endif
 
     return header;
 }
