@@ -93,7 +93,7 @@ static uint16_t GetImgStartBorder(uint16_t TrackID) {
 }
 
 // 0x004368a0
-void swrRace_MainMenu_delta(swrObjHang *hang) {
+void swrObjHang_MainMenu_delta(swrObjHang *hang) {
     bool bVar1;
     float fVar2;
     char cVar3;
@@ -115,7 +115,7 @@ void swrRace_MainMenu_delta(swrObjHang *hang) {
     swrText_CreateTextEntry1(160, 40, 255, 255, 255, 255, entryText);
 
     iVar8 = -1;
-    DAT_0050c480 = 0;
+    swrObjHang_mainMenuChangeVehicle = 0;
     if (swrObjHang_menuJustEntered != 0) {
         swrObjHang_menuJustEntered = 0;
         if (hang->menuScreenPrev == swrObjHang_STATE_SELECT_TRACK) {
@@ -124,71 +124,71 @@ void swrRace_MainMenu_delta(swrObjHang *hang) {
 
         rdVector_Sub3(&local_6c, (rdVector3 *) &swrObjHang_cameraMatrix.vD, (rdVector3*) &swrObjHang_holoCameraMatrix.vD);
         fVar9 = rdVector_Len3(&local_6c);
-        DAT_0050c11c = (float) fVar9;
+        swrObjHang_orbitDistance = (float) fVar9;
         rdVector_Normalize3Acc(&local_6c);
         fVar9 = stdMath_ArcTan2(-local_6c.x, local_6c.y);
-        gamma_unk = fVar9;
+        swrObjHang_orbitYaw = fVar9;
         fVar9 = stdMath_ArcSin(local_6c.z);
-        alpha_unk = fVar9;
+        swrObjHang_orbitPitch = fVar9;
 
-        if (gamma_unk < 0.0) {
-            gamma_unk += 360.0;
+        if (swrObjHang_orbitYaw < 0.0) {
+            swrObjHang_orbitYaw += 360.0;
         }
-        if (gamma_unk > 360.0) {
-            gamma_unk -= 360.0;
+        if (swrObjHang_orbitYaw > 360.0) {
+            swrObjHang_orbitYaw -= 360.0;
         }
-        if (alpha_unk < -90.0) {
-            alpha_unk += 180.0;
+        if (swrObjHang_orbitPitch < -90.0) {
+            swrObjHang_orbitPitch += 180.0;
         }
-        if (alpha_unk > 90.0) {
-            alpha_unk -= 180.0;
+        if (swrObjHang_orbitPitch > 90.0) {
+            swrObjHang_orbitPitch -= 180.0;
         }
 
         cVar7 = 1;
-        DAT_0050c308[0] = 0;
-        DAT_0050c308[1] = 0xff;
-        DAT_0050c308[2] = 0xff;
-        DAT_0050c308[3] = 0xff;
-        DAT_0050c308[4] = 0xff;
-        DAT_0050c308[5] = 0xff;
-        DAT_0050c308[6] = 0xff;
-        DAT_0050c308[7] = 0xff;
-        DAT_0050c308[8] = 0xff;
-        DAT_0050c308[9] = 0xff;
-        DAT_0050c308[10] = 0xff;
-        DAT_0050c308[11] = 0xff;
+        swrObjHang_mainMenuItems[0] = 0;
+        swrObjHang_mainMenuItems[1] = 0xff;
+        swrObjHang_mainMenuItems[2] = 0xff;
+        swrObjHang_mainMenuItems[3] = 0xff;
+        swrObjHang_mainMenuItems[4] = 0xff;
+        swrObjHang_mainMenuItems[5] = 0xff;
+        swrObjHang_mainMenuItems[6] = 0xff;
+        swrObjHang_mainMenuItems[7] = 0xff;
+        swrObjHang_mainMenuItems[8] = 0xff;
+        swrObjHang_mainMenuItems[9] = 0xff;
+        swrObjHang_mainMenuItems[10] = 0xff;
+        swrObjHang_mainMenuItems[11] = 0xff;
 
         if (hang->num_local_players == 1) {
-            DAT_0050c308[0] = 0;
-            DAT_0050c308[1] = 1;
-            DAT_0050c308[2] = 0xff;
-            DAT_0050c308[3] = 0xff;
+            swrObjHang_mainMenuItems[0] = 0;
+            swrObjHang_mainMenuItems[1] = 1;
+            swrObjHang_mainMenuItems[2] = 0xff;
+            swrObjHang_mainMenuItems[3] = 0xff;
             cVar7 = 2;
         }
 
         cVar3 = cVar7;
         if (hang->isTournamentMode) {
-            DAT_0050c308[cVar7] = 2;
-            DAT_0050c308[(char) (cVar7 + 1)] = 3;
+            swrObjHang_mainMenuItems[cVar7] = 2;
+            swrObjHang_mainMenuItems[(char) (cVar7 + 1)] = 3;
             cVar3 = cVar7 + 3;
-            DAT_0050c308[(char) (cVar7 + 2)] = 4;
+            swrObjHang_mainMenuItems[(char) (cVar7 + 2)] = 4;
             if (swrRace_nbPitDroids < 4) {
                 iVar6 = (int) cVar3;
                 cVar3 = cVar7 + 4;
-                DAT_0050c308[iVar6] = 5;
+                swrObjHang_mainMenuItems[iVar6] = 5;
             }
         }
 
-        DAT_0050c524 = cVar3 + 1;
-        DAT_0050c308[cVar3] = 6;
+        swrObjHang_mainMenuItemCount = cVar3 + 1;
+        swrObjHang_mainMenuItems[cVar3] = 6;
     }
 
     swrText_CreateColorlessEntry1(160, 25, swrText_Translate(g_pTxtMainMenu));
 
     uint16_t PosY = 80;
-    for (uint8_t i = 0; i < DAT_0050c524; i++) {
+    for (uint8_t i = 0; i < swrObjHang_mainMenuItemCount; i++) {
         const char *pMenuEntry = NULL;
-        switch (DAT_0050c308[i]) {
+        switch (swrObjHang_mainMenuItems[i]) {
             case 0: {
                 pMenuEntry = swrText_Translate(g_pTxtStartRace);
                 break;
@@ -234,7 +234,7 @@ void swrRace_MainMenu_delta(swrObjHang *hang) {
         if ((swrUI_localPlayersInputPressedBitset[i] & 0x8000) != 0) {
             cVar7 = hang->mainMenuSelection + 1;
             hang->mainMenuSelection = cVar7;
-            if ((DAT_0050c524 - 1) < cVar7) {
+            if ((swrObjHang_mainMenuItemCount - 1) < cVar7) {
                 hang->mainMenuSelection = 0;
             }
             FUN_00440550(0x58);
@@ -243,37 +243,38 @@ void swrRace_MainMenu_delta(swrObjHang *hang) {
             cVar7 = hang->mainMenuSelection + -1;
             hang->mainMenuSelection = cVar7;
             if (cVar7 < 0) {
-                hang->mainMenuSelection = DAT_0050c524 + -1;
+                hang->mainMenuSelection = swrObjHang_mainMenuItemCount + -1;
             }
             FUN_00440550(88);
         }
         if (stdControl_ReadKey(56, 0) != 0 || stdControl_ReadKey(184, 0) != 0 ||
             stdControl_ReadKey(42, 0) != 0 || stdControl_ReadKey(54, 0) != 0) {
-            fVar2 = DAT_0050c11c;
+            fVar2 = swrObjHang_orbitDistance;
             bVar1 = false;
             swrObjHang_cameraMoveMode = 0;
-            if (DAT_00e98ea0[i] > 0.1f || DAT_00e98ea0[i] < -0.1) {
+            if (swrControl_aPlayerAxisX[i] > 0.1f || swrControl_aPlayerAxisX[i] < -0.1) {
                 bVar1 = true;
-                gamma_unk = gamma_unk - DAT_00e98ea0[i] * swrRace_fdeltaTimeSecs * 105.0;
+                swrObjHang_orbitYaw = swrObjHang_orbitYaw - swrControl_aPlayerAxisX[i] * swrRace_fdeltaTimeSecs * 105.0;
             }
             if (swrControl_aPlayerAxisY[i] > 0.1 || swrControl_aPlayerAxisY[i] < -0.1) {
-                alpha_unk = alpha_unk - swrControl_aPlayerAxisY[i] * swrRace_fdeltaTimeSecs * -67.5;
-                if (alpha_unk > 45.0) {
-                    alpha_unk = 45.0;
+                swrObjHang_orbitPitch = swrObjHang_orbitPitch - swrControl_aPlayerAxisY[i] * swrRace_fdeltaTimeSecs * -67.5;
+                if (swrObjHang_orbitPitch > 45.0) {
+                    swrObjHang_orbitPitch = 45.0;
                 }
-                if (alpha_unk < -45.0) {
-                    alpha_unk = -45.0;
+                if (swrObjHang_orbitPitch < -45.0) {
+                    swrObjHang_orbitPitch = -45.0;
                 }
                 bVar1 = true;
             }
             if (bVar1) {
-                rdMatrix_SetRotation44(&local_40, gamma_unk, alpha_unk, 0);
-                rdVector_Scale3Add3((rdVector3*) &swrObjHang_holoCameraMatrix.vD, (rdVector3 *) &swrObjHang_cameraMatrix.vD,
-                                    -DAT_0050c11c, (rdVector3 *) &local_40.vB);
-                if (DAT_0050c11c != fVar2) {
+                rdMatrix_SetRotation44(&local_40, swrObjHang_orbitYaw, swrObjHang_orbitPitch, 0);
+                rdVector_Scale3Add3((rdVector3 *) &swrObjHang_holoCameraMatrix.vD,
+                                    (rdVector3 *) &swrObjHang_cameraMatrix.vD,
+                                    -swrObjHang_orbitDistance, (rdVector3 *) &local_40.vB);
+                if (swrObjHang_orbitDistance != fVar2) {
                     fVar9 = rdVector_Dist3((rdVector3 *) &swrObjHang_cameraMatrix.vD,
                                            (rdVector3*) &swrObjHang_holoCameraMatrix.vD);
-                    DAT_0050c11c = (float) fVar9;
+                    swrObjHang_orbitDistance = (float) fVar9;
                 }
                 rdMatrix_Copy44(&swrObjHang_cameraMatrixStart, &swrObjHang_cameraMatrix);
             }
@@ -298,12 +299,12 @@ void swrRace_MainMenu_delta(swrObjHang *hang) {
 
                 if (!swrMultiplayer_IsMultiplayerEnabled() || swrMultiplayer_IsHost() != 0) {
                     if (hang->isTournamentMode && swrRace_UnlockDataBase[0] != Info.FavoritePilot &&
-                        DAT_00ec8854 != 0.0f && DAT_0050c458 == 0) {
+                        swrControl_slideButton != 0.0f && swrObjHang_skipTournamentIntro == 0) {
                         swrObjHang_state2 = 15;
                     }
 
                     swrObjHang_fadeState = 0xffffffff;
-                    iVar8 = FUN_004409d0(swrRace_aProfiles[0].name, DAT_004c0948);
+                    iVar8 = FUN_004409d0(swrRace_aProfiles[0].name, swrObjHang_creditsCheatInitials);
                     if ((iVar8 != 0) && ((swrUI_localPlayersInputDownBitset[0] & 4) != 0)) {
                         FUN_00440c10(hang);
                     }
@@ -312,7 +313,7 @@ void swrRace_MainMenu_delta(swrObjHang *hang) {
                     return;
                 }
             } else {
-                switch (DAT_0050c308[hang->mainMenuSelection]) {
+                switch (swrObjHang_mainMenuItems[hang->mainMenuSelection]) {
                     case 1: {
                         swrObjHang_state2 = swrObjHang_STATE_LOOK_AT_VEHICLE;
                         iVar8 = Hangar;
@@ -348,7 +349,7 @@ void swrRace_MainMenu_delta(swrObjHang *hang) {
                         swrObjHang_state2 = swrObjHang_STATE_SELECT_VEHICLE;
                         hang->current_player_for_vehicle_selection = i;
                         iVar8 = Cantina;
-                        DAT_0050c480 = 1;
+                        swrObjHang_mainMenuChangeVehicle = 1;
                         break;
                     }
                     case 7: {
@@ -366,6 +367,38 @@ void swrRace_MainMenu_delta(swrObjHang *hang) {
             return;
         }
         swrObjHang_fadeState = 0xffffffff;
+    }
+}
+
+// DELTA Invitational unlocks out of order: finishing Amateur / Semi-Pro / Galactic unlocks
+// Invitational track 0 / 1 / 2. Vanilla counts the set bits and shows that many slots from the
+// left, so Galactic-first shows only (locked) slot 0 and the unlocked track is unreachable.
+// Showing every slot up to the highest unlocked one keeps the unlocked track reachable; locked
+// slots in between are drawn grey and skipped by SnapSelectionToPlayable.
+static int UnlockedSlotCount(uint8_t unlockMask, uint8_t numTracks) {
+    int count = 0;
+    for (uint8_t i = 0; i < numTracks; i++) {
+        if ((unlockMask & (1 << i)) != 0) {
+            count = i + 1;
+        }
+    }
+    return count;
+}
+
+// Moves swrRace_MenuSelectedItem off a locked slot: towards `dir` first, then the other way.
+static void SnapSelectionToPlayable(swrObjHang *hang, int circuitId, int dir) {
+    const int sel = swrRace_MenuSelectedItem;
+    if (sel < 0 || sel >= swrRace_MenuMaxSelection ||
+        swrObjHang_IsTrackPlayable_delta(hang, (char) circuitId, (char) sel)) {
+        return;
+    }
+    for (int pass = 0; pass < 2; pass++, dir = -dir) {
+        for (int i = sel + dir; i >= 0 && i < swrRace_MenuMaxSelection; i += dir) {
+            if (swrObjHang_IsTrackPlayable_delta(hang, (char) circuitId, (char) i)) {
+                swrRace_MenuSelectedItem = i;
+                return;
+            }
+        }
     }
 }
 
@@ -394,11 +427,9 @@ void HandleCircuits_delta(swrObjHang *hang) {
             swrRace_MenuMaxSelection = GetTrackCount(circuitId);
         } else {
             // END DELTA
-            for (uint8_t i = 0; i < g_aTracksInCircuits[circuitId]; i++) {
-                if ((g_aBeatTracksGlobal[circuitId] & (1 << i)) != 0) {
-                    swrRace_MenuMaxSelection += 1;
-                }
-            }
+            // DELTA highest unlocked slot + 1 instead of a popcount (see UnlockedSlotCount)
+            swrRace_MenuMaxSelection =
+                UnlockedSlotCount(g_aBeatTracksGlobal[circuitId], g_aTracksInCircuits[circuitId]);
         }
     } else {
         if (swrRace_UnlockDataBase[4] == '\0') {
@@ -413,13 +444,11 @@ void HandleCircuits_delta(swrObjHang *hang) {
             hang->circuitIdx = (char) circuitId;
         }
         // END DELTA
-        for (uint8_t i = 0; i < g_aTracksInCircuits[circuitId]; i++) {
-            if ((swrRace_UnlockDataBase[circuitId + 1] & (char) (1 << ((char) i))) != 0) {
-                swrRace_MenuMaxSelection += 1;
-            }
-        }
+        // DELTA highest unlocked slot + 1 instead of a popcount (see UnlockedSlotCount)
+        swrRace_MenuMaxSelection = UnlockedSlotCount(swrRace_UnlockDataBase[circuitId + 1],
+                                                     g_aTracksInCircuits[circuitId]);
     }
-    if (multiplayer_enabled && (circuitId < '\x03')) {
+    if (swrMultiplayer_enabled && (circuitId < '\x03')) {
         swrRace_MenuMaxSelection = g_aTracksInCircuits[circuitId];
     }
     if (swrRace_MenuSelectedItem >= swrRace_MenuMaxSelection) {
@@ -428,6 +457,9 @@ void HandleCircuits_delta(swrObjHang *hang) {
     // DELTA
     if (swrRace_MenuMaxSelection > 0 && swrRace_MenuSelectedItem < 0) {
         swrRace_MenuSelectedItem = 0;
+    }
+    if (circuitId < DEFAULT_NB_CIRCUIT_PER_TRACK) {
+        SnapSelectionToPlayable(hang, circuitId, -1);
     }
     //END DELTA
     swrUI_menuScrolled = (uint32_t) (circuitId > 0);
@@ -493,8 +525,8 @@ static void DrawTextBox(uint16_t PosX, uint16_t PosY, uint8_t R, uint8_t G, uint
 }
 
 // FUN_004360e0
-// Get's called at just once place: swrRace_CourseSelectionMenu_delta()
-void DrawTracks_delta(swrObjHang *hang, uint8_t circuitIdx) {
+// Get's called at just once place: swrObjHang_CourseSelectionMenu_delta()
+void swrObjHang_DrawTracks_delta(swrObjHang *hang, uint8_t circuitIdx) {
     const uint8_t numTracks = GetTrackCount(circuitIdx);
     if (numTracks == 0) {
         return;
@@ -581,7 +613,7 @@ void DrawTracks_delta(swrObjHang *hang, uint8_t circuitIdx) {
             }
         }
 
-        const bool bIsPlayable = is_custom_circuit || isTrackPlayable(hang, circuitIdx, TrackIdx);
+        const bool bIsPlayable = is_custom_circuit || swrObjHang_IsTrackPlayable(hang, circuitIdx, TrackIdx);
         if (!bIsPlayable) {
             B = 128;
             G = 128;
@@ -595,7 +627,7 @@ void DrawTracks_delta(swrObjHang *hang, uint8_t circuitIdx) {
 
         char TxtTrackNum[16];
         sprintf(TxtTrackNum, "~f2~s%d", TrackIdx + 1);
-        if (is_custom_circuit || !hang->isTournamentMode || isTrackUnlocked(circuitIdx, TrackIdx)) {
+        if (is_custom_circuit || !hang->isTournamentMode || swrObjHang_IsTrackUnlocked(circuitIdx, TrackIdx)) {
             // Draw Track Number
             swrText_CreateTextEntry1(TrackPosX + 60 - (TrackIdx + 1 >= 10 ? 5 : 0), 109, R, G, B, A,
                                      TxtTrackNum);
@@ -606,7 +638,7 @@ void DrawTracks_delta(swrObjHang *hang, uint8_t circuitIdx) {
         }
 
         if (!is_custom_circuit && hang->isTournamentMode && Beat == 0 &&
-            !isTrackUnlocked(circuitIdx, TrackIdx)) {
+            !swrObjHang_IsTrackUnlocked(circuitIdx, TrackIdx)) {
             // Draw 4th place Text
             char *pTxt4th = swrText_Translate(g_pTxt4th);
             swrText_CreateTextEntry1(TrackPosX + 58, 111, R, G, B, A, pTxt4th);
@@ -624,7 +656,7 @@ void DrawTracks_delta(swrObjHang *hang, uint8_t circuitIdx) {
 
         // Draw current selection
         if (circuitIdx == hang->circuitIdx &&
-            VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem) == TrackIdx) {
+            swrObjHang_VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem) == TrackIdx) {
             swrSprite_SetVisible(imgIdx, false);
             swrSprite_SetVisible(98, true);
             swrSprite_SetPos(98, TrackPosX + 50, 89);
@@ -635,7 +667,7 @@ void DrawTracks_delta(swrObjHang *hang, uint8_t circuitIdx) {
 }
 
 // 0x0043b240
-void swrRace_CourseSelectionMenu_delta(void) {
+void swrObjHang_CourseSelectionMenu_delta(void) {
     char *pcVar2;
     float uVar6;
     char buffer[256];
@@ -645,7 +677,7 @@ void swrRace_CourseSelectionMenu_delta(void) {
     if (swrObjHang_menuJustEntered != 0) {
         swrObjHang_menuJustEntered = 0;
         FUN_0045bee0(hang, 0x25, 0xffffffff, 0);
-        DAT_0050c54c = 0;
+        swrObjHang_courseTrackChosen = 0;
 
         if (hang->menuScreenPrev == swrObjHang_STATE_SELECT_PLANET) {
             swrRace_Transition = 1.0;
@@ -660,7 +692,7 @@ void swrRace_CourseSelectionMenu_delta(void) {
             (hang->menuScreenPrev == swrObjHang_STATE_SPLASH)) {
             swrRace_MenuSelectedItem = 0;
             if (hang->isTournamentMode) {
-                if (!isTrackUnlocked(hang->circuitIdx, swrRace_MenuMaxSelection - 1)) {
+                if (!swrObjHang_IsTrackUnlocked(hang->circuitIdx, swrRace_MenuMaxSelection - 1)) {
                     swrRace_MenuSelectedItem = swrRace_MenuMaxSelection - 1;
                 }
             }
@@ -669,15 +701,15 @@ void swrRace_CourseSelectionMenu_delta(void) {
         }
 
         swrObjHang_InitTrackSprites_delta(hang, true);
-        DAT_0050c134 = Track.PlanetIdx;
-        DAT_0050c17c = hang->circuitIdx;
+        swrObjHang_courseShownPlanet = Track.PlanetIdx;
+        swrObjHang_courseShownCircuit = hang->circuitIdx;
     }
 
-    if (DAT_0050c54c == 0) {
-        if (DAT_00e295d4 == swrRace_MenuSelectedItem) {
+    if (swrObjHang_courseTrackChosen == 0) {
+        if (swrObjHang_settledMenuItem == swrRace_MenuSelectedItem) {
             uVar6 = 3.3f;
-            DAT_0050c134 = Track.PlanetIdx;
-            DAT_0050c17c = hang->circuitIdx;
+            swrObjHang_courseShownPlanet = Track.PlanetIdx;
+            swrObjHang_courseShownCircuit = hang->circuitIdx;
             goto LAB_0043b357;
         }
     } else {
@@ -687,13 +719,13 @@ void swrRace_CourseSelectionMenu_delta(void) {
     }
 
     if (swrRace_Transition > 0.0f && hang->track_index >= 0) {
-        DrawHoloPlanet(hang, (int) DAT_0050c134, swrRace_Transition * 0.5f);
+        swrObjHang_DrawHoloPlanet(hang, (int) swrObjHang_courseShownPlanet, swrRace_Transition * 0.5f);
     }
-    if (DAT_0050c54c != 0) {
+    if (swrObjHang_courseTrackChosen != 0) {
         return;
     }
 
-    const int32_t SelectedTrackIdx = VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem);
+    const int32_t SelectedTrackIdx = swrObjHang_VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem);
     if (SelectedTrackIdx >= 0) {
         if (hang->circuitIdx < 4) {
             hang->track_index =
@@ -810,7 +842,7 @@ LAB_0043b5c4:
     sprintf(buffer, pTextMode);
     swrText_CreateTextEntry1(160, 24, 50, 255, 255, 255, buffer);
 
-    DrawTracks_delta(hang, DAT_0050c17c);
+    swrObjHang_DrawTracks_delta(hang, swrObjHang_courseShownCircuit);
     if (hang->track_index >= 0) {
         // TODO: Custom Planets?
         if (Track.PlanetIdx < 8) {
@@ -828,14 +860,25 @@ LAB_0043b5c4:
     }
 
     FUN_0043fe90(0x2d, 0x54, 0x1e);
-    if (DAT_0050c54c == 0) {
+    if (swrObjHang_courseTrackChosen == 0) {
+        // DELTA skip locked slots left between out-of-order unlocks (see UnlockedSlotCount)
+        const int prevSelectedItem = swrRace_MenuSelectedItem;
         FUN_00469c30(0, 1.0f, 1);
+        if (hang->circuitIdx < DEFAULT_NB_CIRCUIT_PER_TRACK &&
+            swrRace_MenuSelectedItem != prevSelectedItem) {
+            SnapSelectionToPlayable(hang, hang->circuitIdx,
+                                    swrRace_MenuSelectedItem > prevSelectedItem ? 1 : -1);
+            if (!swrObjHang_IsTrackPlayable_delta(hang, hang->circuitIdx, (char) swrRace_MenuSelectedItem)) {
+                swrRace_MenuSelectedItem = prevSelectedItem;
+            }
+        }
+        // END DELTA
         uint32_t puVar2 = *swrUI_localPlayersInputPressedBitset;
         if (swrMultiplayer_menuOverlayActive == 0) {
             if (swrControl_menuAcceptPressedEdge != 0 &&
                 (swrMultiplayer_IsMultiplayerEnabled() == 0 || swrMultiplayer_IsHost() != 0) &&
                 hang->track_index >= 0) {
-                if (multiplayer_enabled != 0) {
+                if (swrMultiplayer_enabled != 0) {
                     FUN_004118b0();
                     return;
                 }
@@ -846,11 +889,11 @@ LAB_0043b5c4:
                 FUN_00440550(0x54);
                 swrObjHang_InitTrackSprites_delta(hang, false);
                 swrObjHang_SetMenuState(hang, swrObjHang_STATE_SELECT_TRACK);
-                DAT_0050c54c = 1;
+                swrObjHang_courseTrackChosen = 1;
                 return;
             }
             if ((swrControl_cancelPressedEdge != 0) && (swrObjHang_menuAcceptLock == 0)) {
-                if (multiplayer_enabled) {
+                if (swrMultiplayer_enabled) {
                     FUN_004118b0();
                     return;
                 }
@@ -865,12 +908,12 @@ LAB_0043b5c4:
             }
         }
         uint8_t circuitIdx = hang->circuitIdx;
-        if (DAT_0050c17c == circuitIdx) {
+        if (swrObjHang_courseShownCircuit == circuitIdx) {
             // Move down
             if ((puVar2 & 0x8000) != 0) {
                 if (circuitIdx < g_CircuitIdxMax) {
                     hang->circuitIdx++;
-                    DAT_00e295d4 = -1;
+                    swrObjHang_settledMenuItem = -1;
                     FUN_00440550(0x58);
                     HandleCircuits_delta(hang);
                 } else {
@@ -884,7 +927,7 @@ LAB_0043b5c4:
                     FUN_00440550(0x4b);
                 } else {
                     hang->circuitIdx--;
-                    DAT_00e295d4 = -1;
+                    swrObjHang_settledMenuItem = -1;
                     FUN_00440550(88);
                     HandleCircuits_delta(hang);
                 }
@@ -892,7 +935,7 @@ LAB_0043b5c4:
         }
 
         if (hang->track_index >= 0) {
-            multiplayer_track_select = (int) hang->track_index;
+            swrMultiplayer_trackSelect = (int) hang->track_index;
             if (!swrMultiplayer_IsMultiplayerEnabled() || swrMultiplayer_IsHost() != 0) {
                 g_LoadTrackModel = Track.trackID;
                 FUN_0041e5a0();
@@ -902,7 +945,7 @@ LAB_0043b5c4:
 }
 
 // 0x0043b880
-void swrRace_CourseInfoMenu_delta(swrObjHang *hang) {
+void swrObjHang_CourseInfoMenu_delta(swrObjHang *hang) {
     // The preview loads a stock model; drop a previous track view so it is not mapped over it.
     track_registry_ApplyForCurrentTrack();
     int8_t iVar3;
@@ -964,8 +1007,8 @@ void swrRace_CourseInfoMenu_delta(swrObjHang *hang) {
             swrObjHang_courseInfoItemKinds[iVar3] = 3;
             swrObjHang_courseInfoItemKinds[swrObjHang_courseInfoItemCount] = 4;
         } else {
-            int32_t NumUnlockedTracks = VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem);
-            iVar6 = isTrackUnlocked(hang->circuitIdx, NumUnlockedTracks);
+            int32_t NumUnlockedTracks = swrObjHang_VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem);
+            iVar6 = swrObjHang_IsTrackUnlocked(hang->circuitIdx, NumUnlockedTracks);
             iVar3 = swrObjHang_courseInfoItemCount;
             if (iVar6 == 0) {
                 goto LAB_0043b9b4;
@@ -978,9 +1021,9 @@ void swrRace_CourseInfoMenu_delta(swrObjHang *hang) {
 LAB_0043b9b4:
 
     swrObjHang_courseInfoItemCount = iVar3;
-    const int32_t NumUnlockedTracks = VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem);
+    const int32_t NumUnlockedTracks = swrObjHang_VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem);
     const uint8_t ReqPlaceToProcceed =
-        GetRequiredPlaceToProceed(hang->circuitIdx, NumUnlockedTracks);
+        swrObjHang_GetRequiredPlaceToProceed(hang->circuitIdx, NumUnlockedTracks);
 
     // PosY is the fixed base row; swrUI_Front_TextMenu offsets each entry by (i * lineHeight),
     // so PosY must NOT be advanced per row -- doing so applied the offset twice and
@@ -1124,12 +1167,12 @@ LAB_0043b9b4:
 
     TrackInfo trackInfo = GetTrackInfo(hang->track_index);
     if (swrRace_Transition > 0.0) {
-        DrawHoloPlanet(hang, trackInfo.PlanetIdx, swrRace_Transition * 0.5);
+        swrObjHang_DrawHoloPlanet(hang, trackInfo.PlanetIdx, swrRace_Transition * 0.5);
     }
 
     if (swrObjHang_courseInfoLeaving == 0 && swrObjHang_courseInfoLeaving == 0) {
         if (hang->track_index < DEFAULT_NB_TRACKS) {
-            DrawTrackPreview(hang, hang->track_index, 0.5);
+            swrObjHang_DrawTrackPreview(hang, hang->track_index, 0.5);
         }
 
         // Track Name
@@ -1204,8 +1247,8 @@ LAB_0043b9b4:
 
         // "Must place xxx or better to progress"
         if (hang->isTournamentMode) {
-            iVar6 = VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem);
-            iVar6 = isTrackUnlocked(hang->circuitIdx, iVar6);
+            iVar6 = swrObjHang_VerifySelectedTrack_delta(hang, swrRace_MenuSelectedItem);
+            iVar6 = swrObjHang_IsTrackUnlocked(hang->circuitIdx, iVar6);
             if (iVar6 != 0) {
                 char *pMinPlace = ReqPlaceToProcceed == 3 ? g_pTxtMinPlace3rd : g_pTxtMinPlace4th;
                 pMinPlace = swrText_Translate(pMinPlace);
@@ -1466,13 +1509,13 @@ char *swrUI_GetTrackNameFromId_delta(int trackId) {
 }
 
 // 0x00440aa0
-bool isTrackPlayable_delta(swrObjHang *hang, char circuitIdx, char trackIdx) {
+int swrObjHang_IsTrackPlayable_delta(swrObjHang *hang, char circuitIdx, char trackIdx) {
     // DELTA custom circuits
     if (circuitIdx >= 4)
         return true;
 
     uint8_t tracksBitMask = swrRace_UnlockDataBase[circuitIdx + 1];
-    if ((multiplayer_enabled != 0) && (circuitIdx < '\x03')) {
+    if ((swrMultiplayer_enabled != 0) && (circuitIdx < '\x03')) {
         return true;
     }
     if (!hang->isTournamentMode) {
@@ -1482,7 +1525,7 @@ bool isTrackPlayable_delta(swrObjHang *hang, char circuitIdx, char trackIdx) {
 }
 
 // 0x00440af0
-int VerifySelectedTrack_delta(swrObjHang *hang, int selectedTrackIdx) {
+int swrObjHang_VerifySelectedTrack_delta(swrObjHang *hang, int selectedTrackIdx) {
     bool bIsPlayable;
     uint8_t trackCount = 0;
     // DELTA
@@ -1492,7 +1535,7 @@ int VerifySelectedTrack_delta(swrObjHang *hang, int selectedTrackIdx) {
         fflush(hook_log);
         return -1;
     }
-    while ((bIsPlayable = isTrackPlayable_delta(hang, hang->circuitIdx, trackCount),
+    while ((bIsPlayable = swrObjHang_IsTrackPlayable_delta(hang, hang->circuitIdx, trackCount),
             !bIsPlayable || (trackCount != selectedTrackIdx))) {
 
         trackCount++;

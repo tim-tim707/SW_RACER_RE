@@ -16,11 +16,28 @@
 
 #include <stdio.h>
 
-// ctype.h
+// The game's heap by explicit name. A file whose HostServices member accesses (.free, .fseek, ...)
+// can't take the renaming macros below defines CSTDLIB_HEAP_ONLY before including this.
+void* c_malloc(size_t size);
+void c_free(void* ptr);
+void* c_realloc(void* ptr, size_t size);
+
+#ifndef CSTDLIB_HEAP_ONLY
+
+// io.h
+#define _close_ADDR (0x004a03e0)
+#define _close c__close
+int _close(int fd);
+
 #define _filelength_ADDR (0x004a04e0)
 #define _filelength c__filelength
 long _filelength(int fd);
 
+#define _open_ADDR (0x004a0590)
+#define _open c__open
+int _open(const char* filename, int oflag);
+
+// ctype.h
 #define _isctype_ADDR (0x0049f440)
 #define _isctype c__isctype
 int _isctype(int c, int desc);
@@ -569,5 +586,7 @@ void* time_internal6();
 void* time_internal7(void* param_1, void* param_2);
 void* time_internal8(void* param_1);
 void* time_internal9(void* param_1, void* param_2);
+
+#endif // CSTDLIB_HEAP_ONLY
 
 #endif // CSTDLIB_H

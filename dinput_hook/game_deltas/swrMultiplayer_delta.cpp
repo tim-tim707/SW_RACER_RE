@@ -16,6 +16,7 @@ extern "C" {
 #include <Swr/swrMultiplayer.h>
 #include <Swr/swrAssetBuffer.h>
 #include <globals.h>
+#include <engine_config.h>
 
 extern FILE *hook_log;
 }
@@ -74,7 +75,7 @@ static void load_mp_settings_once() {
     fflush(hook_log);
 }
 
-int sithMulti_HandleIncomingPacket_delta(DPID dpid) {
+int sithMulti_HandleIncomingPacket_delta(tSithMessage *pMsg) {
     load_mp_settings_once();
 
     if (g_mp_packet_cap > 0 && g_mp_pump_count >= g_mp_packet_cap) {
@@ -84,7 +85,7 @@ int sithMulti_HandleIncomingPacket_delta(DPID dpid) {
         return 0;
     }
 
-    const int result = hook_call_original(sithMulti_HandleIncomingPacket, dpid);
+    const int result = hook_call_original(sithMulti_HandleIncomingPacket, pMsg);
 
     if (result == 1)
         g_mp_pump_count++;
@@ -96,7 +97,7 @@ int sithMulti_HandleIncomingPacket_delta(DPID dpid) {
 
 // --- 5+ laps in multiplayer ------------------------------------------------------------------
 // The MP race-setup lobby (swrUI_Menu_MpRaceSetup) clamps the host's lap stepper to 1..5: it bumps
-// the count by 1 and stops at 5. Everything downstream already supports more -- multiplayer_laps is
+// the count by 1 and stops at 5. Everything downstream already supports more -- swrMultiplayer_laps is
 // an int sent full-width over the wire (swrMultiplayer_BroadcastRaceSettings / _ApplyLobbyState copy
 // it verbatim, no re-clamp), and the race funnels it through the same swrObjHang_StartRace ->
 // hang->numLaps (signed char) -> judge->num_laps -> swrObjJdge_F2 path as single-player, which
@@ -144,7 +145,7 @@ int swrUI_Menu_MpRaceSetup_delta(swrUI_unk *self, unsigned int msg, void *elemen
                 laps = MP_LAPS_MAX; // wrap backward
         }
         ((swrUI_SetNumberValue_t *) swrUI_SetNumberValue_ADDR)(widget, laps);
-        multiplayer_laps = laps;
+        swrMultiplayer_laps = laps;
         // host -> all: track/laps/racers (msg 0x3a)
         ((swrMultiplayer_BroadcastRaceSettings_t *) swrMultiplayer_BroadcastRaceSettings_ADDR)();
         return 0;
@@ -170,7 +171,6 @@ int swrUI_Menu_MpRaceSetup_delta(swrUI_unk *self, unsigned int msg, void *elemen
 // because each machine upgrades its own pod, every player races with their own chosen upgrades.
 typedef void *(swrObjHang_BuildRosterMultiplayer_t)(swrObjHang *hang, int *out);
 
-static const int SCORE_IDENTIFIER_LOCAL = 0x4c6f636c; // 'Locl' -- the local player's score entry
 // Part condition fed to every upgrade category. The game stores condition as a byte where 0xFF is a
 // brand-new / fully-repaired part and 0 is worn out (swrRace_UpdatePartsHealth measures wear as
 // 0xFF - health and full repair writes 0xFF to every slot). swrRace_CalculateUpgradedStat scales the
@@ -181,7 +181,7 @@ void *swrObjHang_BuildRosterMultiplayer_delta(swrObjHang *hang, int *out) {
     void *result = hook_call_original(
         (swrObjHang_BuildRosterMultiplayer_t *) swrObjHang_BuildRosterMultiplayer_ADDR, hang, out);
 
-    if (!imgui_state.mp_allow_upgrades || multiplayer_enabled == 0)
+    if (!imgui_state.mp_allow_upgrades || swrMultiplayer_enabled == 0)
         return result;
     // The original no-ops when out is null (a measuring/query call, no roster built), so there is
     // nothing to upgrade then.
@@ -191,7 +191,7 @@ void *swrObjHang_BuildRosterMultiplayer_delta(swrObjHang *hang, int *out) {
         return result;
 
     swrScore *score = &swrScores[playerNumber];
-    if (score->identifier != SCORE_IDENTIFIER_LOCAL)
+    if (score->identifier != SWR_SCORE_ID_LOCAL)
         return result;
 
     // Build the per-category level + health byte arrays ApplyUpgradesToStats expects (category order
@@ -222,10 +222,12 @@ void *swrObjHang_BuildRosterMultiplayer_delta(swrObjHang *hang, int *out) {
 //     Validated against the roster bounds and the live 'Test' list; dropping the event matches
 //     vanilla's own no-op for a NULL slot pointer.
 //
-// (2) stdComm_UpdatePlayers and stdComm_GetSessionSettings call through stdComm_pDirectPlay with
-//     no NULL check, and the MP race-setup page polls both on a 500 ms timer -- so a teardown
-//     while the menu is up dereferences NULL. Fail the calls instead (GetSessionSettings' only
-//     caller, swrMultiplayer_GetSessionName, already maps failure to a NULL name).
+// (2) Every stdComm entry point except InitializeConnection calls through stdComm_pDirectPlay with
+//     no NULL check, and the MP menus keep calling them after a teardown (the race-setup page
+//     polls UpdatePlayers/GetSessionSettings on a 500 ms timer and calls SetSessionOpenState when
+//     shown). Fail each call the way vanilla InitializeConnection does (DPERR_UNINITIALIZED), or
+//     with the function's own failure value. GetSessionSettings' only caller,
+//     swrMultiplayer_GetSessionName, already maps failure to a NULL name.
 //
 // (5) Trigger-index desync. The wire event carries an INDEX into
 //     swrObjTrig_TriggerDescriptionArray, which is APPEND-ONLY for the process lifetime: nothing
@@ -244,6 +246,16 @@ typedef void(swrObjTrig_CreateAndActivateTriggerFromMultiplayerEvent_t)(int trig
                                                                         int player_index);
 typedef int(stdComm_UpdatePlayers_t)(unsigned int sessionNum);
 typedef int(stdComm_GetSessionSettings_t)(void *unused, StdCommSessionSettings *pSettings);
+typedef int(stdComm_SetSessionOpenState_t)(int unused, int sessionName, DWORD maxPlayers,
+                                           int bClosed);
+typedef unsigned int(swrMultiplayer_SetSessionDesc_t)(int unused, void *pSettings);
+typedef HRESULT(stdComm_HostSession_t)(int pSessionDesc);
+typedef HRESULT(stdComm_JoinSession_t)(int sessionIndex, wchar_t *password);
+typedef void(stdComm_EnumSessions_t)(int one, wchar_t *password);
+typedef void(stdComm_Close_t)(void);
+typedef int(stdComm_Receive_t)(DPID *pSender, void *pData, unsigned int *pLength);
+typedef DPID(stdComm_CreatePlayer_t)(wchar_t *const pPlayerName);
+typedef void(stdComm_DestroyPlayer_t)(DPID playerId);
 typedef swrModel_Node *(swrObjTrig_LoadAndInitializeTriggerModels_t) (int planet_id, int a2,
                                                                       swrModel_NodeTransformed *a3);
 
@@ -327,7 +339,7 @@ void swrObjTrig_CreateAndActivateTriggerFromMultiplayerEvent_delta(int trigger_i
 // and swrMultiplayer_ApplyPlayerJoin assigns it the vacated slot. Two things go stale around that
 // relocation. These four are declaration-only in src, so they are reached through their _ADDR casts.
 //
-// (3) Picks live per-slot in multiplayer_racer1_id[20], and the host's copy is authoritative
+// (3) Picks live per-slot in swrMultiplayer_aRacerIds[20], and the host's copy is authoritative
 //     (clients report with msg 0x33, the host re-broadcasts the array in the 0x3a lobby state).
 //     The relocated player never re-sends its pick, so it inherits the leaver's pod everywhere.
 //     Captured before the rejoin tears the session down and re-sent through RacerPick once the new
@@ -353,18 +365,18 @@ static bool g_rejoin_pick_pending = false;
 static int g_rejoin_pick = 0;
 
 void swrMultiplayer_JoinGame_delta(swrUI_unk *page) {
-    // multiplayer_rejoinPending is only ever set by the 'rejn' event handler; the original resets
+    // swrMultiplayer_rejoinPending is only ever set by the 'rejn' event handler; the original resets
     // it on entry, so read it first. playerNumber still holds our OLD slot here.
-    if (multiplayer_rejoinPending != 0 && multiplayer_enabled != 0 && playerNumber >= 0 &&
+    if (swrMultiplayer_rejoinPending != 0 && swrMultiplayer_enabled != 0 && playerNumber >= 0 &&
         playerNumber < 20) {
-        g_rejoin_pick = (&multiplayer_racer1_id)[playerNumber];
+        g_rejoin_pick = swrMultiplayer_aRacerIds[playerNumber];
         g_rejoin_pick_pending = true;
     }
 
     hook_call_original((swrMultiplayer_JoinGame_t *) swrMultiplayer_JoinGame_ADDR, page);
 
     // A failed (re)join shuts multiplayer down entirely; drop the pending pick with it.
-    if (multiplayer_enabled == 0)
+    if (swrMultiplayer_enabled == 0)
         g_rejoin_pick_pending = false;
 }
 
@@ -372,7 +384,7 @@ void swrMultiplayer_SetLocalPlayer_delta(int playerIndex) {
     hook_call_original((swrMultiplayer_SetLocalPlayer_t *) swrMultiplayer_SetLocalPlayer_ADDR,
                        playerIndex);
 
-    if (g_rejoin_pick_pending && multiplayer_enabled != 0) {
+    if (g_rejoin_pick_pending && swrMultiplayer_enabled != 0) {
         g_rejoin_pick_pending = false;
         // playerNumber is now the vacated slot; RacerPick writes the local array and reports the
         // pick to the host (msg 0x33), whose next 0x3a lobby broadcast propagates it to everyone.
@@ -391,26 +403,24 @@ void sithMulti_ProcessPlayerLost_delta(DPID idPlayer) {
                        idPlayer);
 
     // The judge entity only exists while a race runs, so lobby departures are unaffected.
-    if (slot >= 0 && slot < (int) std::size(multiplayer_aPlayerQuit) &&
+    if (slot >= 0 && slot < (int) std::size(swrMultiplayer_aPlayerQuit) &&
         swrEvent_GetItem('Jdge', 0) != NULL) {
-        multiplayer_aPlayerQuit[slot] = 1;
+        swrMultiplayer_aPlayerQuit[slot] = 1;
     }
 }
 
 void swrMultiplayer_PopulateRacerList_delta(void) {
     // The MP racer-list / race-results list (its own page; the lobby uses a different list).
     static const int MP_RACER_LIST_ID = 0x30d42;
-    // Byte offset of the row's player-slot ref inside swrUI_unk::unk560 (widget +0x56c).
-    static const int SWRUI_RACE_RESULT_ROW_SLOT_OFFSET = 0xc;
 
     swrUI_unk *list = swrUI_GetById(NULL, MP_RACER_LIST_ID);
     ((swrUI_RefreshListSelection_t *) swrUI_RefreshListSelection_ADDR)(list);
 
-    for (int slot = 0; slot < (int) std::size(multiplayer_aPlayerQuit); slot++) {
+    for (int slot = 0; slot < (int) std::size(swrMultiplayer_aPlayerQuit); slot++) {
         // Row per participating slot -- connected, retired mid-race, or finished -- rather than
         // vanilla's 0..activeCount-1.
         if (((swrMultiplayer_IsPlayerActive_t *) swrMultiplayer_IsPlayerActive_ADDR)(slot) == 0 &&
-            multiplayer_aPlayerQuit[slot] == 0 && multiplayer_aPlayerFinished[slot] == 0)
+            swrMultiplayer_aPlayerQuit[slot] == 0 && swrMultiplayer_aPlayerFinished[slot] == 0)
             continue;
 
         swrUI_unk *element = ((swrUI_CreateRaceResultRow_t *) swrUI_CreateRaceResultRow_ADDR)(slot);
@@ -419,7 +429,7 @@ void swrMultiplayer_PopulateRacerList_delta(void) {
         // Read back by swrUI_DrawRaceResultRow. Vanilla writes it straight into the widget's class
         // payload at +0x56c (MOV dword ptr [EAX+0x56c],ESI at 0x420cf3): a struct offset, NOT an
         // indirection through the int at +0x538.
-        *(int *) &element->unk560[SWRUI_RACE_RESULT_ROW_SLOT_OFFSET] = slot; // 0x560 + 0xc = 0x56c
+        element->result_player_slot = slot;
         ((swrUI_AddListElement_t *) swrUI_AddListElement_ADDR)(list, element);
     }
 }
@@ -550,7 +560,7 @@ int swrMultiplayer_ApplyPlayerName_delta(void *message) {
 }
 
 int swrMultiplayer_ApplyRacerPick_delta(void *message) {
-    // Writes multiplayer_racer1_id[slot] and swrRace_UnlockDataBase[slot*0x50] unchecked.
+    // Writes swrMultiplayer_aRacerIds[slot] and swrRace_UnlockDataBase[slot*0x50] unchecked.
     const int slot = mp_msg_int(message, MP_MSG_SENDER_SLOT);
     if (!mp_slot_in_range(slot)) {
         fprintf(hook_log, "[swrMultiplayer_delta] dropped racer-pick: slot %d out of range\n", slot);
@@ -577,6 +587,79 @@ int stdComm_GetSessionSettings_delta(void *unused, StdCommSessionSettings *pSett
                               unused, pSettings);
 }
 
+// DPERR_UNINITIALIZED, returned by vanilla stdComm_InitializeConnection when stdComm_pDirectPlay is
+// NULL.
+static const HRESULT STDCOMM_ERR_UNINITIALIZED = (HRESULT) 0x887700FA;
+// stdComm_Receive's "no message pending" result; sithMulti_HandleIncomingPacket ignores it.
+static const int STDCOMM_RECEIVE_NONE = -1;
+
+int stdComm_SetSessionOpenState_delta(int unused, int sessionName, DWORD maxPlayers, int bClosed) {
+    if (stdComm_pDirectPlay == NULL)
+        return 1;
+    return hook_call_original((stdComm_SetSessionOpenState_t *) stdComm_SetSessionOpenState_ADDR,
+                              unused, sessionName, maxPlayers, bClosed);
+}
+
+unsigned int swrMultiplayer_SetSessionDesc_delta(int unused, void *pSettings) {
+    if (stdComm_pDirectPlay == NULL)
+        return (unsigned int) STDCOMM_ERR_UNINITIALIZED;
+    return hook_call_original(
+        (swrMultiplayer_SetSessionDesc_t *) swrMultiplayer_SetSessionDesc_ADDR, unused, pSettings);
+}
+
+HRESULT stdComm_HostSession_delta(int pSessionDesc) {
+    if (stdComm_pDirectPlay == NULL) {
+        // Mirrors the original's Open-failure path.
+        stdComm_bIsServer = 0;
+        stdComm_bGameActive = 0;
+        return STDCOMM_ERR_UNINITIALIZED;
+    }
+    return hook_call_original((stdComm_HostSession_t *) stdComm_HostSession_ADDR, pSessionDesc);
+}
+
+HRESULT stdComm_JoinSession_delta(int sessionIndex, wchar_t *password) {
+    if (stdComm_pDirectPlay == NULL)
+        return STDCOMM_ERR_UNINITIALIZED;
+    return hook_call_original((stdComm_JoinSession_t *) stdComm_JoinSession_ADDR, sessionIndex,
+                              password);
+}
+
+void stdComm_EnumSessions_delta(int one, wchar_t *password) {
+    if (stdComm_pDirectPlay == NULL) {
+        // The original clears the session list before enumerating into it.
+        stdComm_numSessionSettings = 0;
+        return;
+    }
+    hook_call_original((stdComm_EnumSessions_t *) stdComm_EnumSessions_ADDR, one, password);
+}
+
+void stdComm_Close_delta(void) {
+    if (stdComm_pDirectPlay == NULL) {
+        stdComm_bGameActive = 0;
+        stdComm_bIsServer = 0;
+        return;
+    }
+    hook_call_original((stdComm_Close_t *) stdComm_Close_ADDR);
+}
+
+int stdComm_Receive_delta(DPID *pSender, void *pData, unsigned int *pLength) {
+    if (stdComm_pDirectPlay == NULL)
+        return STDCOMM_RECEIVE_NONE;
+    return hook_call_original((stdComm_Receive_t *) stdComm_Receive_ADDR, pSender, pData, pLength);
+}
+
+DPID stdComm_CreatePlayer_delta(wchar_t *const pPlayerName) {
+    if (stdComm_pDirectPlay == NULL)
+        return 0;
+    return hook_call_original((stdComm_CreatePlayer_t *) stdComm_CreatePlayer_ADDR, pPlayerName);
+}
+
+void stdComm_DestroyPlayer_delta(DPID playerId) {
+    if (stdComm_pDirectPlay == NULL)
+        return;
+    hook_call_original((stdComm_DestroyPlayer_t *) stdComm_DestroyPlayer_ADDR, playerId);
+}
+
 int stdComm_Send_delta(DPID idFrom, DPID idTo, LPVOID lpData, DWORD dwDataSize, DWORD dwFlags) {
     load_mp_settings_once();
 
@@ -600,5 +683,7 @@ int stdComm_Send_delta(DPID idFrom, DPID idTo, LPVOID lpData, DWORD dwDataSize, 
         }
     }
 
+    if (stdComm_pDirectPlay == NULL)
+        return STDCOMM_ERR_UNINITIALIZED;
     return hook_call_original(stdComm_Send, idFrom, idTo, lpData, dwDataSize, dwFlags);
 }

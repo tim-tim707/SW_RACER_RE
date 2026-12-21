@@ -43,24 +43,24 @@
 #define swrModel_MeshMaterialSetColors_ADDR (0x0042B5E0)
 #define swrModel_NodeSetColorsOnAllMaterials_ADDR (0x0042B640)
 #define swrSprite_UpdateLensFlareSpriteSettings_ADDR (0x0042BA20)
-#define UpdateSunAndLensFlareSprites2_ADDR (0x0042BB50)
-#define UpdateSunAndLensFlareSprites_ADDR (0x0042C1A0)
-#define SetSunSpriteAlpha_Maybe_ADDR (0x0042c2d0)
-#define SetSunSprite_ADDR (0x0042c2e0)
-#define SetLensFlareSprite_ADDR (0x0042c380)
-#define ResetSunAndLensFlareSprites_ADDR (0x0042c3e0)
+#define swrSprite_UpdateSunAndLensFlareForSun_ADDR (0x0042BB50)
+#define swrSprite_UpdateSunAndLensFlareSprites_ADDR (0x0042C1A0)
+#define swrSprite_SetSunSpriteAlpha_ADDR (0x0042c2d0)
+#define swrSprite_SetSunSprite_ADDR (0x0042c2e0)
+#define swrSprite_SetLensFlareSprite_ADDR (0x0042c380)
+#define swrSprite_ResetSunAndLensFlareSprites_ADDR (0x0042c3e0)
 
-#define ResetPlayerSpriteValues_ADDR (0x0042C400)
-#define SetPlayerSpritePositionOnMap_ADDR (0x0042C420)
-#define ResetLightStreakSprites_ADDR (0x0042C460)
-#define InitLightStreak_ADDR (0x0042C490)
-#define SetLightStreakSpriteIDs_ADDR (0x0042C4E0)
-#define ResetWorldSpriteCount_Maybe_ADDR (0x0042c500)
+#define swrSprite_ResetPlayerSpriteValues_ADDR (0x0042C400)
+#define swrSprite_SetPlayerPositionOnMap_ADDR (0x0042C420)
+#define swrSprite_ResetLightStreakSprites_ADDR (0x0042C460)
+#define swrSprite_InitLightStreak_ADDR (0x0042C490)
+#define swrSprite_SetLightStreakSpriteIDs_ADDR (0x0042C4E0)
+#define swrSprite_ResetWorldSpriteCount_ADDR (0x0042c500)
 
 #define swrText_CreateTextEntry2_ADDR (0x0042C7A0)
-#define UpdateLightStreakSprites_ADDR (0x0042C800)
+#define swrSprite_UpdateLightStreakSprites_ADDR (0x0042C800)
 
-#define DisableIngameSprites_ADDR (0x0042D510)
+#define swrSprite_DisableIngameSprites_ADDR (0x0042D510)
 
 #define swrModel_NodeSetRotationByEulerAngles_ADDR (0x004315F0)
 #define swrModel_NodeSetTranslation_ADDR (0x00431620)
@@ -78,7 +78,7 @@
 #define swrModel_MeshGetCollisionData_ADDR (0x004317E0)
 #define swrModel_MeshGetAABB_ADDR (0x00431820)
 #define swrModel_NodeGetMesh_ADDR (0x00431850)
-#define swrModel_MeshSetCollisionData_Maybe_ADDR (0x00431860)
+#define swrModel_MeshMaterialSetTexture_ADDR (0x00431860)
 #define swrModel_ClassifyMaterialFacing_ADDR (0x00431880)
 
 #define swrModel_MeshGetBehavior_ADDR (0x004318b0)
@@ -86,16 +86,17 @@
 #define swrModel_NodeModifyFlags_ADDR (0x00431A50)
 #define swrModel_NodeGetFlags1Or2_ADDR (0x00431B00)
 #define swrModel_NodeInit_ADDR (0x00431B20)
-#define swrViewport_ResetCameraState_Maybe_ADDR (0x00431ba0)
+#define swrModel_MeshSetBehavior_ADDR (0x00431b90)
+#define swrViewport_ResetRenderState_ADDR (0x00431ba0)
 
 // Sphere / ray vs mesh collision (the swept-collision pipeline).
 #define swrModel_PointInTriangle_ADDR (0x00441040)
 #define swrModel_RecordClosestHit_ADDR (0x00441390)
 #define swrModel_TestTriangleEdges_ADDR (0x004414e0)
-#define IntersectSegmentPlane_ADDR (0x00441710)
+#define rdMath_IntersectSegmentPlane_ADDR (0x00441710)
 #define swrModel_ClipAndTestTriangle_ADDR (0x00441810)
 #define swrModel_CollideSphereTriangle_ADDR (0x00442090)
-#define IntersectRayPlane_ADDR (0x00442470)
+#define rdMath_IntersectRayPlane_ADDR (0x00442470)
 #define swrModel_CollideRayTriangle_ADDR (0x00442550)
 
 #define swrModel_MeshCollisionFaceCallbackIndexed_ADDR (0x00442720)
@@ -139,12 +140,13 @@
 #define swrModel_LoadAllAnimationsOfModel_ADDR (0x00448BD0)
 
 #define swrModel_FixupAltNodePointers_ADDR (0x00448c70)
+#define swrModel_CompensateRootMotion_ADDR (0x0044b060)
 #define swrModel_SetAnimListSpeed_ADDR (0x0044b330)
 
 #define swrModel_AnimationsSetSettings_ADDR (0x0044B360)
-#define swrModel_NodeGetAnimSpeed_Maybe_ADDR (0x0044b470)
+#define swrModel_GetAnimListTime_ADDR (0x0044b470)
 
-// Per-node render-matrix (MVP) compose + cache into swrModel_NodeTransformed +0xf4.
+// Bone-animated mesh parts: render matrix cached into rdModel3HNode::boneMatrix.
 #define swrModel_GetNodeYaw_ADDR (0x0044b4a0)
 #define swrModel_CachePrecomputedMatrices_ADDR (0x0044bbe0)
 #define swrModel_ComputeNodeRenderMatrix_ADDR (0x0044bfb0)
@@ -192,14 +194,14 @@
 #define swrModel_FxAnimGetState_Maybe_ADDR (0x0046d690)
 #define swrRace_ApplyPartSinkOffset_ADDR (0x0046d6a0)
 #define swrMath_StepTowardClamped_ADDR (0x0046d730)
-#define BuildBasisFromDirection_ADDR (0x00481100)
-#define BuildLookAtTransform_ADDR (0x00481220)
-#define swrModel_ComputeNodeWorldMatrix_Maybe_ADDR (0x004816f0)
-#define swrModel_ComputeNodeChainMatrix_Maybe_ADDR (0x004819b0)
+#define rdMatrix_BuildBasisFromDirection_ADDR (0x00481100)
+#define rdMatrix_BuildLookAtTransform_ADDR (0x00481220)
+#define swrModel_ComputeNodeWorldMatrix_ADDR (0x004816f0)
+#define swrModel_ComputeNodeChainMatrix_ADDR (0x004819b0)
 #define swrModel_DeformPoddConnectionMesh_ADDR (0x00481c30)
-#define swrModel_TransformPointAndDir_Maybe_ADDR (0x00482dd0)
-#define swrViewport_AdvanceFrameParity_Maybe_ADDR (0x00482e20)
-#define DistanceToNearestViewportCamera_ADDR (0x00482e60)
+#define swrModel_TransformPointAndDir_ADDR (0x00482dd0)
+#define swrViewport_AdvanceFrameParity_ADDR (0x00482e20)
+#define swrViewport_DistanceToNearestCamera_ADDR (0x00482e60)
 
 void* swrModel_AllocMaterial(unsigned int offset, unsigned int byteSize);
 
@@ -216,7 +218,7 @@ void* swrModel_ExtractTextureTile(void* outTile, void* src, int x, int y, int ti
 
 void swrModel_ClearSceneAnimations();
 void swrModel_LoadAnimation(swrModel_Animation* animation);
-double swrModel_AnimationComputeInterpFactor(swrModel_Animation* anim, float anim_time, int key_frame_index);
+long double swrModel_AnimationComputeInterpFactor(swrModel_Animation* anim, float anim_time, int key_frame_index);
 void swrModel_AnimationInterpolateSingleValue(float* result, swrModel_Animation* anim, float time, int key_frame_index);
 void swrModel_AnimationInterpolateVec3(rdVector3* result, swrModel_Animation* anim, float time, int key_frame_index);
 void swrModel_AnimationInterpolateAxisAngle(rdVector4* result, swrModel_Animation* animation, float time, int key_frame_index);
@@ -241,34 +243,34 @@ void swrModel_AnimationSetLoopTransitionSpeed(swrModel_Animation* anim, float tr
 swrModel_MeshMaterial* swrModel_NodeFindFirstMeshMaterial(swrModel_Node* node);
 void swrModel_MeshMaterialSetColors(swrModel_MeshMaterial* a1, int16_t a2, int16_t a3, int16_t a4, int16_t a5_G, int16_t a6, int16_t a7);
 void swrModel_NodeSetColorsOnAllMaterials(swrModel_Node* a1_pJdge0x10, int a2, int a3, int a4, int a5_G, int a6, int a7);
-void swrSprite_UpdateLensFlareSpriteSettings(int16_t id, int a2, int a3, float a4, float width, float a6, uint8_t r, uint8_t g, uint8_t b);
-void UpdateSunAndLensFlareSprites2(int a1, int a2, int a3);
-void UpdateSunAndLensFlareSprites(swrViewport* a1);
+void swrSprite_UpdateLensFlareSpriteSettings(int16_t id, int x, int y, float size, float spread, float intensity, uint8_t r, uint8_t g, uint8_t b);
+void swrSprite_UpdateSunAndLensFlareForSun(int screenX, int screenY, int sun);
+void swrSprite_UpdateSunAndLensFlareSprites(swrViewport* viewport);
 
-// Sets just the alpha component of a sun sprite's color (best guess).
-void SetSunSpriteAlpha_Maybe(int index, unsigned char alpha);
+// Sets just the alpha component of a sun sprite's color.
+void swrSprite_SetSunSpriteAlpha(int index, unsigned char alpha);
 
 // Stores the sprite id, world position, clamp values, and rgba color for a sun sprite.
-void SetSunSprite(int index, int spriteId, float* position, int param4, unsigned char r, unsigned char g, unsigned char b, unsigned char a);
+void swrSprite_SetSunSprite(int index, int spriteId, float* position, float scale, unsigned char r, unsigned char g, unsigned char b, unsigned char a);
 
 // Stores the sprite id, params, and rgb color for a lens-flare sprite of a sun.
-void SetLensFlareSprite(int sunIndex, int flareIndex, int spriteId, int param4, int param5, unsigned char r, unsigned char g, unsigned char b);
+void swrSprite_SetLensFlareSprite(int sunIndex, int flareIndex, int spriteId, float spread, float size, unsigned char r, unsigned char g, unsigned char b);
 
 // Resets all lens-flare and sun sprite ids to clear the sprite state.
-void ResetSunAndLensFlareSprites(void);
-void ResetPlayerSpriteValues();
-void SetPlayerSpritePositionOnMap(int player_id, const rdVector3* position, int unknown_value);
-void ResetLightStreakSprites();
-void InitLightStreak(int index, rdVector3* position);
-void SetLightStreakSpriteIDs(int index, int sprite_id1, int sprite_id2);
+void swrSprite_ResetSunAndLensFlareSprites(void);
+void swrSprite_ResetPlayerSpriteValues();
+void swrSprite_SetPlayerPositionOnMap(int player_id, const rdVector3* position, int unknown_value);
+void swrSprite_ResetLightStreakSprites();
+void swrSprite_InitLightStreak(int index, rdVector3* position);
+void swrSprite_SetLightStreakSpriteIDs(int index, int sprite_id1, int sprite_id2);
 
-// Clears the world-sprite occlusion count sampled by the HUD (best guess).
-void ResetWorldSpriteCount_Maybe(void);
+// Clears the world-sprite occlusion count sampled by the HUD.
+void swrSprite_ResetWorldSpriteCount(void);
 
 void swrText_CreateTextEntry2(int16_t screen_x, int16_t screen_y, char r, char g, char b, char a, char* screenText);
-void UpdateLightStreakSprites(swrViewport* a1);
+void swrSprite_UpdateLightStreakSprites(swrViewport* a1);
 
-void DisableIngameSprites();
+void swrSprite_DisableIngameSprites();
 
 void swrModel_NodeSetRotationByEulerAngles(swrModel_NodeTransformed* node, float rot_x, float rot_y, float rot_z);
 void swrModel_NodeSetTranslation(swrModel_NodeTransformed* node, float x, float y, float z);
@@ -287,33 +289,34 @@ void swrModel_MeshGetCollisionData(swrModel_Mesh* mesh, int disable, swrModel_Co
 void swrModel_MeshGetAABB(swrModel_Mesh* mesh, float* aabb);
 swrModel_Mesh* swrModel_NodeGetMesh(swrModel_NodeMeshGroup* node, int a2);
 
-// Stores collision data on a mesh when the type matches (best guess).
-void swrModel_MeshSetCollisionData_Maybe(int mesh, int type, void* data);
+// Sets material->material_texture when property == SWR_MESH_MATERIAL_PROP_TEXTURE (the only one used).
+void swrModel_MeshMaterialSetTexture(swrModel_MeshMaterial* material, int property, swrModel_MaterialTexture* texture);
 // Classifies a mesh material's collision facing (front/back/double-sided) for the ray test.
 int swrModel_ClassifyMaterialFacing(swrModel_MeshMaterial* material, int enable);
 
 swrModel_Behavior* swrModel_MeshGetBehavior(swrModel_Mesh* mesh);
+void swrModel_MeshSetBehavior(swrModel_Mesh* mesh, swrModel_Behavior* behavior);
 
 void swrModel_NodeModifyFlags(swrModel_Node* node, int flag_id, int value, char modify_children, int modify_op);
 uint32_t swrModel_NodeGetFlags1Or2(swrModel_Node* node, int flag_id);
 void swrModel_NodeInit(swrModel_Node* node, uint32_t base_flags);
 
-// Resets the camera and view globals to their default scale, field of view, and flags (best guess).
-void swrViewport_ResetCameraState_Maybe(void);
+// Resets camera translation/rotation, frame clear flags, GameSettingFlags and viewport render defaults.
+void swrViewport_ResetRenderState(void);
 
 // Sphere/ray-vs-mesh collision (distinct from the closest-point query family
 // further down). The MeshCollisionFaceCallback* below are the per-face hooks
 // that feed these triangle/edge tests; results land in the global closest-hit.
 int swrModel_PointInTriangle(float* origin, float* a, float* b, float* c, rdVector3* edgeAB, rdVector3* edgeBC, rdVector3* edgeCA);
 void swrModel_RecordClosestHit(float distSq, float* point, float* hitPoint, float* normal);
-void swrModel_TestTriangleEdges(float* point, float* a, float* b, float* c, float* p5, void* face);
+void swrModel_TestTriangleEdges(float* point, float* a, float* b, float* c, float* center, float* normal);
 
 // Solves and writes the intersection point of a segment with a plane.
-void IntersectSegmentPlane(rdVector3* out, rdVector3* segStart, rdVector3* segEnd, rdVector3* planeNormal, float planeDist);
-void swrModel_ClipAndTestTriangle(float* normal, float* a, float* b, float* c, void* p5, void* face, void* p7);
+void rdMath_IntersectSegmentPlane(rdVector3* out, rdVector3* segStart, rdVector3* segEnd, rdVector3* planeNormal, float planeDist);
+void swrModel_ClipAndTestTriangle(float* closest, float* a, float* b, float* c, float* center, float distSq, float* normal);
 void swrModel_CollideSphereTriangle(float* faceNormal, float* a, float* b, float* c, float* point);
 // ray = {origin[3], dir[3], maxDist} (the swrModel_collisionRay* globals laid out contiguously)
-float IntersectRayPlane(float* plane, float* ray, rdVector3* outPoint);
+long double rdMath_IntersectRayPlane(float* plane, float* ray, rdVector3* outPoint);
 void swrModel_CollideRayTriangle(float* plane, float* a, float* b, float* c, float* ray);
 
 void swrModel_MeshCollisionFaceCallbackIndexed(swrModel_CollisionVertex* vertices, int16_t primitive_type, uint16_t* indices);
@@ -321,7 +324,7 @@ void swrModel_MeshCollisionFaceCallback(swrModel_CollisionVertex* vertices, int1
 
 void swrModel_MeshCollisionFaceCallback2Indexed(swrModel_CollisionVertex* a1, int16_t primitive_type, uint16_t* indices);
 void swrModel_MeshCollisionFaceCallback2(swrModel_CollisionVertex* a1, int16_t primitive_type);
-void swrModel_MeshIterateOverCollisionFaces(swrModel_Mesh* mesh);
+float swrModel_MeshIterateOverCollisionFaces(swrModel_Mesh* mesh);
 
 // Broad-phase: triangle/quad vs the active collision bounds.
 int swrModel_QuadInCollisionBounds(float* a, float* b, float* c, float* d);
@@ -333,10 +336,10 @@ void swrModel_TransformCollisionResult(unsigned char flags);
 void swrModel_CollideMeshNode(swrModel_Node* node, void* query, unsigned int flags);
 void swrModel_CollideNodeRecursive(swrModel_NodeTransformed* node, void* query, unsigned int flags);
 // Sphere sweep: setup global state, then resolve the slide/deflection after traversal.
-void swrModel_SetupSphereCollision(float* center, float radius, float* velocity, float a4, float a5);
-int swrModel_ResolveSphereCollision(rdVector3* pos, float radius, rdVector3* dir, float a4, float a5, rdVector3* outNormal, rdVector3* a7, float* outHit);
+void swrModel_SetupSphereCollision(float* center, float radius, float* axis, float slabMax, float slabMin);
+int swrModel_ResolveSphereCollision(rdVector3* pos, float radius, rdVector3* axis, float slabMax, float slabMin, rdVector3* outNormal, rdVector3* outSlide, float* outHit);
 // Public sphere-vs-model entry (setup -> recurse -> resolve).
-int swrModel_CollideSphereWithModel(swrModel_NodeTransformed* node, rdVector3* center, float radius, rdVector3* velocity, float a5, float a6, rdVector3* outNormal, rdVector3* a8, float* outHit);
+int swrModel_CollideSphereWithModel(swrModel_NodeTransformed* node, rdVector3* center, float radius, rdVector3* axis, float slabMax, float slabMin, rdVector3* outNormal, rdVector3* outSlide, float* outHit);
 // Ray/segment variant of the pipeline.
 void swrModel_TransformCollisionVerts(unsigned char flags, int count, int dst, rdVector3* src);
 void swrModel_CollideMeshNodeRay(swrModel_Node* node, void* query, unsigned int flags);
@@ -353,9 +356,9 @@ void swrModel_LoadTextureDataAndPalette(int* texture_offsets, uint8_t** texture_
 void swrModel_InitializeTextureBuffer();
 void swrModel_LoadModelTexture(TEXID texture_index, swrMaterial** material_ptr, uint8_t** palette_data_ptr);
 
-bool swrModel_MeshMaterialAlreadyByteSwapped(swrModel_MeshMaterial* mesh_material);
-bool swrModel_MeshTextureAlreadyByteSwapped(swrModel_MaterialTexture* texture);
-bool swrModel_MaterialAlreadyByteSwapped(swrModel_Material* material);
+int swrModel_MeshMaterialAlreadyByteSwapped(swrModel_MeshMaterial* mesh_material);
+int swrModel_MeshTextureAlreadyByteSwapped(swrModel_MaterialTexture* texture);
+int swrModel_MaterialAlreadyByteSwapped(swrModel_Material* material);
 void swrModel_ByteSwapNode(swrModel_Node* node);
 void swrModel_ByteSwapAnimation(swrModel_Animation* animation);
 void swrModel_ByteSwapModelData(swrModel_Header* header);
@@ -370,13 +373,15 @@ void swrModel_SetAnimListSpeed(swrModel_Animation** anims, float speed);
 void swrModel_AnimationsSetSettings(swrModel_Animation** anims, float animation_time, float loop_start_time, float loop_end_time, bool set_loop, float transition_speed, float loop_transition_speed);
 
 // Returns a node's animation speed field, defaulting when the node is null (best guess).
-float swrModel_NodeGetAnimSpeed_Maybe(int** node);
+void swrModel_CompensateRootMotion(swrModel_Node** nodes, swrModel_Animation** anims, rdVector3* prevPos, float maxStep);
 
-// Per-node render-matrix caching (fills swrModel_NodeTransformed +0xf4 block used for collision/render).
-float swrModel_GetNodeYaw(int a1, int* nodePair);
+float swrModel_GetAnimListTime(swrModel_Animation** anims);
+
+// Bone-animated mesh parts: render matrix cached into rdModel3HNode::boneMatrix.
+float swrModel_GetNodeYaw(swrModel_Node** nodes, swrModel_Animation** anims);
 void swrModel_CachePrecomputedMatrices(void);
-void swrModel_ComputeNodeRenderMatrix(swrModel_NodeTransformed* node, int a2);
-void swrModel_CopyNodeRenderMatrix(void* srcNode, swrModel_NodeTransformed* dstNode, int a3);
+void swrModel_ComputeNodeRenderMatrix(rdModel3HNode* node, int vertexBaseOffset);
+void swrModel_CopyNodeRenderMatrix(swrModel_NodeMeshGroup* srcNode, rdModel3HNode* dstNode, int vertexBaseOffset);
 
 Gfx* swrModel_MeshGetDisplayList(const swrModel_Mesh* a1);
 
@@ -400,7 +405,7 @@ int swrModel_FxAnimGetState_Maybe(void);
 
 // Adds the pod's vertical sink offset (swrRace 0x250) to the Z translation of the engine /
 // cockpit part transforms (partXf[1..5]) each frame. Misnamed historically as anim timers.
-void swrRace_ApplyPartSinkOffset(int entity);
+void swrRace_ApplyPartSinkOffset(swrRace* player);
 
 // Rate-limited approach: clamps value into [current - lower, current + upper], then into
 // [min, max] (asymmetric step toward a target).
@@ -412,29 +417,31 @@ void swrModel_NodeSetAnimationFlagsAndSpeed(swrModel_Node* node, swrModel_Animat
 // Inner helpers of the closest-point query: swrModel_ClosestPointOnTriangle (@0x482120) de-quantizes
 // the model's short verts + transform, then calls ...Impl on float verts; ...Impl tests via ...2.
 int swrModel_PointInTriangle2(float* origin, float* a, float* b, float* c, rdVector3* edgeAB, rdVector3* edgeBC, rdVector3* edgeCA);
-float swrModel_ClosestPointOnTriangleImpl(float* query, float* a, float* b, float* c, float maxDistSq, float* outPoint, float* outNormal);
+long double swrModel_ClosestPointOnTriangleImpl(float* query, float* a, float* b, float* c, float maxDistSq, float* outPoint, float* outNormal);
 
 // Builds an orthonormal basis and offset origin from a direction and up vector.
-void BuildBasisFromDirection(rdVector3* outBasis, rdVector3* origin, rdVector3* direction, rdVector3* up, float length);
+void rdMatrix_BuildBasisFromDirection(rdMatrix44* out, rdVector3* origin, rdVector3* direction, rdVector3* up, float length);
 
 // Builds a yaw/pitch/roll look-at orientation and writes both the transform struct and matrix.
-void BuildLookAtTransform(rdVector3* from, rdVector3* to, rdMatrix44* outMatrix, swrTranslationRotation* outTR, float roll);
+void rdMatrix_BuildLookAtTransform(rdVector3* from, rdVector3* to, rdMatrix44* outMatrix, swrTranslationRotation* outTR, float roll);
 
 void swrModel_NodeSetLodDistances(swrModel_NodeLODSelector* node, float* a2);
-void swrModel_SetupFaceNormal(int vertexArray, int faceOut, int i0, int i1, int i2); // rdMath_CalcSurfaceNormal + store the 3 vertex indices
+void swrModel_SetupFaceNormal(rdVector3* vertices, RdFace* face, int i0, int i1, int i2); // rdMath_CalcSurfaceNormal + store the 3 vertex indices
 
-// Deforms the pod engine-cable connection mesh, rewriting its tube vertices and face normals by energy.
-void swrModel_DeformPoddConnectionMesh(swrModel_Node* node, int unk2, int unk3, int unk4, int unk5, float energy, float maxEnergy, int unk8);
+// Deforms the pod engine-cable connection mesh ("aes*"): below energy/maxEnergy it rebuilds a sagging
+// 27-vertex tube whose wave scales with amplitude, otherwise restores the straight rest shape.
+// unk2/unk3/unk5/unk8 are only forwarded to the child recursion.
+void swrModel_DeformPoddConnectionMesh(swrModel_Node* node, rdVector3* unk2, rdVector3* unk3, float amplitude, float unk5, float energy, float maxEnergy, int unk8);
 
 int swrModel_NodeComputeFirstMeshAABB(swrModel_Node* node, float* aabb, int a3);
 
 // Closest-point-on-model surface query (collision / ground projection).
 // Test one transformed triangle; if its closest point to the query beats minDistSq,
 // write outPoint/outNormal and update minDistSq.
-void swrModel_ClosestPointOnTriangle(short* v0, short* v1, short* v2, rdMatrix44* transform, float* minDistSq, int mode, rdVector3* outPoint, rdVector3* outNormal);
+void swrModel_ClosestPointOnTriangle(short* v0, short* v1, short* v2, rdMatrix44* transform, float* minDistSq, rdVector3* queryPoint, rdVector3* outPoint, rdVector3* outNormal);
 // Walk an N64 GBI display list (0x01 = load verts, 0x05 = 1 tri, 0x06 = 2 tris, 0xdf = end),
 // testing each triangle via swrModel_ClosestPointOnTriangle.
-void swrModel_ClosestPointInDisplayList(Gfx* displayList, rdMatrix44* transform, float* minDistSq, int mode, rdVector3* outPoint, rdVector3* outNormal);
+void swrModel_ClosestPointInDisplayList(Gfx* displayList, rdMatrix44* transform, float* minDistSq, rdVector3* queryPoint, rdVector3* outPoint, rdVector3* outNormal);
 // Test all of a node's meshes (mode 0 = via display list, else raw vertices).
 void swrModel_NodeClosestPoint(swrModel_Node* node, rdMatrix44* transform, int mode, float* minDistSq, rdVector3* queryPoint, rdVector3* outPoint, rdVector3* outNormal);
 // Pick the LOD child index for a node from its per-level distance thresholds (-1 = none).
@@ -445,23 +452,23 @@ void swrModel_NodeTreeClosestPoint(swrModel_Node* targetNode, swrModel_Node* nod
 // Entry point: find the surface point on a model nearest queryPoint, writing outPoint + outNormal.
 void swrModel_FindClosestPointOnModel(swrModel_Node* node, swrModel_Node* targetNode, rdVector3* queryPoint, int maxNodeDepth, void* nodeChainOut, rdVector3* outPoint, rdVector3* outNormal);
 
-// Transforms a point and direction into a frame-described coordinate space (best guess).
-void swrModel_TransformPointAndDir_Maybe(rdVector3* outPoint, rdVector3* outDir, int frameDesc, rdVector3* point, rdVector3* dir);
+// Transforms a point and a direction through the matrix of a NULL-terminated node chain.
+void swrModel_TransformPointAndDir(rdVector3* outPoint, rdVector3* outDir, swrModel_Node** nodeChain, rdVector3* point, rdVector3* dir);
 
-// Advances per-frame buffer parity, stepping a ring counter and flipping a toggle (best guess).
-void swrViewport_AdvanceFrameParity_Maybe(void);
+// Steps the 0..2 frame counter and flips the display-list double-buffer parity; once per frame.
+void swrViewport_AdvanceFrameParity(void);
 
-void swrModel_LoadPuppet(MODELID model, INGAME_MODELID index, int a3, float a4);
+void swrModel_LoadPuppet(MODELID model, INGAME_MODELID index, int kind, float a4); // kind = swrObjElmo_KIND
 
 void swrModel_SwapSceneModels(int index, int index2);
 
 
-// Walks the node tree accumulating transforms and writes the target node's world matrix (best guess).
-void swrModel_ComputeNodeWorldMatrix_Maybe(swrModel_Node* target, float* outMatrix, swrModel_Node* node, rdMatrix44* parentMatrix);
+// Walks the node tree accumulating transforms and writes the target node's world matrix.
+void swrModel_ComputeNodeWorldMatrix(swrModel_Node* target, float* outMatrix, swrModel_Node* node, rdMatrix44* parentMatrix);
 
-// Walks a node-pointer list, multiplying billboard-node transforms into the output matrix (best guess).
-void swrModel_ComputeNodeChainMatrix_Maybe(int* nodeList, rdMatrix44* outMatrix);
+// Walks a node-pointer list, multiplying billboard-node transforms into the output matrix.
+void swrModel_ComputeNodeChainMatrix(swrModel_Node** nodeList, rdMatrix44* outMatrix);
 
 // Returns the distance from a point to the nearest point in a global set, or a default when empty (best guess).
-float DistanceToNearestViewportCamera(rdVector3* point);
+float swrViewport_DistanceToNearestCamera(rdVector3* point);
 #endif // SWRMODEL_H

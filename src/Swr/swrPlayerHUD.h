@@ -11,7 +11,7 @@
 //     -> swrPlayerHUD_RenderViewport(viewport, secondaryPass)
 //          if (InRaceSpritesEnabled)  // HUD orchestrator enable, set by swrPlayerHUD_Enable
 //              -> FUN_0042c1a0            (target indicators -- not yet named)
-//              -> UpdateLightStreakSprites     (light-streak motion-blur sprites, see swrModel.h)
+//              -> swrSprite_UpdateLightStreakSprites     (light-streak motion-blur sprites, see swrModel.h)
 //              -> swrPlayerHUD_RenderWorldSprites
 //              -> swrWeather_RenderParticles   (see swrWeather.h)
 //              -> swrPlayerHUD_RenderDistanceText
@@ -30,8 +30,8 @@
 #define swrPlayerHUD_RenderDistanceText_ADDR (0x0042c510)
 
 // NOTE: 0x0042c800 (the light-streak motion-blur updater) is declared as
-// UpdateLightStreakSprites in swrModel.h, alongside the rest of the light-streak
-// family (InitLightStreak / ResetLightStreakSprites / SetLightStreakSpriteIDs).
+// swrSprite_UpdateLightStreakSprites in swrModel.h, alongside the rest of the light-streak
+// family (swrSprite_InitLightStreak / swrSprite_ResetLightStreakSprites / swrSprite_SetLightStreakSpriteIDs).
 
 #define swrPlayerHUD_RenderWorldSprites_ADDR (0x0042cb00)
 
@@ -52,7 +52,7 @@
 // locks the back buffer via DirectDraw_LockZBuffer and samples raw pixel
 // data around every HUD marker's projected screen position to detect
 // occlusion by world geometry. The resulting "coverage" counts are stored at
-// DAT_00e9a3c0 (target indicators), player_sprite_depth_values (0x00e9a7e0,
+// sun_occlusionCoverage (0x00e9a3c0, suns), player_sprite_depth_values (0x00e9a7e0,
 // minimap player markers), light_streak_depth_values (0x00e99d80, light-streak
 // points), and DAT_00e9a8e0 (world sprites); each sub-renderer reads them later
 // to decide whether to draw its marker.
@@ -81,11 +81,10 @@ void swrPlayerHUD_SampleOcclusion(void);
 // swrPlayerHUD_RenderViewport. Interleaves swrSprite render-all passes (modes 1/2/3).
 void swrPlayerHUD_RenderAllViewports(void);
 
-// Loads the per-track HUD element sprites and configures the weather subsystem
-// (enable/color/velocity/cap/stretch) for the given HUD type + weather level.
-// hudType selects the layout (cockpit variants, etc.); weatherLevel selects
-// none/light/heavy precipitation. Called by swrPlayerHUD_LoadRaceHUD.
-void swrPlayerHUD_SetupTrackOverlay(int hudType, int weatherLevel);
+// Loads the per-planet sun / lens-flare / light-streak sprites and configures the weather
+// subsystem (snow on planet 1, rain on planet 4, except track 3) for the given planet +
+// track number. Called by swrPlayerHUD_LoadRaceHUD.
+void swrPlayerHUD_SetupTrackOverlay(int planetId, int trackNumber);
 
 // Master race-HUD loader: resets all sprites, loads speedometer / engine / starting
 // grid / placement-flag sprites, then calls swrPlayerHUD_SetupTrackOverlay.

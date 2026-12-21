@@ -8,6 +8,8 @@
 #include "perf_stats.h"
 #include "node_utils.h"
 #include "imgui_utils.h"
+#include "reimpl_verify.h"
+#include "lockstep.h"
 #include "renderer_utils.h"
 #include "shaders_utils.h"// compileProgram (cinematic letterbox bars)
 #include "replacements.h"
@@ -67,6 +69,7 @@ extern "C" {
 #include <functional>
 #include <future>
 #include <globals.h>
+#include <engine_config.h>
 #include <imgui.h>
 #include <imgui_stdlib.h>
 #include <macros.h>
@@ -879,10 +882,12 @@ void debug_render_mesh(const swrModel_Mesh *mesh, int light_index, int num_enabl
         // holds for both the LOD_FRACTION-combiner surfaces (e.g. Oovo tunnels) and the _mipcut_
         // alpha-cutout ones whose colour combiner never references LOD_FRACTION. Unscramble it the
         // first time it is bound (skip user replacements, which are already correct).
-        if (tex->specs[1] && !is_replacement_texture_handle(current_texture_handle)) {
+        const swrModel_MaterialTextureChild *spec0 = material_texture_spec(tex, 0);
+        if (material_texture_spec(tex, 1) &&
+            !is_replacement_texture_handle(current_texture_handle)) {
             // Mirror flags share the spec bits the UV scale uses (0x10000000 = mirror X, 0x01000000
             // = mirror Y); tex->width/height are the original tile dims before the mirror bake.
-            const uint32_t flags = tex->specs[0] ? tex->specs[0]->flags : 0;
+            const uint32_t flags = spec0 ? spec0->flags : 0;
             deswizzle_lod_texture(current_texture_handle, tex->width, tex->height,
                                   flags & 0x10'00'00'00, flags & 0x01'00'00'00);
         }
@@ -896,16 +901,16 @@ void debug_render_mesh(const swrModel_Mesh *mesh, int light_index, int num_enabl
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,
                         imgui_state.tex_mag_filter == TEX_MAG_POINT ? GL_NEAREST : GL_LINEAR);
 
-        if (tex->specs[0]) {
-            uv_scale_x = tex->specs[0]->flags & 0x10'00'00'00 ? 2.0 : 1.0;
-            uv_scale_y = tex->specs[0]->flags & 0x01'00'00'00 ? 2.0 : 1.0;
-            if (tex->specs[0]->flags & 0x20'00'00'00) {
+        if (spec0) {
+            uv_scale_x = spec0->flags & 0x10'00'00'00 ? 2.0 : 1.0;
+            uv_scale_y = spec0->flags & 0x01'00'00'00 ? 2.0 : 1.0;
+            if (spec0->flags & 0x20'00'00'00) {
                 uv_offset_x -= 1;
                 wrap_s = GL_CLAMP_TO_EDGE;
             } else {
                 wrap_s = GL_REPEAT;
             }
-            if (tex->specs[0]->flags & 0x02'00'00'00) {
+            if (spec0->flags & 0x02'00'00'00) {
                 uv_offset_y -= 1;
                 wrap_t = GL_CLAMP_TO_EDGE;
             } else {
@@ -1325,7 +1330,7 @@ void debug_render_node(const swrViewport &current_vp, const swrModel_Node *node,
         node->type == NODE_TRANSFORMED_COMPUTED)
         apply_node_transform(model_mat, node, (rdVector3 *) &current_vp.model_matrix.vD);
 
-    if (node->flags_5 & 0x4) {
+    if ((node->flags_5 & 0x4) && node->light_index < SWR_LIGHT_BANK_COUNT) {
         light_index = node->light_index + 1;
         num_enabled_lights = numEnabledLights[node->light_index];
     }
@@ -1613,12 +1618,43 @@ int current_fb_width = 0;
 int current_fb_height = 0;
 // Render scale: the scene draws into the framebuffer above at scene_width x scene_height, then
 // resolves into this single-sample pair at the same size (a multisample source can't be blitted to
-// a different size) and is stretched to the window. Unused at scale 1.
+// a different size) and is stretched to the window. At scale 1 it is only used when the window
+// framebuffer is itself multisampled (a driver anti-aliasing override): a blit between two
+// multisampled framebuffers fails unless their sample counts match.
 static GLuint g_scale_resolve_fbo = 0;
 static GLuint g_scale_resolve_color = 0;
 static GLuint g_scale_resolve_depth = 0;
+// Window-sized single-sample pair the stretch lands in when the window is multisampled, since a
+// multisampled destination can't be stretched into either.
+static GLuint g_present_fbo = 0;
+static GLuint g_present_color = 0;
+static GLuint g_present_depth = 0;
 static int g_scene_width = 0;
 static int g_scene_height = 0;
+
+static void recreate_single_sample_target(GLuint *fbo, GLuint *color, GLuint *depth, bool wanted,
+                                          int width, int height) {
+    glDeleteFramebuffers(1, fbo);
+    glDeleteTextures(1, color);
+    glDeleteTextures(1, depth);
+    *fbo = *color = *depth = 0;
+    if (!wanted)
+        return;
+    glGenFramebuffers(1, fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, *fbo);
+    glGenTextures(1, depth);
+    glBindTexture(GL_TEXTURE_2D, *depth);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT32, width, height, 0, GL_DEPTH_COMPONENT,
+                 GL_FLOAT, nullptr);
+    glFramebufferTexture(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, *depth, 0);
+    glGenTextures(1, color);
+    glBindTexture(GL_TEXTURE_2D, *color);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, *color, 0);
+    const GLenum draw_buffer = GL_COLOR_ATTACHMENT0;
+    glDrawBuffers(1, &draw_buffer);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
 
 void swrViewport_Render_Hook(int x) {
     begin_texture_replacement();
@@ -1675,26 +1711,15 @@ void swrViewport_Render_Hook(int x) {
         const GLenum draw_buffer = GL_COLOR_ATTACHMENT0;
         glDrawBuffers(1, &draw_buffer);
 
-        glDeleteFramebuffers(1, &g_scale_resolve_fbo);
-        glDeleteTextures(1, &g_scale_resolve_color);
-        glDeleteTextures(1, &g_scale_resolve_depth);
-        g_scale_resolve_fbo = g_scale_resolve_color = g_scale_resolve_depth = 0;
-        if (scaled) {
-            glGenFramebuffers(1, &g_scale_resolve_fbo);
-            glBindFramebuffer(GL_FRAMEBUFFER, g_scale_resolve_fbo);
-            glGenTextures(1, &g_scale_resolve_depth);
-            glBindTexture(GL_TEXTURE_2D, g_scale_resolve_depth);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT32, scene_width, scene_height, 0,
-                         GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
-            glFramebufferTexture(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, g_scale_resolve_depth, 0);
-            glGenTextures(1, &g_scale_resolve_color);
-            glBindTexture(GL_TEXTURE_2D, g_scale_resolve_color);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, scene_width, scene_height, 0, GL_RGBA,
-                         GL_UNSIGNED_BYTE, nullptr);
-            glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, g_scale_resolve_color, 0);
-            glDrawBuffers(1, &draw_buffer);
-            glBindTexture(GL_TEXTURE_2D, 0);
-        }
+        GLint window_sample_buffers = 0;
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glGetIntegerv(GL_SAMPLE_BUFFERS, &window_sample_buffers);
+        const bool window_multisampled = window_sample_buffers > 0;
+        recreate_single_sample_target(&g_scale_resolve_fbo, &g_scale_resolve_color,
+                                      &g_scale_resolve_depth, scaled || window_multisampled,
+                                      scene_width, scene_height);
+        recreate_single_sample_target(&g_present_fbo, &g_present_color, &g_present_depth,
+                                      scaled && window_multisampled, width, height);
     }
 
     if (default_framebuffer != 0) {
@@ -1905,12 +1930,18 @@ void swrViewport_Render_Hook(int x) {
         glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, scene_width, scene_height,
                           GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, g_scale_resolve_fbo);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_present_fbo);
         // Depth can only blit with GL_NEAREST; the overlays after this depth-test against it.
         glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, width, height,
                           GL_COLOR_BUFFER_BIT, GL_LINEAR);
         glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, width, height,
                           GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        if (g_present_fbo != 0) {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, g_present_fbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+            glBlitFramebuffer(0, 0, width, height, 0, 0, width, height,
+                              GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        }
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
     } else if (default_framebuffer != 0) {
@@ -1982,7 +2013,7 @@ void swrViewport_Render_Hook(int x) {
                 imgui_state.picked_mesh_material.tex_unk6 = mtex->unk6;
                 imgui_state.picked_mesh_material.tex_unk7 = mtex->unk7;
                 imgui_state.picked_mesh_material.tex_spec0_flags =
-                    mtex->specs[0] ? mtex->specs[0]->flags : 0;
+                    material_texture_spec(mtex, 0) ? material_texture_spec(mtex, 0)->flags : 0;
             }
             for (int i = 0; handle && i < texture_count; i++) {
                 if (gl_texture_from_texture_id((TEXID) i) == handle) {
@@ -2111,7 +2142,7 @@ static void __cdecl swrPlayerHUD_SampleOcclusion_delta(void) {
     }
 }
 
-// UpdateLightStreakSprites (0x0042c800). Faithful except: the anchor may sit up to a viewport
+// swrSprite_UpdateLightStreakSprites (0x0042c800). Faithful except: the anchor may sit up to a viewport
 // off-screen (vanilla requires 0 < x < w, 0 < y < h), and the occlusion sample pixel (read by
 // swrPlayerHUD_SampleOcclusion without bounds checks) is clamped onto the screen.
 typedef void(__cdecl *swrSprite_SetVisible_t)(short, int);
@@ -2119,7 +2150,7 @@ typedef void(__cdecl *swrSprite_SetPosF_t)(short, short, short);
 typedef void(__cdecl *swrSprite_SetRotation_t)(short, float);
 typedef void(__cdecl *swrSprite_SetDim_t)(short, float, float);
 typedef void(__cdecl *swrSprite_SetColor_t)(short, uint8_t, uint8_t, uint8_t, uint8_t);
-typedef int(__cdecl *GetPauseState_t)(void);
+typedef int(__cdecl *swrRace_GetPauseState_t)(void);
 
 // @0x004ac5ec..0x004ac5f4
 static const float LIGHT_STREAK_NO_DEPTH = -1000.0f;// light_streak_depth_values: not sampled
@@ -2130,7 +2161,7 @@ static const float LIGHT_STREAK_MAX_SIZE = 2.0f;
 static const uint8_t LIGHT_STREAK_ALPHA = 255;
 static const uint8_t LIGHT_STREAK_PAUSED_ALPHA = 128;
 
-extern "C" void UpdateLightStreakSprites_offscreen(swrViewport *vp) {
+extern "C" void swrSprite_UpdateLightStreakSprites_offscreen(swrViewport *vp) {
     const auto set_visible = (swrSprite_SetVisible_t) swrSprite_SetVisible_ADDR;
     const auto set_pos = (swrSprite_SetPosF_t) swrSprite_SetPosF_ADDR;
     const auto set_rotation = (swrSprite_SetRotation_t) swrSprite_SetRotation_ADDR;
@@ -2153,7 +2184,7 @@ extern "C" void UpdateLightStreakSprites_offscreen(swrViewport *vp) {
               swrPlayerHUD_lightStreakParam))
             continue;
 
-        const uint8_t alpha = ((GetPauseState_t) GetPauseState_ADDR)() == 0
+        const uint8_t alpha = ((swrRace_GetPauseState_t) swrRace_GetPauseState_ADDR)() == 0
                                   ? LIGHT_STREAK_ALPHA
                                   : LIGHT_STREAK_PAUSED_ALPHA;
         float x, y, z, depth;
@@ -2290,6 +2321,10 @@ static void limit_framerate(int target_fps) {
 }
 
 extern "C" int stdDisplay_Update_Hook() {
+    // Earliest frame boundary where the game's own init has finished (see reimpl_verify.h).
+    reimpl_verify_tick(hook_log);
+    lockstep_frame_service();
+
     if (swrDisplay_SkipNextFrameUpdate == 1) {
         swrDisplay_SkipNextFrameUpdate = 0;
         return 0;
@@ -2298,10 +2333,12 @@ extern "C" int stdDisplay_Update_Hook() {
 
     // Runtime vsync toggle (default on, matching the glfwSwapInterval(1) set at GL open). Applied
     // here so it can be flipped from the imgui graphics settings while profiling.
+    // A lockstep replay runs on a pinned dt, so it fast-forwards with vsync and the limiter off.
     static bool applied_vsync = true;
-    if (imgui_state.vsync != applied_vsync) {
-        glfwSwapInterval(imgui_state.vsync ? 1 : 0);
-        applied_vsync = imgui_state.vsync;
+    const bool want_vsync = imgui_state.vsync && !lockstep_fast_forward();
+    if (want_vsync != applied_vsync) {
+        glfwSwapInterval(want_vsync ? 1 : 0);
+        applied_vsync = want_vsync;
     }
 
     // Before imgui_Update, so the debug overlay stays out of the shot.
@@ -2337,7 +2374,7 @@ extern "C" int stdDisplay_Update_Hook() {
 
     crash_logger_heartbeat();// tell the hang watchdog a frame completed
 
-    limit_framerate(imgui_state.target_fps);
+    limit_framerate(lockstep_fast_forward() ? 0 : imgui_state.target_fps);
     perf_frame_begin();
 
     return 0;
@@ -2378,16 +2415,13 @@ extern "C" int cutscene_should_skip_prerace_cinematic(void);
 extern "C" int g_cutscene_skip_edge;// swrControl_delta.cpp: fresh accept/cancel skip press
 
 extern "C" int g_boot_progress_throttle;
-extern "C" int Window_PlayCinematic_delta(char **znmFile) {
+extern "C" int Window_PlayCinematic_delta(char *znmFile) {
     g_boot_progress_throttle = 0;
     // A cinematic is starting: drop the freecam so its input suppression can't eat the FMV skip
     // (Window_SmushPlayCallback reads swrControl_accept/cancelPressedEdge, which the freecam zeroes).
     freecam_ForceOff();
 
-    // The parameter is declared char** to match the game signature, but every caller passes a
-    // char* to the filename string (e.g. "Goldie.znm") cast to char**, and the original uses it
-    // directly as the %s filename. So znmFile IS the string pointer -- read it as char*, don't deref.
-    const char *name = (const char *) znmFile;
+    const char *name = znmFile;
     if (name == nullptr)
         name = "";
     const bool is_startup = std::strstr(name, "Goldie") || std::strstr(name, "TextCrawl") ||
@@ -2451,7 +2485,7 @@ static void swrObjcMan_UpdateDeathCamera_delta(swrObjcMan *cman) {
 
 // --- cinematic letterbox draw -----------------------------------------------------------------
 // The bar geometry + state machine live in swrObjJdge_UpdateLetterbox (swrObjJdge_delta.cpp); this is
-// just the GL draw, injected at the HUD text flush (DrawTextEntries) so the bars sit OVER the 3D
+// just the GL draw, injected at the HUD text flush (swrText_DrawEntries1) so the bars sit OVER the 3D
 // scene / HUD sprites but UNDER the lap/total-time text. The GLFW context is core 4.5 (no fixed-
 // function), so the bars are two triangles per bar in NDC through a tiny inline solid-black shader.
 // Self-contained (no asset-file shaders): compiled once, minimal GL state saved/restored.
@@ -2517,7 +2551,7 @@ static void draw_letterbox_bars(float frac) {
 }
 
 // swrPlayerHUD_RenderAllViewports draws sprite pass 2 (HUD), text, then pass 3 (sun, flares,
-// weather, light streaks) on top. DrawTextEntries_delta reorders to pass 3, [flush, bars], pass 2,
+// weather, light streaks) on top. swrText_DrawEntries1_delta reorders to pass 3, [flush, bars], pass 2,
 // text. Sprites queue in rdCache until end of frame, hence the flush before the bars.
 typedef void(__cdecl *swrSprite_DrawSprites_t)(int);
 static bool g_sprite_pass2_deferred = false;
@@ -2571,11 +2605,11 @@ static void __cdecl swrSprite_Draw_delta(int *arg0, swrSpriteTexture *tex, RdMat
     }
 }
 
-// Hooked on DrawTextEntries (the once-per-frame HUD text flush in swrPlayerHUD_RenderAllViewports,
+// Hooked on swrText_DrawEntries1 (the once-per-frame HUD text flush in swrPlayerHUD_RenderAllViewports,
 // run at full-screen viewport 0). Advance the letterbox one frame with a real-time dt and draw the
 // bars, THEN let the original draw the text on top -- so the lap/total-time readouts stay readable
 // over the bars during the victory lap.
-extern "C" void DrawTextEntries_delta(void) {
+extern "C" void swrText_DrawEntries1_delta(void) {
     // Freecam hides the HUD while flying; it can't take this hook itself because the letterbox
     // bars below ride on it too (one hook_replace key, last write wins).
     if (freecam_HudHidden()) {
@@ -2606,7 +2640,7 @@ extern "C" void DrawTextEntries_delta(void) {
         draw_letterbox_bars(frac);
     }
     draw_deferred_sprite_pass2();
-    hook_call_original(DrawTextEntries);
+    hook_call_original(swrText_DrawEntries1);
 }
 
 extern "C" void init_renderer_hooks() {
@@ -2654,8 +2688,8 @@ extern "C" void init_renderer_hooks() {
                   (uint8_t *) swrUI_ProcessMouse_delta);
     hook_function("swrUI_UpdatePlayerMenuInput", (uint32_t) swrUI_UpdatePlayerMenuInput_ADDR,
                   (uint8_t *) swrUI_UpdatePlayerMenuInput_delta);
-    hook_function("updateInRaceInputBitsets", (uint32_t) updateInRaceInputBitsets_ADDR,
-                  (uint8_t *) updateInRaceInputBitsets_delta);
+    hook_function("swrRace_UpdateInRaceInputBitsets", (uint32_t) swrRace_UpdateInRaceInputBitsets_ADDR,
+                  (uint8_t *) swrRace_UpdateInRaceInputBitsets_delta);
     hook_function("swrObjHang_UpdateTauntScene", (uint32_t) swrObjHang_UpdateTauntScene_ADDR,
                   (uint8_t *) swrObjHang_UpdateTauntScene_delta);
 #endif
@@ -2671,11 +2705,11 @@ extern "C" void init_renderer_hooks() {
     // Cutscene auto-skip toggles ("Game" settings panel). The intro-FMV skip rides the existing
     // Window_SmushPlayCallback hook (below); these cover the hangar camera intros and the end credits.
     // Pod Unlock Scene: stop the results flow from ever entering that scene (rather than skipping it
-    // at the scene handler, which flashes) while still doing the pilot unlock. swrRace_ResultsMenu is
+    // at the scene handler, which flashes) while still doing the pilot unlock. swrObjHang_ResultsMenu is
     // reverse-hooked (no direct callers) -> safe to replace, unlike swrObjHang_SetMenuState.
-    hook_function("swrRace_ResultsMenu", (uint32_t) swrRace_ResultsMenu,
-                  (uint8_t *) swrRace_ResultsMenu_ADDR);
-    hook_replace(swrRace_ResultsMenu, swrRace_ResultsMenu_delta);
+    hook_function("swrObjHang_ResultsMenu", (uint32_t) swrObjHang_ResultsMenu,
+                  (uint8_t *) swrObjHang_ResultsMenu_ADDR);
+    hook_replace(swrObjHang_ResultsMenu, swrObjHang_ResultsMenu_delta);
     // No delta-layer callers; the src reimpl is a faithful struct copy.
     hook_function("swrRace_CopyProfileFromSave", (uint32_t) swrRace_CopyProfileFromSave,
                   (uint8_t *) swrRace_CopyProfileFromSave_ADDR);
@@ -2938,6 +2972,10 @@ extern "C" void init_renderer_hooks() {
                   (uint8_t *) 0x00447420);
     hook_replace(swrModel_InitializeTextureBuffer, swrModel_InitializeTextureBuffer_delta);
 
+    hook_function("swrModel_DoConvertTextureDataToRdMaterial",
+                  (uint32_t) swrModel_DoConvertTextureDataToRdMaterial_ADDR,
+                  (uint8_t *) swrModel_DoConvertTextureDataToRdMaterial_delta);
+
     // Window
     hook_function("Window_SetActivated", (uint32_t) Window_SetActivated_ADDR,
                   (uint8_t *) Window_SetActivated_delta);
@@ -2958,10 +2996,10 @@ extern "C" void init_renderer_hooks() {
 
     hook_function("swrUI_Front_HandleCircuits", (uint32_t) swrUI_Front_HandleCircuits_ADDR,
                   (uint8_t *) HandleCircuits_delta);
-    hook_function("isTrackPlayable", (uint32_t) isTrackPlayable_ADDR,
-                  (uint8_t *) isTrackPlayable_delta);
-    hook_function("VerifySelectedTrack", (uint32_t) VerifySelectedTrack_ADDR,
-                  (uint8_t *) VerifySelectedTrack_delta);
+    hook_function("swrObjHang_IsTrackPlayable", (uint32_t) swrObjHang_IsTrackPlayable_ADDR,
+                  (uint8_t *) swrObjHang_IsTrackPlayable_delta);
+    hook_function("swrObjHang_VerifySelectedTrack", (uint32_t) swrObjHang_VerifySelectedTrack_ADDR,
+                  (uint8_t *) swrObjHang_VerifySelectedTrack_delta);
 
     hook_function("swrUI_Front_GetTrackNameFromId", (uint32_t) swrUI_Front_GetTrackNameFromId_ADDR,
                   (uint8_t *) swrUI_GetTrackNameFromId_delta);
@@ -3027,6 +3065,23 @@ extern "C" void init_renderer_hooks() {
                   (uint8_t *) stdComm_UpdatePlayers_delta);
     hook_function("stdComm_GetSessionSettings", (uint32_t) stdComm_GetSessionSettings_ADDR,
                   (uint8_t *) stdComm_GetSessionSettings_delta);
+    hook_function("stdComm_SetSessionOpenState", (uint32_t) stdComm_SetSessionOpenState_ADDR,
+                  (uint8_t *) stdComm_SetSessionOpenState_delta);
+    hook_function("swrMultiplayer_SetSessionDesc", (uint32_t) swrMultiplayer_SetSessionDesc_ADDR,
+                  (uint8_t *) swrMultiplayer_SetSessionDesc_delta);
+    hook_function("stdComm_HostSession", (uint32_t) stdComm_HostSession_ADDR,
+                  (uint8_t *) stdComm_HostSession_delta);
+    hook_function("stdComm_JoinSession", (uint32_t) stdComm_JoinSession_ADDR,
+                  (uint8_t *) stdComm_JoinSession_delta);
+    hook_function("stdComm_EnumSessions", (uint32_t) stdComm_EnumSessions_ADDR,
+                  (uint8_t *) stdComm_EnumSessions_delta);
+    hook_function("stdComm_Close", (uint32_t) stdComm_Close_ADDR, (uint8_t *) stdComm_Close_delta);
+    hook_function("stdComm_Receive", (uint32_t) stdComm_Receive_ADDR,
+                  (uint8_t *) stdComm_Receive_delta);
+    hook_function("stdComm_CreatePlayer", (uint32_t) stdComm_CreatePlayer_ADDR,
+                  (uint8_t *) stdComm_CreatePlayer_delta);
+    hook_function("stdComm_DestroyPlayer", (uint32_t) stdComm_DestroyPlayer_ADDR,
+                  (uint8_t *) stdComm_DestroyPlayer_delta);
 
     // Middle-player-leave fixes, notes (3) and (4) in swrMultiplayer_delta.cpp. Hooked by address.
     hook_function("swrMultiplayer_JoinGame", (uint32_t) swrMultiplayer_JoinGame_ADDR,
@@ -3065,7 +3120,7 @@ extern "C" void init_renderer_hooks() {
     // Multiplayer: draw player names above pods instead of the position number. The wrapper on
     // swrPlayerHUD_RenderDistanceText (hooked by address; not reimplemented) reuses the game's own
     // projection/occlusion/fade and only redirects the text it draws -- via swrText_CreateTextEntry2
-    // -- to the racer's name. Single-player is untouched (redirect only when multiplayer_enabled).
+    // -- to the racer's name. Single-player is untouched (redirect only when swrMultiplayer_enabled).
     hook_function("swrPlayerHUD_RenderDistanceText", (uint32_t) swrPlayerHUD_RenderDistanceText_ADDR,
                   (uint8_t *) swrPlayerHUD_RenderDistanceText_delta);
     // swrText_CreateTextEntry2 is reimplemented (already registered in hook_generated.c), so a plain
@@ -3089,10 +3144,16 @@ extern "C" void init_renderer_hooks() {
 
     hook_function("swrMain_RunFrame", (uint32_t) swrMain_RunFrame_ADDR,
                   (uint8_t *) swrMain_RunFrame_delta);
+    hook_function("swrRace_IncrementFrameTimer", (uint32_t) swrRace_IncrementFrameTimer_ADDR,
+                  (uint8_t *) swrRace_IncrementFrameTimer_lockstep);
+    hook_function("swrObjHang_StartRace", (uint32_t) swrObjHang_StartRace_ADDR,
+                  (uint8_t *) swrObjHang_StartRace_lockstep);
+    hook_function("swrSound_UpdateIfEnabled", (uint32_t) swrSound_UpdateIfEnabled_ADDR,
+                  (uint8_t *) swrSound_UpdateIfEnabled_delta);
 
     // Multiplayer "disable pod collision": when the local player turns it on, skip pod-to-pod
-    // collision resolution for their pod so they pass through other racers. Hooked by address (not
-    // reimplemented); the original is called back through swrRace_ResolvePodCollision_ADDR.
+    // collision resolution for their pod so they pass through other racers. Hooked by address; the
+    // original is called back through swrRace_ResolvePodCollision_ADDR.
     hook_function("swrRace_ResolvePodCollision", (uint32_t) swrRace_ResolvePodCollision_ADDR,
                   (uint8_t *) swrRace_ResolvePodCollision_delta);
 
@@ -3103,7 +3164,7 @@ extern "C" void init_renderer_hooks() {
     hook_function("swrRace_SpawnGroundDustKick",
                   (uint32_t) swrRace_SpawnGroundDustKick_ADDR,
                   (uint8_t *) swrRace_SpawnGroundDustKick_delta);
-    hook_function("playASound", (uint32_t) playASound_ADDR, (uint8_t *) playASound_delta);
+    hook_function("swrSound_Play2D", (uint32_t) swrSound_Play2D_ADDR, (uint8_t *) swrSound_Play2D_delta);
     // Enlarge the dust-kick Toss pool so full-LOD AI dust doesn't starve the player's trail.
     hook_function("swrObjToss_AddDustKickModelsToScene",
                   (uint32_t) swrObjToss_AddDustKickModelsToScene_ADDR,
@@ -3177,8 +3238,8 @@ extern "C" void init_renderer_hooks() {
 
     // Cinematic letterbox ("Game" panel): draw black bars over the pre-race binder cinematic + the
     // victory lap, injected at the HUD text flush so the lap/total-time text renders on top.
-    hook_function("DrawTextEntries", (uint32_t) DrawTextEntries, (uint8_t *) DrawTextEntries_ADDR);
-    hook_replace(DrawTextEntries, DrawTextEntries_delta);
+    hook_function("swrText_DrawEntries1", (uint32_t) swrText_DrawEntries1, (uint8_t *) swrText_DrawEntries1_ADDR);
+    hook_replace(swrText_DrawEntries1, swrText_DrawEntries1_delta);
     hook_function("swrSprite_DrawSprites", (uint32_t) swrSprite_DrawSprites_ADDR,
                   (uint8_t *) swrSprite_DrawSprites_delta);
     hook_function("swrSprite_Draw", (uint32_t) swrSprite_Draw_ADDR, (uint8_t *) swrSprite_Draw_delta);
@@ -3199,13 +3260,13 @@ extern "C" void init_renderer_hooks() {
     hook_function("swrObjJdge_UpdateStandings", (uint32_t) swrObjJdge_UpdateStandings_ADDR,
                   (uint8_t *) swrObjJdge_UpdateStandings_delta);
 
-    hook_function("swrRace_CourseSelectionMenu", (uint32_t) swrRace_CourseSelectionMenu_ADDR,
-                  (uint8_t *) swrRace_CourseSelectionMenu_delta);
-    hook_function("swrRace_CourseInfoMenu", (uint32_t) swrRace_CourseInfoMenu_ADDR,
-                  (uint8_t *) swrRace_CourseInfoMenu_delta);
-    hook_function("swrRace_MainMenu", (uint32_t) swrRace_MainMenu_ADDR,
-                  (uint8_t *) swrRace_MainMenu_delta);
-    hook_function("DrawTracks", (uint32_t) DrawTracks_ADDR, (uint8_t *) DrawTracks_delta);
+    hook_function("swrObjHang_CourseSelectionMenu", (uint32_t) swrObjHang_CourseSelectionMenu_ADDR,
+                  (uint8_t *) swrObjHang_CourseSelectionMenu_delta);
+    hook_function("swrObjHang_CourseInfoMenu", (uint32_t) swrObjHang_CourseInfoMenu_ADDR,
+                  (uint8_t *) swrObjHang_CourseInfoMenu_delta);
+    hook_function("swrObjHang_MainMenu", (uint32_t) swrObjHang_MainMenu_ADDR,
+                  (uint8_t *) swrObjHang_MainMenu_delta);
+    hook_function("swrObjHang_DrawTracks", (uint32_t) swrObjHang_DrawTracks_ADDR, (uint8_t *) swrObjHang_DrawTracks_delta);
 
     // swrModel_LoadFromId is already hooked for model replacement
     hook_function("swrSpline_LoadSplineById", (uint32_t) swrSpline_LoadSplineById,

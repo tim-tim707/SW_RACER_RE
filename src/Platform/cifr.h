@@ -11,7 +11,7 @@
 // feedback layer (swrControl_PlayForceEffect etc.).
 
 #define cifr_Init_ADDR (0x00403e10)
-#define cifr_ReinitEffects_Maybe_ADDR (0x00403f00)
+#define cifr_ReinitEffects_ADDR (0x00403f00)
 #define cifr_LoadProjectFile_ADDR (0x00403f30)
 #define cifr_LoadAllEffects_ADDR (0x00403fd0)
 #define cifr_ReleaseAllEffects_ADDR (0x00404040)
@@ -26,63 +26,64 @@
 #define cifr_SetMagnitude_ADDR (0x00404400)
 #define cifr_GetDuration_ADDR (0x004044a0)
 #define cifr_SetDuration_ADDR (0x004044e0)
-#define cifr_SetCustomForceData_Maybe_ADDR (0x00404590)
-#define cifr_QueryEffectStatus_Maybe_ADDR (0x00404640)
-#define cifr_GetForceFeedbackState_Maybe_ADDR (0x00404670)
-#define cifr_InitEffectSlot_Maybe_ADDR (0x004046e0)
+#define cifr_SetTypeSpecificParams_ADDR (0x00404590)
+#define cifr_GetEffectGuid_ADDR (0x00404640)
+#define cifr_GetEffectType_ADDR (0x00404670)
+#define cifr_ResetEffectParams_ADDR (0x004046e0)
 
 // Initialize the 6 effect slots and select the force-feedback device.
-void cifr_Init(void* effects);
+void cifr_Init(cifr_EffectSet* effects);
 
-// Tears down and reinitializes the controller's force-feedback effect slots when enabled (best guess).
-void cifr_ReinitEffects_Maybe(void* controller);
+// Tears down and reinitializes the controller's force-feedback effect slots when enabled.
+void cifr_ReinitEffects(cifr_EffectSet* effects);
 
-// Load an Immersion .fcr project file and record each effect's name per slot.
-int cifr_LoadProjectFile(void* effects, char* projectFile, void* nameIndices, void* nameTable);
+// Load an Immersion .fcr project file and give slot i the first effect after slotLastIds[i - 1].
+int cifr_LoadProjectFile(cifr_EffectSet* effects, char* projectFile, int* slotLastIds, char** names);
 
 // Create and download all of a controller's effects to the device.
-int cifr_LoadAllEffects(void* controller);
+int cifr_LoadAllEffects(cifr_EffectSet* effects);
 
 // Releases every downloaded DirectInput effect across the six slots and counts the successes.
-int cifr_ReleaseAllEffects(void* controller);
+int cifr_ReleaseAllEffects(cifr_EffectSet* effects);
 
-// Create + download one effect (its DirectInput effect interfaces) to device.
-int cifr_CreateEffect(void* effect, void* params, void* device);
+// Create the named project effect's DirectInput interfaces and read back their parameters.
+int cifr_CreateEffect(cifr_Effect* effect, char* name, HIFORCEPROJECT project);
 
 // Release one effect's downloaded DirectInput interfaces.
-int cifr_ReleaseEffect(void* effect, void* device);
+int cifr_ReleaseEffect(cifr_Effect* effect, HIFORCEPROJECT project);
 
-// Start playing an effect (checkPlaying != 0 skips if already playing).
-int cifr_StartEffect(void* effect, int checkPlaying);
+// Start playing an effect (restart == 0 leaves an already-playing effect alone).
+int cifr_StartEffect(cifr_Effect* effect, int restart);
 
 // Stop an effect.
-int cifr_StopEffect(void* effect);
+int cifr_StopEffect(cifr_Effect* effect);
 
 // Return 1 if the effect is currently playing.
-int cifr_IsPlaying(void* effect);
+int cifr_IsPlaying(cifr_Effect* effect);
 
 // Get / set the effect direction in degrees (0..360).
-int cifr_GetDirection(void* effect);
-int cifr_SetDirection(void* effect, int degrees, int deferred);
+// start != 0 downloads with DIEP_START, else DIEP_NORESTART.
+int cifr_GetDirection(cifr_Effect* effect);
+int cifr_SetDirection(cifr_Effect* effect, int degrees, int start);
 
 // Get / set the effect magnitude as a percent (0..100).
-unsigned int cifr_GetMagnitude(void* effect);
-int cifr_SetMagnitude(void* effect, int percent, int deferred);
+unsigned int cifr_GetMagnitude(cifr_Effect* effect);
+int cifr_SetMagnitude(cifr_Effect* effect, int percent, int start);
 
 // Get / set the effect duration in milliseconds (-1 = infinite).
-int cifr_GetDuration(void* effect);
-int cifr_SetDuration(void* effect, int durationMs, int deferred);
+int cifr_GetDuration(cifr_Effect* effect);
+int cifr_SetDuration(cifr_Effect* effect, int durationMs, int start);
 
-// Reallocates and copies a per-effect custom force buffer, then downloads it via SetParameters (best guess).
-int cifr_SetCustomForceData_Maybe(void* effect, unsigned int size, void* data, int deferred);
+// Replace the effect's type-specific parameters and download them to its first interface.
+int cifr_SetTypeSpecificParams(cifr_Effect* effect, unsigned int size, void* data, int start);
 
-// Queries one effect's DirectInput status (best guess).
-int cifr_QueryEffectStatus_Maybe(void* effect, void* outStatus);
+// Get the effect GUID of the effect's first interface.
+int cifr_GetEffectGuid(cifr_Effect* effect, GUID* outGuid);
 
-// Queries an effect's status and issues a device-level force-feedback command, copying back a status byte (best guess).
-int cifr_GetForceFeedbackState_Maybe(void* effect);
+// Get the low byte of the effect's DIEFFECTINFOA.dwEffType (DIEFT_*).
+int cifr_GetEffectType(cifr_Effect* effect, char* outEffType);
 
-// Initializes one effect slot to its default fields and frees its custom-force buffer (best guess).
-void cifr_InitEffectSlot_Maybe(void* effect);
+// Reset an effect's DIEFFECT/envelope to defaults and free its type-specific buffer.
+void cifr_ResetEffectParams(cifr_Effect* effect);
 
 #endif // CIFR_H

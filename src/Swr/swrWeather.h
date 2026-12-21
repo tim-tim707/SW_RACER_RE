@@ -22,7 +22,7 @@
 // GLOBAL STATE
 //
 //   Per-run configuration (set by swrPlayerHUD_SetupTrackOverlay through the setters):
-//     swrWeather_enabled         0x004b9520  int         master on/off (swrWeather_Enable/
+//     swrWeather_enabled         0x004b9520  uint8_t     master on/off (swrWeather_Enable/
 //                                                         _Disable + SNW/NSNW track tags)
 //     swrWeather_particleColor   0x004b9524  uint8_t[4]  RGBA tint (swrWeather_SetColor)
 //     swrWeather_velocityX       0x004b9528  float       drift/fall velocity X (swrWeather_SetVelocity)
@@ -134,7 +134,7 @@
 //        swrSprite_Draw (0x44f160) routes 0x400000 to swr_noop2 (0x426910, a single
 //        RET). So a streaking sprite emits zero geometry at any resolution, and the
 //        streak endpoints the code computes + stores (swrSprite_array[id].unk0x4 /
-//        unk0x6, normalized to 320x240 by swrSprite_SetStreakEndpoints_Maybe) are
+//        unk0x6, normalized to 320x240 by swrSprite_SetStreakEndFromScreen) are
 //        dead data. (An earlier guess of a precision bug in the streak math was
 //        wrong -- there is no streak draw to be buggy.)
 //
@@ -173,7 +173,7 @@
 // =====================================================================================
 
 #define swrWeather_RenderParticles_ADDR (0x0042cca0)
-#define swrSprite_SetStreakEndpoints_Maybe_ADDR (0x0042d330)
+#define swrSprite_SetStreakEndFromScreen_ADDR (0x0042d330)
 
 #define swrWeather_HideAllParticles_ADDR (0x0042d380)
 
@@ -195,8 +195,8 @@
 
 void swrWeather_RenderParticles(void* viewport);
 
-// Forwards into the sprite secondary-endpoint setter for a light streak (best guess).
-void swrSprite_SetStreakEndpoints_Maybe(float value);
+// Converts a screen-pixel point to 320x240 sprite space and forwards it to swrSprite_SetSecondPos_Maybe.
+void swrSprite_SetStreakEndFromScreen(short id, short x, short y);
 
 void swrWeather_HideAllParticles(void);
 

@@ -35,6 +35,7 @@ void service_fast_restart();
 // Wraps stdControl_ReadControls: after a fast restart, zeroes the held restart-key (Enter) so it
 // can't feed the fresh countdown as accelerate input and cancel the boost start. Hooked by address
 // (only needed with ENABLE_GLFW_INPUT_HANDLING=0, where the game reads the real DirectInput keyboard).
+// Also keeps a sub-millisecond read interval from turning held keyboard axes into NaN.
 void stdControl_ReadControls_boostfix_delta(void);
 // Wraps swrObjJdge_F0: after a fast restart, advances the judge past the pre-race track sweep + pod
 // orbit straight to the countdown (speedrunners skip the ~9s intro). Hooked by address.
@@ -102,7 +103,7 @@ void swrObjJdge_F0_delta(swrObjJdge *jdge);
 // real seconds) and returns the current 0..1 bar extension. Bars snap in over the pre-race binder
 // cinematic, slide out ~7s into the binder-ignition orbit (or on a skip press), and return for the
 // victory lap (sliding out on the button that ends it). Drawn under the HUD text by
-// DrawTextEntries_delta (renderer_hook.cpp). C linkage for the renderer's C++ caller.
+// swrText_DrawEntries1_delta (renderer_hook.cpp). C linkage for the renderer's C++ caller.
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -49,7 +49,7 @@ void DirectDraw_Shutdown(void);
 void DirectDraw_LockZBuffer(uint32_t* bytes_per_depth_value, LONG* pitch, LPVOID* data, float* near, float* far);
 void DirectDraw_UnlockZBuffer(void);
 
-int DirectInput_EnumDevice_Callback(DIDEVICEINSTANCEA* deviceInstance);
+BOOL __stdcall DirectInput_EnumDevice_Callback(LPCDIDEVICEINSTANCEA deviceInstance, LPVOID context);
 
 BOOL DirectPlay_Startup(void);
 
@@ -59,7 +59,7 @@ BOOL __stdcall DirectPlay_EnumConnectionsCallback(const GUID* lpguidSP, LPVOID l
 
 int DirectDraw_GetSelectedDevice(StdDisplayDevice* device);
 
-bool DirectDraw_GetAvailableVidMem(LPDWORD total, LPDWORD free);
+int DirectDraw_GetAvailableVidMem(LPDWORD total, LPDWORD free);
 
 IDirectDrawSurface4* DirectDraw_GetZBuffer(void);
 
@@ -74,13 +74,13 @@ int Direct3d_SetFogMode(void);
 int Direct3d_IsLensflareCompatible(void);
 
 void Direct3d_ConfigFog(float r, float g, float b, float near_, float far_);
-bool Direct3d_CreateAndAttachViewport(void);
+int Direct3d_CreateAndAttachViewport(void);
 
 HRESULT __stdcall Direct3d_EnumDevices_Callback(GUID* guid, char* description, char* name, D3DDEVICEDESC* hal_desc, D3DDEVICEDESC* hel_desc, void* ctx);
 HRESULT __stdcall Direct3d_EnumTextureFormats_Callback(DDPIXELFORMAT* format, void* ctx);
 
-HRESULT DirectX_DirectDrawEnumerateA(LPDDENUMCALLBACKA lpCallback, LPVOID lpContext);
-HRESULT DirectX_DirectDrawCreate(GUID* lpGuid, LPDIRECTDRAW* lplpDD, IUnknown* pUnkOuter);
-HRESULT DirectX_DirectInputCreateA(HINSTANCE hinst, DWORD dwVersion, LPDIRECTINPUTA* lplpDirectInput, LPUNKNOWN punkOuter);
+HRESULT __stdcall DirectX_DirectDrawEnumerateA(LPDDENUMCALLBACKA lpCallback, LPVOID lpContext);
+HRESULT __stdcall DirectX_DirectDrawCreate(GUID* lpGuid, LPDIRECTDRAW* lplpDD, IUnknown* pUnkOuter);
+HRESULT __stdcall DirectX_DirectInputCreateA(HINSTANCE hinst, DWORD dwVersion, LPDIRECTINPUTA* lplpDirectInput, LPUNKNOWN punkOuter);
 
 #endif // DIRECTX_H

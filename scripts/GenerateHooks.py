@@ -24,7 +24,8 @@ project_root = script_dir.parent.absolute()
 c_files = []
 h_files = []
 ignore_list = ["hook_generated.c"]
-# reverse_hooks_blacklist = []
+# Retail entries a delta hooks by hand (renderer_hook.cpp). These never follow reimpl_config.txt:
+# they are emitted pinned to `original`, so our symbol still lands where retail's callers do.
 hooks_blacklist = [
     # main
     "WinMain",
@@ -44,7 +45,7 @@ hooks_blacklist = [
     "rdMatrix_ScaleBasis44",
     "rdMatrix_Multiply34",
     "rdMatrix_PreMultiply34",
-    "rdMatrix_PostMultiply34"
+    "rdMatrix_PostMultiply34",
     "rdMatrix_TransformVector34",
     "rdMatrix_TransformPoint34",
     # std3D
@@ -101,6 +102,10 @@ hooks_blacklist = [
     "swrViewport_Render",
     # swrModel
     "swrModel_LoadFromId",
+    # swrModel_InitializeTextureBuffer_delta repoints these at its resizable texture buffer by
+    # patching their instructions, so our bodies (which use the fixed retail array) can't stand in
+    "swrModel_LoadModelTexture",
+    "swrAssetBuffer_InvalidateTexturesBelow",
     # Window
     "Window_SetActivated",
     "Window_Resize",
@@ -109,13 +114,13 @@ hooks_blacklist = [
     "Window_CreateMainWindow",
     # ========== CUSTOM TRACKS ==========
     "HandleCircuits",
-    "isTrackPlayable",
-    "VerifySelectedTrack",
+    "swrObjHang_IsTrackPlayable",
+    "swrObjHang_VerifySelectedTrack",
     "swrUI_GetTrackNameFromId",
     "swrObjHang_InitTrackSprites",
-    "swrRace_CourseSelectionMenu",
-    "swrRace_CourseInfoMenu",
-    "swrRace_MainMenu",
+    "swrObjHang_CourseSelectionMenu",
+    "swrObjHang_CourseInfoMenu",
+    "swrObjHang_MainMenu",
     "swrModel_LoadFromId",
 ]
 
@@ -137,15 +142,40 @@ else:
 print(f"Running with {h_files} and {c_files}")
 
 
+
+# How the shadow harness compares a call's result (src/hook_mode.h hook_ret_kind), read from the
+# return type written in front of the name on the definition line.
+def ret_kind(prefix):
+    if re.search(r"__(stdcall|fastcall|thiscall)|WINAPI|CALLBACK", prefix):
+        return "HOOK_RET_UNSUPPORTED"
+    t = re.sub(r"\b(static|inline|extern|const|volatile|__cdecl|signed|RETAIL_FP|NOINLINE)\b", " ", prefix)
+    if "*" in t:
+        return "HOOK_RET_INT32"
+    toks = t.split()
+    if not toks or toks == ["void"]:
+        return "HOOK_RET_VOID"
+    if "float" in toks or "double" in toks:
+        return "HOOK_RET_FLOAT"
+    if "int64_t" in toks or "uint64_t" in toks or "__int64" in toks or toks.count("long") == 2:
+        return "HOOK_RET_INT64"
+    if set(toks) & {"char", "bool", "_Bool", "uint8_t", "int8_t", "BYTE"}:
+        return "HOOK_RET_INT8"
+    if set(toks) & {"short", "uint16_t", "int16_t", "WORD"}:
+        return "HOOK_RET_INT16"
+    return "HOOK_RET_INT32"
+
 hook_regex = re.compile(r"//\s*(0x[0-9A-Fa-f]{8})\s+HOOK\s*")
 no_hook_regex = re.compile(r"//\s*(0x[0-9A-Fa-f]{8})\s+")
 function_match = re.compile(r"(\w+)(?=\()")
 comment_match = re.compile(r"^\s*(//|\/\*)")
 
 h_files = [h[4:] if h.startswith("src\\") else h for h in h_files ]
+# the template includes this one itself, so keep it out of the generated include block
+h_files = [h for h in h_files if os.path.basename(h) != "hook_mode.h"]
 
-ccode = {"hook_complete_msg": "", "functions": [], "headers": h_files}
+ccode = {"functions": [], "headers": h_files}
 hook_count = 0
+pinned_count = 0
 total_count = 0
 hook_address = ""
 next_line_is_hooked = False
@@ -154,7 +184,10 @@ for source in c_files:
     with open(source, "r") as sourcefile:
         lines = sourcefile.readlines()
         for line in lines:
-            function = {"message": "", "hook_addr": "", "hook_dst": ""}
+            # Both annotations emit the same pair (our body, the retail address); only
+            # `HOOK` forces the redirect to point at our body. Which way an unforced
+            # entry is wired is a runtime decision -- see src/hook_mode.h.
+            function = {"reimpl_addr": "", "retail_addr": "", "kind": "HOOK_INSTALL_CONFIGURABLE", "ret": "HOOK_RET_UNSUPPORTED"}
             if next_line_is_hooked:
                 next_line_is_hooked = False
                 # check if function is commented out
@@ -165,14 +198,17 @@ for source in c_files:
                 f = function_match.search(line)
                 if f != None:
                     function_name = f.group(1)
-                    if (function_name in hooks_blacklist):
-                        continue
-                    function["message"] = "\"\t[Replace] " + function_name + " -> " + hook_address + "\\n\"";
                     function["name"] = function_name
-                    function["hook_addr"] = hook_address
-                    function["hook_dst"] = function_name
+                    function["reimpl_addr"] = function_name
+                    function["retail_addr"] = hook_address
+                    function["ret"] = ret_kind(line[:f.start()])
+                    if function_name in hooks_blacklist:
+                        function["kind"] = "HOOK_INSTALL_PIN_ORIGINAL"
+                        pinned_count += 1
+                    else:
+                        function["kind"] = "HOOK_INSTALL_FORCE_REIMPL"
+                        hook_count += 1
                     ccode["functions"].append(function)
-                    hook_count += 1
                     total_count += 1
                 continue
             if next_line_is_reverse_hooked:
@@ -184,12 +220,13 @@ for source in c_files:
                 f = function_match.search(line)
                 if f != None:
                     function_name = f.group(1)
-                    if (function_name in hooks_blacklist):
-                        continue
-                    function["message"] = "\"\t[Original] " + function_name + " <- " + hook_address + "\\n\"";
                     function["name"] = function_name
-                    function["hook_addr"] = function_name
-                    function["hook_dst"] = hook_address
+                    function["reimpl_addr"] = function_name
+                    function["retail_addr"] = hook_address
+                    function["ret"] = ret_kind(line[:f.start()])
+                    if function_name in hooks_blacklist:
+                        function["kind"] = "HOOK_INSTALL_PIN_ORIGINAL"
+                        pinned_count += 1
                     ccode["functions"].append(function)
                     total_count += 1
                 continue
@@ -205,10 +242,12 @@ for source in c_files:
                 continue
 
 if (total_count > 0):
-    percent = float(hook_count)/float(total_count) * 100.0
-    ccode["hook_complete_msg"]  = "\"Hooked [" + str(hook_count) + "/" + str(total_count) + "] functions (" + str(round(percent,2)) + "%%)\\n\"" # double %% is to escape %
+    # The runtime counts are what actually matter now (hook_mode_log_summary writes
+    # them to hook.log); this is just the codegen-time tally for the build output.
+    print(f"{total_count} reimplementations, {hook_count} force-hooked, {pinned_count} pinned original, "
+          f"{total_count - hook_count - pinned_count} runtime-configurable")
 else:
-    ccode["hook_complete_msg"]  = "\"Total Hook Count is 0 ! Something is wrong in GenerateHooks.py\""
+    print("Total Hook Count is 0 ! Something is wrong in GenerateHooks.py")
 
 # write out using a jinja template
 template_file_c = "/src/templates/hook_generated.c.j2"

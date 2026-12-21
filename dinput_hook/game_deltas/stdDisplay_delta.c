@@ -48,7 +48,8 @@ int stdDisplay_Startup_delta(void) {
     StdDisplayDevice *device = &stdDisplay_aDisplayDevices[0];
     snprintf(device->aDeviceName, 128, "OpenGL");
     snprintf(device->aDriverName, 128, "OpenGL");
-    device->bHAL = true;
+    device->bHasGuid = true;
+    device->b3DAccel = true;
     device->bGuidNotSet = true;
     device->bWindowRenderNotSupported = false;
     device->totalVideoMemory = 1024 * 1024 * 1024;
@@ -128,6 +129,29 @@ void stdDisplay_Close_delta(void) {
     stdDisplay_pcurDevice = 0;
     stdDisplay_FillMainSurface_ptr = (void (*)()) stdPlatform_noop;// parameter count lint error
     stdDisplay_bOpen = 0;
+}
+
+void stdDisplay_SyncFramebufferSize(int width, int height) {
+    if (width <= 0 || height <= 0)
+        return;
+
+    tRasterInfo *mode = &stdDisplay_aVideoModes[0].rasterInfo;
+    mode->width = width;
+    mode->height = height;
+    mode->size = width * height * 4;
+    mode->rowSize = width * 4;
+    mode->rowWidth = width;
+
+    if (stdDisplay_bModeSet) {
+        tVBuffer *buffers[] = {&stdDisplay_g_frontBuffer, &stdDisplay_g_backBuffer};
+        for (unsigned int i = 0; i < ARRAYSIZE(buffers); i++) {
+            buffers[i]->rasterInfo = *mode;
+            buffers[i]->pVSurface.ddSurfDesc.dwWidth = width;
+            buffers[i]->pVSurface.ddSurfDesc.dwHeight = height;
+        }
+        stdDisplay_backbufWidth = width;
+        stdDisplay_backbufHeight = height;
+    }
 }
 
 // 0x00487f00

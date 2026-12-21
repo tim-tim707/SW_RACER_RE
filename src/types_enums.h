@@ -63,10 +63,51 @@ typedef enum swrVehicleReaction
     swrVehicleReaction_Side = 0x20000000,
 } swrVehicleReaction;
 
+// swrModel_MeshMaterial::type bits
+typedef enum swrModel_MeshMaterialType
+{
+    swrModel_MESH_MATERIAL_VTX_NORMALS_MASK = 0x11, // either bit: vertices are Vtx_tn (normals) instead of Vtx_t (baked colors)
+    swrModel_MESH_MATERIAL_FRONT_FACING = 0x8, // one-sided, front-facing
+    swrModel_MESH_MATERIAL_MIRRORED = 0x40, // one-sided, mirrored
+} swrModel_MeshMaterialType;
+
+// swrModel_MaterialTextureChild::flags byte 3: N64 texture wrap mode (G_TX_MIRROR/G_TX_CLAMP), t low nibble, s high
+typedef enum swrModel_TextureWrap
+{
+    swrModel_TEXWRAP_T_MIRROR = 0x1,
+    swrModel_TEXWRAP_T_CLAMP = 0x2,
+    swrModel_TEXWRAP_S_MIRROR = 0x10,
+    swrModel_TEXWRAP_S_CLAMP = 0x20,
+} swrModel_TextureWrap;
+
+// swrModel_Material::render_mode_1/2 bits (N64 gDPSetRenderMode)
+typedef enum swrModel_N64RenderMode
+{
+    N64_RM_Z_CMP = 0x10,
+    N64_RM_Z_UPD = 0x20,
+    N64_RM_ZMODE_XLU = 0x800,
+} swrModel_N64RenderMode;
+
+// rdModel3Mesh::colorFlags (rdModel3Mesh_ApplySwrModelColors)
+typedef enum rdModel3MeshColorFlag
+{
+    RDMESH_COLOR_PRIM_RGB = 0x1, // tint by the material's primitive color rgb
+    RDMESH_COLOR_PRIM_ALPHA = 0x2, // tint by the material's primitive color alpha
+    RDMESH_COLOR_VERTEX_ALPHA_ONLY = 0x4, // ignore baked vertex rgb, keep the vertex alpha
+} rdModel3MeshColorFlag;
+
 // GameSettingFlags @ 0x00e996dc: global render/gameplay setting bits.
 typedef enum GameSettingFlag
 {
-    GAME_SETTING_FOG_DISABLED = 0x40, // fog off (set/cleared by rdModel_SetFogEnabled_Maybe)
+    GAME_SETTING_UNK_1 = 0x1, // set by swrScene_LoadObjects; part of the swrViewport_ResetRenderState default (9)
+    GAME_SETTING_STEREO_PAN = 0x8, // swrSound_PlaySpatial pans sfx by their side of the listener
+    GAME_SETTING_UNTEXTURED = 0x10, // rdModel_AddMeshGroupToScene*: meshes take the default untextured material
+    GAME_SETTING_FOG_DISABLED = 0x40, // fog off (set/cleared by rdModel_SetFogEnabled)
+    GAME_SETTING_UNK_200 = 0x200, // swrScene_Init skips latching its first argument when set
+    GAME_SETTING_UNK_400 = 0x400, // swrScene_ResetRenderState also enables viewport 1
+    GAME_SETTING_UNK_800 = 0x800, // cleared by swrScene_LoadObjects
+    GAME_SETTING_UNK_1000 = 0x1000, // swrRace_ResetInRaceInputBuffer clears local record 0 every frame while set
+    GAME_SETTING_UNK_2000 = 0x2000, // passed to rdModel_SetForceFlatNormals_Maybe for every scene mesh
     GAME_SETTING_MIRROR = 0x4000, // mirror-mode: steering + screen projection are flipped
 } GameSettingFlag;
 
@@ -79,7 +120,7 @@ typedef enum swrObjJdge_HUDMODE
     swrObjJdge_HUDMODE_PROGRESS_RING = 1, // lap progress around a rectangular track outline
     swrObjJdge_HUDMODE_MINIMAP_FAR = 2, // rotated radar minimap, wide zoom (default)
     swrObjJdge_HUDMODE_MINIMAP_NEAR = 3, // rotated radar minimap, close zoom
-    swrObjJdge_HUDMODE_OFF = 4, // no position indicator (also forced in attract-demo mode)
+    swrObjJdge_HUDMODE_OFF = 4, // no position indicator (also forced during the end credits)
     swrObjJdge_HUDMODE_SPLIT_COLUMN = 5, // splitscreen: vertical progress column
     swrObjJdge_HUDMODE_SPLIT_OFF = 6, // splitscreen: no column, running total time only
     swrObjJdge_HUDMODE_SPLIT_COLUMN_TIME = 7, // splitscreen: progress column + running total time
@@ -94,8 +135,50 @@ typedef enum swrUI_INPUTBIT
     swrUI_INPUT_MENU_RIGHT = 0x20000, // increase the focused option
 } swrUI_INPUTBIT;
 
+typedef enum swrForceEffect
+{
+    swrForceEffect_GFORCE = 0, // names from the .fcr effect-name table at 0x004b4940
+    swrForceEffect_ENGINE_PULL_LEFT = 1,
+    swrForceEffect_HEAVY_SLIDE_SLIP = 2,
+    swrForceEffect_PIT_BOB = 3,
+    swrForceEffect_ACCELERATION3 = 4, // ids 4 and 5 share the "Acceleration3" .fcr effect
+    swrForceEffect_ACCELERATION3_B = 5,
+    swrForceEffect_TURBO_START = 6,
+    swrForceEffect_START_BOOST = 7,
+    swrForceEffect_END_BOOST = 8,
+    swrForceEffect_SWAMP_MUCK = 9,
+    swrForceEffect_ROLL_LEFT = 10,
+    swrForceEffect_REPAIR = 11,
+    swrForceEffect_ICE_SLIDE = 12,
+    swrForceEffect_AIR_SLIDE = 13,
+    swrForceEffect_SECONDARY_WEAPON = 14,
+    swrForceEffect_ACTIVATE_TOW = 15,
+    swrForceEffect_RELEASE_TOW = 16,
+    swrForceEffect_AUTO_CENTER = 17,
+    swrForceEffect_ENEMY_FIRE2 = 18,
+    swrForceEffect_HARD_LANDING = 19,
+    swrForceEffect_OBJ_COLLISION = 20,
+    swrForceEffect_ENGINE_BLOWOUT_LEFT = 21,
+    swrForceEffect_CRASHING = 22,
+    swrForceEffect_ENGINE_RUMBLE = 23,
+    swrForceEffect_POD_WAKE = 24,
+    swrForceEffect_SHOCKWAVE = 25,
+    swrForceEffect_ENGINE_FIRE_LEFT = 26,
+    swrForceEffect_EXPLODING = 27,
+} swrForceEffect;
+
+// swrRace.engineStatus[6] bits (one word per engine part).
+typedef enum swrRace_ENGINESTATUS
+{
+    swrRace_ENGINESTATUS_HIT = 0x1, // set by swrRace_TakeDamage; cleared by swrRace_InRaceEngineUI once vibrationMagnitude has decayed
+    swrRace_ENGINESTATUS_BLINK = 0x2, // toggled every unpaused frame by swrRace_InRaceEngineUI (HUD icon flash phase)
+    swrRace_ENGINESTATUS_REPAIRING = 0x4, // being repaired this tick (swrRace_Repair rebuilds it every tick); that side's exhaust flame target x0.2 (swrRace_UpdateEngineExhaust)
+    swrRace_ENGINESTATUS_ON_FIRE = 0x8, // engine burning: fireball spawned, ENGINE_FIRE force effect
+    swrRace_ENGINESTATUS_EXTINGUISHING = 0x10, // fire being put out by the repair: swrRace_Repair clears ON_FIRE at random
+} swrRace_ENGINESTATUS;
+
 // swrRace_resultsStateFlags: one-shot latches while the results screen is up,
-// cleared when leaving it (swrRace_ResultsMenu).
+// cleared when leaving it (swrObjHang_ResultsMenu).
 typedef enum swrRace_RESULTSFLAG
 {
     swrRace_RESULTSFLAG_NAME_ENTRY_P1 = 0x1, // player 1 was sent to record name entry
@@ -104,27 +187,157 @@ typedef enum swrRace_RESULTSFLAG
     swrRace_RESULTSFLAG_PILOT_UNLOCK_SHOWN = 0x8, // tournament pilot-unlock cutaway triggered
 } swrRace_RESULTSFLAG;
 
+// swrModel_Behavior.unk1 bits (see the field comment in types.h).
+typedef enum swrModel_BEHAVIOR_FLAG
+{
+    swrModel_BEHAVIOR_SPLINE_AMBIGUOUS = 0x8, // mesh shared between spline branches; blocks swrRace_UpdateSplineBinding
+    swrModel_BEHAVIOR_SURFACE_MAGNET = 0x20, // surface-relative gravity (sets swrObjTest_FLAG1_MAGNET); no ground dust kick
+} swrModel_BEHAVIOR_FLAG;
+
 // swrSaveData.unlockFlags (tgfd.dat +0x8) bits.
 typedef enum swrSaveData_UNLOCKFLAGS
 {
-    swrSaveData_UNLOCK_DEFAULT_Maybe = 0x3, // present in a fresh save image; meaning not yet identified
+    swrSaveData_UNLOCK_DEFAULT_Maybe = 0x3, // fresh save image: OPTION_STEREO | OPTION_LENS_FLARES
     swrSaveData_UNLOCK_BEAT_ALL_TRACKS_FIRST = 0x20, // every track beaten in 1st place across all circuits
-                                                     // (swrRace_ResultsMenu); also forced by swrRace_CheatUnlockAll
+                                                     // (swrObjHang_ResultsMenu); also forced by swrRace_CheatUnlockAll
+    swrSaveData_UNLOCK_RACE_STARTED = 0x40, // set by swrObjHang_StartRace and swrObjHang_SelectCreditsTracks; no reader found
+    swrSaveData_OPTION_STEREO = 0x1, // A/V page "Audio: STEREO/MONO" (swrRace_AudioVideoSettings)
+    swrSaveData_OPTION_LENS_FLARES = 0x2, // A/V page "Lens flares: ON/OFF"
+    swrSaveData_OPTION_HIRES = 0x10, // A/V page "Resolution: Hi-res/Lo-res"
 } swrSaveData_UNLOCKFLAGS;
 
 // Per-racer SFX guard bits (swrSound_SetSfxFlag / TestSfxFlag / ClearSfxFlag on
 // score->sfxChannel): each latches a one-shot line so it isn't spammed.
 typedef enum swrSound_SFXFLAG
 {
+    swrSound_SFXFLAG_REPAIRING = 0x10000, // pilot's 'repairing' line played; swrRace_Repair plays the 'repaired' line and clears it
+    swrSound_SFXFLAG_ENGINE_FIRE = 0x40000, // engine-fire sfx started (swrRace_ApplyEngineDamage); cleared once no engine burns
     swrSound_SFXFLAG_LAP_FANFARE = 0x100000, // lap-record / finish fanfare played for this racer
 } swrSound_SFXFLAG;
 
+// Front-end SFX bits on swrSound_sfxFlags[0], set by swrObjHang_SetMenuState.
+typedef enum swrSound_HANGSFXFLAG
+{
+    swrSound_HANGSFXFLAG_IN_WATTO_SHOP = 0x1, // set entering Watto's shop, cleared entering the junkyard
+    swrSound_HANGSFXFLAG_PARTS_INTRO_PLAYED = 0x2, // Watto's first parts-counter line played (swrObjHang_PlayShopGreeting)
+    swrSound_HANGSFXFLAG_JUNKYARD_INTRO_PLAYED = 0x4, // the junkyard's first greeting played (swrObjHang_UpdateJunkyard)
+    swrSound_HANGSFXFLAG_PIT_DROID_INTRO_PLAYED = 0x8, // Watto's first pit-droid-counter line played
+    swrSound_HANGSFXFLAG_FADED_IN = 0x10, // the screen fade-in finished; cleared when the fade-out starts
+    swrSound_HANGSFXFLAG_GREETING_PENDING = 0x20, // shop greeting armed; consumed by the Watto/junkyard greeting,
+                                                  // blocks swrObjElmo_PlayRandomVoiceSfx while set
+    swrSound_HANGSFXFLAG_PODIUM_LINE_PLAYED = 0x1000000, // planet-select intro: the winner's line followed the announcer
+    swrSound_HANGSFXFLAG_NO_PIT_DROID_CHATTER = 0x80000000, // menu screens without pit-droid idle chatter
+                                                            // (swrObjElmo_SetAnimState skips it)
+} swrSound_HANGSFXFLAG;
+
 // swrObj flags @ +0x6 (the header every event-pool entity starts with).
+// swrObjElmo.kind: which puppet an elmo drives, passed to swrModel_LoadPuppet. Selects the
+// anim frame table in swrObjElmo_GetAnimTiming; every pilot shares PILOT's table.
+typedef enum swrObjElmo_KIND
+{
+    swrObjElmo_KIND_PIT_DROID = 1,
+    swrObjElmo_KIND_PILOT = 2,
+    swrObjElmo_KIND_WATTO = 3,
+    swrObjElmo_KIND_DEWBACK = 4,
+    swrObjElmo_KIND_RONTO = 5,
+    swrObjElmo_KIND_HOLO_PROJECTOR = 6, // hangar holo projector (swrObjHang_LoadRoomModels); SetAnimState and UpdateMovement skip it
+    swrObjElmo_KIND_BARTENDER = 7,
+    swrObjElmo_KIND_C3PO = 8,
+    swrObjElmo_KIND_JARJAR = 9,
+    swrObjElmo_KIND_JAWA = 10,
+    swrObjElmo_KIND_QUIGON = 11,
+    swrObjElmo_KIND_R2D2 = 12,
+} swrObjElmo_KIND;
+
 typedef enum swrObj_FLAG
 {
     swrObj_FLAG_FREED = 0x100, // set by swrObj_Free; the slot stays in the event pool (count is
     // the pool size, not the live count) and every event iterator skips it
+    swrObj_FLAG_SLEEPING = 0x1000, // set by the 'Slep' event, cleared by 'Wake'
 } swrObj_FLAG;
+
+typedef enum swrObjJdge_FLAG // swrObjJdge.flag (partial)
+{
+    swrObjJdge_FLAG_NON_PAUSABLE = 0x20, // non-pausable phase
+    swrObjJdge_FLAG_SPECTATE = 0x40, // no local player
+} swrObjJdge_FLAG;
+
+typedef enum swrObjJdge_VIEWPORT // swrObjJdge.viewportMode
+{
+    swrObjJdge_VIEWPORT_NONE = 0,
+    swrObjJdge_VIEWPORT_FULLSCREEN = 1, // one-shot: full-screen view 1, then back to NONE
+    swrObjJdge_VIEWPORT_LETTERBOX = 2, // cinematic bars, 45 deg FOV with the track's clip planes
+    swrObjJdge_VIEWPORT_RACE = 3, // per-local-player layout (1P full screen, 2P split)
+    swrObjJdge_VIEWPORT_RACE_ONCE = 4, // RACE, applied once then latched to RACE_APPLIED
+    swrObjJdge_VIEWPORT_RACE_APPLIED = 5, // no-op
+} swrObjJdge_VIEWPORT;
+
+// pauseState @ 0x0050c5f0
+typedef enum swrPauseState
+{
+    swrPauseState_NONE = 0,
+    swrPauseState_PAUSED = 1, // pause menu fully shown
+    swrPauseState_OPENING = 2, // menu sliding in (InRace_PauseMenu_ScrollInOut 0 -> 1)
+    swrPauseState_CLOSING = 3, // swrRace_RequestUnpause: sliding out; swrRace_EndPause once the scroll reaches 0
+} swrPauseState;
+
+// swrObjHang_pitDroidSpots: where a pit droid works on the look-at-vehicle pod
+typedef enum swrObjHang_PIT_DROID_SPOT
+{
+    swrObjHang_PIT_DROID_SPOT_ENGINE = 0, // under an engine, x sign picks the side; drives that exhaust's anim speed
+    swrObjHang_PIT_DROID_SPOT_COCKPIT = 1,
+    swrObjHang_PIT_DROID_SPOT_ENGINE_L_SIDE = 2,
+    swrObjHang_PIT_DROID_SPOT_ENGINE_R_SIDE = 3,
+} swrObjHang_PIT_DROID_SPOT;
+
+typedef enum swrRace_INRACE_INPUT // inRaceLocalPlayerInputBitset3 bits (partial)
+{
+    swrRace_INRACE_INPUT_RESPAWN = 0x2000, // swrRace_CheckResetInput -> swrObjTest_FLAG0_RESPAWN
+    // stick bits derived by swrRace_UpdateInRaceInputBitsets from the record's axis shorts
+    swrRace_INRACE_INPUT_Y_POS = 0x4000, // y > SWR_CONTROL_RECORD_AXIS_FULL
+    swrRace_INRACE_INPUT_Y_NEG = 0x8000,
+    swrRace_INRACE_INPUT_X_NEG = 0x10000,
+    swrRace_INRACE_INPUT_X_POS = 0x20000,
+    swrRace_INRACE_INPUT_X_CENTER = 0x40000, // |x| < SWR_CONTROL_RECORD_AXIS_CENTER
+    swrRace_INRACE_INPUT_Y_CENTER = 0x80000,
+    swrRace_INRACE_INPUT_X_NEG_SOFT = 0x100000, // x between -FULL and -CENTER (inclusive)
+    swrRace_INRACE_INPUT_X_POS_SOFT = 0x200000,
+    swrRace_INRACE_INPUT_Y_POS_SOFT = 0x400000,
+    swrRace_INRACE_INPUT_Y_NEG_SOFT = 0x800000,
+} swrRace_INRACE_INPUT;
+
+// swrRace_DebugFlag bits (only the ones named so far).
+typedef enum swrRace_DEBUGFLAG
+{
+    swrRace_DEBUGFLAG_DEV = 0x1, // pause screen shows "Version: GNOME 000" (swrRace_UpdatePauseMenu) and accepts the debug-menu unlock sequence (swrRace_UpdateInRaceMenu)
+    swrRace_DEBUGFLAG_EDIT_VEHICLE_STATS = 0x2, // "Edit Vehicle Stats" row on the Game Cheats page
+    swrRace_DEBUGFLAG_INVINCIBILITY = 0x4, // "Invincibility" toggle row
+    swrRace_DEBUGFLAG_AI_TUNING = 0x8, // AI Level / AI SPREAD / Death SpeedMin / SpeedDrop rows
+    swrRace_DEBUGFLAG_SPLINE_MARKERS = 0x10, // "Spline Markers" toggle row
+    swrRace_DEBUGFLAG_MIRROR_TOGGLE = 0x20, // "Mirrored Mode" toggle row
+    swrRace_DEBUGFLAG_UNLOCK_ALL = 0x40, // swrObjHang_F0 runs swrRace_CheatUnlockAll every frame
+    swrRace_DEBUGFLAG_DEBUG_KEYS = 0x100, // with swrRace_DebugLevel != 0, enables held-key debug toggles (e.g. hide the pod reflection)
+    swrRace_DEBUGFLAG_HIDE_OVERLAY_KEYS = 0x200, // with swrRace_DebugLevel > 0, holding input bits 0x1100 hides the sun/flares and the 2D overlay sprites
+    swrRace_DEBUGFLAG_IFLY = 0x2000, // I+F+L+Y with DebugMenuState 2 (swrMain_ProcessDebugKeys); read by swrRace_UpdateSurfaceTag
+    swrRace_DEBUGFLAG_NAME_CHECKS = 0x4000, // gates swrUI_DebugInitialsMatch (profile-initials checks)
+    swrRace_DEBUGFLAG_DUAL_CONTROL = 0x2000000, // N64 two-controller mode (one stick per engine); nothing on PC sets it
+} swrRace_DEBUGFLAG;
+
+// DebugMenuState: which page the in-race (pause) menu shows.
+typedef enum swrRace_INRACEMENU
+{
+    swrRace_INRACEMENU_DEBUG_VALUES = 0, // "Game Cheats" debug values
+    swrRace_INRACEMENU_VEHICLE_STATS = 1,
+    swrRace_INRACEMENU_ESC = 2, // Continue / Restart / Quit Race / Quit Game
+} swrRace_INRACEMENU;
+
+// swrRace_GetInRaceMenuResult; swrObjJdge 'Paws' maps 1 -> 'Abrt', 2 -> 'RStr'.
+typedef enum swrRace_INRACEMENU_RESULT
+{
+    swrRace_INRACEMENU_RESULT_CONTINUE = 0,
+    swrRace_INRACEMENU_RESULT_QUIT_RACE = 1,
+    swrRace_INRACEMENU_RESULT_RESTART = 2,
+} swrRace_INRACEMENU_RESULT;
 
 // swrObjJdge.flag low nibble: the swrObjJdge_F0 state machine (only the verified states are named).
 typedef enum swrObjJdge_STATE
@@ -145,8 +358,8 @@ typedef enum swrObjTest_FLAG0
     swrObjTest_FLAG0_STATE_POSTRACE = 0x1, // post-race / finished coast (set per pod by swrObjJdge_StartPostRaceSequence)
     swrObjTest_FLAG0_RACING = 0x2, // actively racing (low nibble == 2, set on the 'Go!!' event)
     swrObjTest_FLAG0_THROTTLE_SETTLED = 0x10, // wallHitCooldown expired since the last hard wall impact
-    // (ApplyWallCollision clears it and arms the 0.1s cooldown); autopilot picks full throttle on it and
-    // it gates the engine-damage steering pull in swrRace_UpdatePlayerControl.
+                                              // (ApplyWallCollision clears it and arms the 0.1s cooldown); autopilot picks full throttle on it and
+                                              // it gates the engine-damage steering pull in swrRace_UpdatePlayerControl.
     swrObjTest_FLAG0_LOCAL = 0x20, // 'Locl' racer (local human)
     swrObjTest_FLAG0_REMOTE = 0x40, // 'REMO' racer (remote/network)
     swrObjTest_FLAG0_AI = 0x80, // 'AAII' racer (computer)
@@ -161,17 +374,17 @@ typedef enum swrObjTest_FLAG0
     swrObjTest_FLAG0_RESPAWN_INVINC = 0x2000, // respawn invincibility
     swrObjTest_FLAG0_DEAD = 0x4000, // dead / spun out
     swrObjTest_FLAG0_AI_TETHER_LOCAL1 = 0x8000, // one of the 1-2 AI nearest to local player 1: swrRace_AI
-    // paces it directly on gapToLocalPlayer1 (the rubberband tether). Retagged every frame in
-    // swrObjJdge_UpdateStandings.
+                                                // paces it directly on gapToLocalPlayer1 (the rubberband tether). Retagged every frame in
+                                                // swrObjJdge_UpdateStandings.
     swrObjTest_FLAG0_AI_TETHER_LOCAL2 = 0x10000, // same, tethered to local player 2 (splitscreen only)
     swrObjTest_FLAG0_TP_TO_SPLINE = 0x20000, // teleport to spline point requested
     swrObjTest_FLAG0_WALL_IMPACT_CLAMP = 0x40000, // one-shot from a strong wall impact (ApplyWallCollision); UpdatePhysicsContact consumes it to clamp accelThrust
     swrObjTest_FLAG0_POD_HIDDEN = 0x80000, // hide the pod in its OWN camera view (first-person /
-    // bumper cam, and demo mode). swrRace_PoddAnimateEngines clears the pod root node's visible
-    // flag when this is set (and DEAD is clear); vanilla re-shows the pod to the OTHER viewport in
-    // swrViewport_Render. Cleared each frame in swrObjTest_F0.
+                                           // bumper cam, and demo mode). swrRace_PoddAnimateEngines clears the pod root node's visible
+                                           // flag when this is set (and DEAD is clear); vanilla re-shows the pod to the OTHER viewport in
+                                           // swrViewport_Render. Cleared each frame in swrObjTest_F0.
     swrObjTest_FLAG0_LOOK_BACK = 0x100000, // rear-view / look-back input held (in-race input bitset3 bit 0x8);
-    // the camera manager reads it to flip the chase/first-person camera basis, then clears it.
+                                           // the camera manager reads it to flip the chase/first-person camera basis, then clears it.
     swrObjTest_FLAG0_CAN_CHARGE_BOOST = 0x200000, // eligible to charge boost (speed > 0.75 * maxSpeed, alive)
     swrObjTest_FLAG0_BOOST_OVERDRIVE = 0x400000, // overdrive throttle floor (1.2): while set, throttle can't drop
                                                  // below 120%. Read by swrRace_UpdatePlayerControl, cleared by
@@ -185,6 +398,8 @@ typedef enum swrObjTest_FLAG0
     swrObjTest_FLAG0_SCRAPE_SPARK_R = 0x10000000, // scrape-spark emitter active on partNodes[0x41] (SetupScrapeSpray side 1; self-clears in UpdateScrapeSparks)
     swrObjTest_FLAG0_SCRAPE_SPARK_L = 0x20000000, // scrape-spark emitter active on partNodes[0x42]
     swrObjTest_FLAG0_WAS_BOOSTING = 0x40000000, // was boosting last frame
+                                                // flags0 bits a 'REMO' pod takes from its state packets (swrObjTest_F3)
+    swrObjTest_FLAG0_REMOTE_SYNCED = swrObjTest_FLAG0_THROTTLE_SETTLED | swrObjTest_FLAG0_RESET | swrObjTest_FLAG0_RESPAWN | swrObjTest_FLAG0_RESPAWN_INVINC | swrObjTest_FLAG0_DEAD | swrObjTest_FLAG0_POD_HIDDEN,
     // 0x80000000 is cleared every frame by UpdatePlayerControl but never set or read (vestigial).
 } swrObjTest_FLAG0;
 
@@ -214,12 +429,27 @@ typedef enum swrObjTest_FLAG1
     swrObjTest_FLAG1_FLAT_CACHE = 0x400000, // flat-ground raycast cache valid
     swrObjTest_FLAG1_ON_FLAT = 0x800000, // Flat terrain
     swrObjTest_FLAG1_RESPAWN_RELIGHT = 0x200000, // one-shot when respawn invincibility expires; cMan reloads terrain lighting/fog, then clears it
+    swrObjTest_FLAG1_CABLES_DEFORMED = 0x1000000, // set by swrRace_PoddAnimateVariousThings once the front engine cables get the sway deform (lodDistance <= 50)
     swrObjTest_FLAG1_FINISHED = 0x2000000, // race complete
     swrObjTest_FLAG1_FORCE_GROUND = 0x4000000, // gates the full ground/spline update
     swrObjTest_FLAG1_GROUNDED = 0x8000000, // grounded
     swrObjTest_FLAG1_IMMUNITY = 0x10000000, // post-teleport collision immunity
     swrObjTest_FLAG1_GROUND_CACHED = 0x20000000, // using cached / spline ground
+    // flags1 bits a 'REMO' pod takes from its state packets (swrObjTest_F3)
+    swrObjTest_FLAG1_REMOTE_SYNCED = swrObjTest_FLAG1_ON_LAVA | swrObjTest_FLAG1_ON_FLAT | swrObjTest_FLAG1_FINISHED | swrObjTest_FLAG1_FORCE_GROUND | swrObjTest_FLAG1_GROUNDED,
+    // flags1 bits a pod publishes (swrMultiplayer_InRace); the receiver drops IMMUNITY and forces it on
+    swrObjTest_FLAG1_REMOTE_PUBLISHED = swrObjTest_FLAG1_REMOTE_SYNCED | swrObjTest_FLAG1_IMMUNITY,
 } swrObjTest_FLAG1;
+
+// miniMapDotTypes: what swrObjJdge's minimap plotted (swrSprite_AddDotToMiniMap), drawn by swrSprite_RenderMiniMapDotsAndCrosses
+typedef enum swrMiniMapDot
+{
+    swrMiniMapDot_TRACK = 0, // track spline point ('.')
+    swrMiniMapDot_START_LINE = 1, // start-line marker ('.')
+    swrMiniMapDot_RIVAL = 2, // rival pod in the far minimap (flickering '.')
+    swrMiniMapDot_RIVAL_CROSS = 3, // rival pod in the near minimap ('X')
+    swrMiniMapDot_PLAYER_CROSS = 4, // local player (flickering 'X')
+} swrMiniMapDot;
 
 typedef enum rdCameraProjectType
 {
@@ -269,6 +499,36 @@ typedef enum swrModel_NodeType
     NODE_IS_TRANSFORMED = 0x8000, // 0xD0..
 } swrModel_NodeType;
 
+// swrSprite_ReadTgaRLEData: TGA RLE packet header byte
+typedef enum SWR_TGA_RLE
+{
+    SWR_TGA_RLE_COUNT_MASK = 0x7f, // element count - 1
+    SWR_TGA_RLE_RUN_PACKET = 0x80, // one element repeated, else count raw elements
+} SWR_TGA_RLE;
+
+// Gfx.type: the F3DEX2 display-list opcodes the swrModel walkers decode
+typedef enum swrModel_GfxOpcode
+{
+    GFX_OP_VERTEX = 0x01, // gSPVertex
+    GFX_OP_TRI1 = 0x05, // gSP1Triangle
+    GFX_OP_TRI2 = 0x06, // gSP2Triangles
+    GFX_OP_END_DL = 0xdf, // gSPEndDisplayList
+} swrModel_GfxOpcode;
+
+// swrModel_Node.flags_3
+typedef enum swrModel_NODEFLAGS3
+{
+    swrModel_NODEFLAGS3_USE_PIVOT = 0x10, // NODE_TRANSFORMED_WITH_PIVOT: transform is applied about the pivot
+} swrModel_NODEFLAGS3;
+
+// swrModel_Node.flags_5, applied per node by rdModel_ApplyNodeSettings (and undone by RevertNodeSettings)
+typedef enum swrModel_NODEFLAGS5
+{
+    swrModel_NODEFLAGS5_MIRRORED = 0x1, // flips rdModel_mirroredWinding for the subtree (negative-determinant transform)
+    swrModel_NODEFLAGS5_LIGHT_INDEX = 0x4, // light_index selects the subtree's light set
+    swrModel_NODEFLAGS5_NO_FRUSTUM_CULL = 0x8, // clears rdModel_frustumCullEnabled for the subtree
+} swrModel_NODEFLAGS5;
+
 typedef enum swrModel_AnimationFlags
 {
     ANIMATION_LOOP = 0x10, // if set, the animation will loop when it reaches the end. otherwise it just stops there.
@@ -315,6 +575,74 @@ typedef enum swrModel_TriggerType
     swrModel_TriggerType_TeleportToSpline = 900,      // teleport player to spline
 } swrModel_TriggerType;
 
+// swrModel_TriggerDescription.flags: conditions under which swrRace_ActivateTriggersInRange
+// skips the trigger for a racer.
+typedef enum swrModel_TRIGGERFLAG
+{
+    swrModel_TRIGGERFLAG_DISABLED = 0x1,
+    swrModel_TRIGGERFLAG_MIN_SPEED = 0x2, // skipped below 150 speed
+    swrModel_TRIGGERFLAG_SKIP_LAP1 = 0x4,
+    swrModel_TRIGGERFLAG_SKIP_LAP2 = 0x8,
+    swrModel_TRIGGERFLAG_SKIP_LAP3 = 0x10,
+    swrModel_TRIGGERFLAG_LOCAL_ONLY = 0x20, // not triggered by AI racers
+} swrModel_TRIGGERFLAG;
+
+// swrViewport.flag
+typedef enum swrViewport_FLAGS
+{
+    swrViewport_FLAGS_CAMERA_VALID = 0x1, // unkCameraIndex is set
+} swrViewport_FLAGS;
+
+// swrObjcMan.fog_flag, read each frame by swrObjcMan_UpdateCamera /
+// swrObjcMan_UpdateFogAndViewport. Only confirmed bits named.
+typedef enum swrObjcMan_VIEWFLAGS
+{
+    swrObjcMan_VIEWFLAGS_FOG_DISTANCE = 0x1, // the surface sets the fog end distance (swrModel_Behavior_FOGFLAG_DISTANCE)
+    swrObjcMan_VIEWFLAGS_FOG_START = 0x2, // the surface's fog start is > 0
+    swrObjcMan_VIEWFLAGS_NO_SKYBOX = 0x4, // hide the skybox and clear the frame (swrObjJdge_ApplySkyboxVisibility)
+    swrObjcMan_VIEWFLAGS_NO_WEATHER = 0x8, // swrWeather_Disable instead of Enable
+    swrObjcMan_VIEWFLAGS_SNAP_FOG_COLOR = 0x10, // jump fog_rgb to its target instead of stepping (consumed while fog is on)
+} swrObjcMan_VIEWFLAGS;
+
+// swrModel_Behavior.fog_flags
+typedef enum swrModel_Behavior_FOGFLAG
+{
+    swrModel_Behavior_FOGFLAG_COLOR = 0x1, // fog_color and fog_start are valid
+    swrModel_Behavior_FOGFLAG_DISTANCE = 0x2, // fog_end is valid
+} swrModel_Behavior_FOGFLAG;
+
+// swrModel_Behavior.light_flags (swrObjcMan_LoadLightingFromBehavior)
+typedef enum swrModel_Behavior_LIGHTFLAG
+{
+    swrModel_Behavior_LIGHTFLAG_RAW_VECTOR = 0x4, // light_vector is used as-is (not normalized); sets swrObjcMan_LIGHTFLAG_RAW_VECTOR
+    swrModel_Behavior_LIGHTFLAG_PULSE = 0x8, // sets swrObjcMan_LIGHTFLAG_PULSE
+    swrModel_Behavior_LIGHTFLAG_SET_DEFAULT = 0x10, // write swrObjcMan.lightDefault, then make it active
+} swrModel_Behavior_LIGHTFLAG;
+
+// swrObjcMan_Light.flags, merged into swrObjcMan.unk2e4_flag
+typedef enum swrObjcMan_LIGHTFLAG
+{
+    swrObjcMan_LIGHTFLAG_FADE = 0x1, // fade the applied lighting toward light over unk398_ms
+    swrObjcMan_LIGHTFLAG_FADE_SNAPSHOT = 0x2, // snapshot the applied lighting as the fade start
+    swrObjcMan_LIGHTFLAG_PULSE = 0x4, // light color pulses with the pod position along lightVector2
+    swrObjcMan_LIGHTFLAG_RAW_VECTOR = 0x8, // light.lightVector is a point-light position
+    swrObjcMan_LIGHTFLAG_SPARK_FLASH = 0x10, // scrape sparks are lighting the pod
+    swrObjcMan_LIGHTFLAG_SPARK_FLASH_ACTIVE = 0x20, // the alternative (spark) light is on
+    swrObjcMan_LIGHTFLAG_REFRESH = 0x40, // re-push the lighting this frame
+    swrObjcMan_LIGHTFLAG_SNAP = 0x80000000, // apply light immediately, skipping the fade
+} swrObjcMan_LIGHTFLAG;
+
+// swrModel_TriggerDescription.flags
+typedef enum swrModel_TriggerDescription_FLAG
+{
+    swrModel_TriggerDescription_FLAG_ENABLED = 0x1,
+    swrModel_TriggerDescription_FLAG_NEEDS_SPEED = 0x2, // player must be above 150 speed
+    swrModel_TriggerDescription_FLAG_SKIP_LAP1 = 0x4,
+    swrModel_TriggerDescription_FLAG_SKIP_LAP2 = 0x8,
+    swrModel_TriggerDescription_FLAG_SKIP_LAP3 = 0x10,
+    swrModel_TriggerDescription_FLAG_IGNORE_AI = 0x20,
+} swrModel_TriggerDescription_FLAG;
+
 // swrObjTrig.flag: runtime state of a live trigger object
 typedef enum swrObjTrig_FLAG
 {
@@ -322,6 +650,13 @@ typedef enum swrObjTrig_FLAG
     swrObjTrig_FLAG_FIRED = 0x2,      // one-shot consumed; FindOrCreate won't hand it out again
     swrObjTrig_FLAG_FX_SPAWNED = 0x4, // earthquake FX has been spawned (SpawnEarthquakeShake phase gate)
 } swrObjTrig_FLAG;
+
+// selector argument of rdMatrixStack_GetField / SetField_Maybe
+typedef enum rdMatrixStack_FIELD
+{
+    rdMatrixStack_FIELD_COLLISION_ANY_MASK = 3, // swrModel_collisionNodeAnyMask
+    rdMatrixStack_FIELD_COLLISION_ALL_MASK = 5, // swrModel_collisionNodeAllMask
+} rdMatrixStack_FIELD;
 
 // swrObjSmok.type -- picks the velocity / size / spin / UV-scroll preset applied by
 // swrObjSmok_Spawn. FIRE and EXPLOSION share one preset, ENGINE_SMOKE and FLAME_ATTACK
@@ -391,7 +726,33 @@ typedef enum swrObjHang_STATE
     swrObjHang_STATE_PLANET_SELECT_INTRO = 16, // swrObjHang_UpdatePlanetSelectIntro (camera fly-through)
     swrObjHang_STATE_RESULTS_INTRO = 17,       // swrObjHang_UpdateResultsIntro (post-race winning pod)
     swrObjHang_STATE_VEHICLE_SELECT_INTRO = 18,// swrObjHang_UpdateVehicleSelectIntro (holo-planet intro)
+    swrObjHang_STATE_MP_OTHER_SCREEN = 19,     // broadcast-only: MP host is on a screen other than main/planet/track
 } swrObjHang_STATE;
+
+// swrObjHang_mainMenuItems entries: one row of the hangar main menu (swrObjHang_MainMenu)
+typedef enum swrObjHang_MAINMENU_ITEM
+{
+    swrObjHang_MAINMENU_START_RACE = 0,
+    swrObjHang_MAINMENU_INSPECT_VEHICLE = 1,
+    swrObjHang_MAINMENU_VEHICLE_UPGRADES = 2,
+    swrObjHang_MAINMENU_BUY_PARTS = 3,
+    swrObjHang_MAINMENU_JUNKYARD = 4,
+    swrObjHang_MAINMENU_BUY_PIT_DROIDS = 5,
+    swrObjHang_MAINMENU_CHANGE_VEHICLE = 6,
+    swrObjHang_MAINMENU_OPTIONS = 7, // never added to the list
+} swrObjHang_MAINMENU_ITEM;
+
+// swrRace_Explode side argument: which engine the explosion bursts from
+typedef enum swrRace_EXPLODE_SIDE
+{
+    swrRace_EXPLODE_SIDE_LEFT = 0x1, // engineXfL, swrObjTest_FLAG1_EXPLODING_RIGHT
+    swrRace_EXPLODE_SIDE_RIGHT = 0x2, // engineXfR, swrObjTest_FLAG1_EXPLODING_LEFT
+} swrRace_EXPLODE_SIDE;
+
+typedef enum swrRender_FRAME_CLEAR_FLAG
+{
+    swrRender_FRAME_CLEAR_COLOR = 0x2, // clear the frame to the swrRender_SetClearColor colour (read at 0x00483db4)
+} swrRender_FRAME_CLEAR_FLAG;
 
 typedef enum HangCameraState
 {
@@ -443,6 +804,8 @@ typedef enum HangRoom
     Junkyard = 1,
     Hangar = 2,
     Cantina = 3,
+    HangRoom_Awards = 0x4c, // awards podium (swrObjHang_LoadScreenAssets, state 16)
+    HangRoom_None = -1,
 } HangRoom;
 
 // char sized enum
@@ -484,6 +847,52 @@ typedef enum swrRace_TRACK
     swrRace_TRACK_DUG_DERBY = 23,
     swrRace_TRACK_SEBULBAS_LEGACY = 24
 } swrRace_TRACK;
+
+// swrSprite.flags; swrSprite_Draw2 translates them to swrSprite_DRAWFLAGS
+typedef enum swrSprite_FLAGS
+{
+    swrSprite_FLAGS_PASS_1 = 0x1, // drawn by swrSprite_DrawSprites(2); without it Z_OFFSET is ignored
+    swrSprite_FLAGS_PASS_2 = 0x2, // drawn by swrSprite_DrawSprites(1)
+    swrSprite_FLAGS_MIRROR_X = 0x4,
+    swrSprite_FLAGS_MIRROR_Y = 0x8,
+    swrSprite_FLAGS_UNK_10 = 0x10, // -> swrSprite_DRAWFLAGS_UNK_8000
+    swrSprite_FLAGS_VISIBLE = 0x20,
+    swrSprite_FLAGS_UNK_40 = 0x40, // -> swrSprite_DRAWFLAGS_UNK_10000
+    swrSprite_FLAGS_CLAMP_UV = 0x80,
+    swrSprite_FLAGS_ROTATED = 0x100,
+    swrSprite_FLAGS_UNK_200 = 0x200, // -> swrSprite_DRAWFLAGS_UNK_2
+    swrSprite_FLAGS_TRANSLUCENT = 0x400, // translucent even at full alpha
+    swrSprite_FLAGS_PASS_3 = 0x800, // drawn by swrSprite_DrawSprites(3)
+    swrSprite_FLAGS_CENTERED = 0x1000,
+    swrSprite_FLAGS_Z_OFFSET = 0x2000,
+    swrSprite_FLAGS_HIDDEN = 0x4000,
+    swrSprite_FLAGS_TEXTURED = 0x8000,
+    swrSprite_FLAGS_DOUBLE_RES = 0x10000,
+} swrSprite_FLAGS;
+
+// flags argument of swrSprite_Draw1 / swrSprite_Draw
+typedef enum swrSprite_DRAWFLAGS
+{
+    swrSprite_DRAWFLAGS_TRANSLUCENT = 0x1,
+    swrSprite_DRAWFLAGS_UNK_2 = 0x2,
+    swrSprite_DRAWFLAGS_SKIP = 0x8,
+    swrSprite_DRAWFLAGS_Z_OFFSET = 0x10, // add_z_offset of rdProcEntry_Add2DQuad3
+    swrSprite_DRAWFLAGS_UNSCALED = 0x20, // set by swrSprite_Draw1 when both scales are 1.0
+    swrSprite_DRAWFLAGS_DOUBLE_RES = 0x40, // viewport doubled, coordinates shifted by 3 instead of 2
+    swrSprite_DRAWFLAGS_HALF_TEXEL = 0x100, // texel start offset by half a texel
+    swrSprite_DRAWFLAGS_FLIP_X = 0x2000,
+    swrSprite_DRAWFLAGS_FLIP_Y = 0x4000,
+    swrSprite_DRAWFLAGS_UNK_8000 = 0x8000,
+    swrSprite_DRAWFLAGS_UNK_10000 = 0x10000,
+    swrSprite_DRAWFLAGS_CENTERED = 0x20000,
+    swrSprite_DRAWFLAGS_HIDDEN = 0x400000, // takes the rotated path, which then only calls swr_noop2
+    swrSprite_DRAWFLAGS_ROTATED = 0x800000,
+    swrSprite_DRAWFLAGS_CLAMP_U = 0x1000000,
+    swrSprite_DRAWFLAGS_CLAMP_V = 0x2000000,
+    swrSprite_DRAWFLAGS_CLAMP_U_ALT = 0x4000000,
+    swrSprite_DRAWFLAGS_CLAMP_V_ALT = 0x8000000,
+    swrSprite_DRAWFLAGS_TEXTURED = 0x10000000, // textured argument of rdProcEntry_Add2DQuad3
+} swrSprite_DRAWFLAGS;
 
 // This is a superset of SPRTID, used in game to add tga sprites
 typedef enum swrSprite_NAME
@@ -1083,24 +1492,100 @@ typedef enum swrUISprite
 
 typedef enum swrUI_FLAG
 {
+    swrUI_ANIMATING = 0x1, // sliding toward transition_home_x/y (set by swrUI_StartPageTransition)
+    swrUI_HIGHLIGHTED = 0x2, // set/cleared by swrUI_SetHighlightState; swrUI_UpdateElementColor reads it
     swrUI_STATIC = 0x4, // non-interactive static element (set by swrUI_NewLabel); skipped by focus navigation
+    swrUI_EDITING = 0x8, // text entry is being edited (swrUI_MSG_SET_EDITING); key-downs go to swrUI_HandleTextEntryKey
     swrUI_HOVERED = 0x10, // element under the cursor (swrUI_SetUI4)
     swrUI_FOCUSED = 0x20, // element currently has keyboard focus (swrUI_SetFocusedElement)
     swrUI_VISIBLE = 0x40, // element is visible (swrUI_IsElementVisible walks the parent chain)
     swrUI_RADIO_GROUP_UNK = 0x80, // radio-group marker; swrUI_ClearGroupChecked rewinds to a flagged element whose predecessor leaves the group
     swrUI_DISABLED = 0x100, // grayed-out / non-interactive (swrUI_DisableElement)
+    swrUI_NO_PAGE_TRANSITION = 0x200, // set on labels; swrUI_StartPageTransition leaves them in place
     swrUI_CHECK_SPRITE_UNK = 0x400, // set on the auto-created check-sprite child element (swrUI_SetChecked)
     swrUI_SELECTED = 0x800,
+    swrUI_SLIDER_SELECTED = 0x1000, // slider drawn with its _selected sprites (swrUI_SetNumberValue -> BuildSliderSprites state)
     swrUI_VERTICAL = 0x10000,
     swrUI_LEFT_RIGHT_UNK = 0x20000, // LEFT_TO_RIGHT or RIGHT_TO_LEFT ?
     swrUI_CHECKED = 0x20000, // same bit: checked state on checkable class-0xa items (swrUI_SetChecked)
     swrUI_CHECK_CIRCLE_UNK = 0x40000, // draw the check as the axis_check_circ art (swrUI_SetChecked)
+    swrUI_SLIDER_THUMB = 0x40000, // same bit on sliders: draw the point marker at the fill end (swrUI_BuildSliderSprites)
+    swrUI_SLIDER_SHOW_VALUE = 0x80000, // slider: draw the fill bar (or the centered markers)
+    swrUI_SLIDER_CENTERED = 0x100000, // slider: centered marker + brackets instead of a fill bar
+    swrUI_SLIDER_NO_CAPS = 0x200000, // slider: no +/- end-cap sprites
+    swrUI_SLIDER_SHOW_NUMBER = 0x1000000, // slider_style: swrUI_NumberFieldProc draws number_value as text
 } swrUI_FLAG;
+
+// swrUI_DrawTextAligned alignFlags
+typedef enum swrUI_TEXT_ALIGN
+{
+    swrUI_TEXT_ALIGN_CENTER_X = 0x10000,
+    swrUI_TEXT_ALIGN_CENTER_Y = 0x20000,
+    swrUI_TEXT_ALIGN_CENTER = 0x40000, // both axes
+    swrUI_TEXT_ALIGN_RIGHT = 0x80000,
+    swrUI_TEXT_ALIGN_INDENT_5 = 0x100000, // shift right by five space widths
+    swrUI_TEXT_ALIGN_INDENT_1 = 0x200000, // shift right by one space width
+} swrUI_TEXT_ALIGN;
+
+// swrUI_NewScreenText: text_flags bits that pick the label's alignment
+typedef enum swrUI_SCREEN_TEXT_STYLE
+{
+    swrUI_SCREEN_TEXT_INDENT_1 = 0x400000, // label drawn with swrUI_TEXT_ALIGN_INDENT_1
+    swrUI_SCREEN_TEXT_PLAIN = 0x800000, // vertically centered only, element value left untouched
+} swrUI_SCREEN_TEXT_STYLE;
+
+// swrUI_NewFramedText flags2
+typedef enum swrUI_FRAMED_TEXT_FLAGS2
+{
+    swrUI_FRAMED_TEXT_EXPLICIT_VALUE = 0x80000, // low byte is the radio option value (else the group's running index)
+} swrUI_FRAMED_TEXT_FLAGS2;
+
+// swrUI_New3PatchBox style: cap sprites and whether width includes the caps
+typedef enum swrUI_3PATCH_STYLE
+{
+    swrUI_3PATCH_SMALL_CORNER = 0x10000, // sml_undrline tab/strch/corner, width = total
+    swrUI_3PATCH_LARGE_CORNER = 0x20000, // undrline tab/mid_strch/corner, width = total
+    swrUI_3PATCH_SMALL_TAB = 0x40000, // sml_undrline tab/strch/mirrored tab, width = middle
+    swrUI_3PATCH_LARGE_TAB = 0x80000, // undrline tab/mid_strch/mirrored tab, width = middle
+} swrUI_3PATCH_STYLE;
+
+// swrUI_unk.entry_style (high bits of the swrUI_NewTextEntry flags)
+typedef enum swrUI_TEXT_ENTRY_STYLE
+{
+    swrUI_TEXT_ENTRY_CLEAR_ON_COMMIT = 0x10000, // Enter empties the field
+    swrUI_TEXT_ENTRY_CARET_TO_END = 0x20000, // Enter moves the caret to the end
+} swrUI_TEXT_ENTRY_STYLE;
+
+// swrUI_inputSuppressFlags (one-shot bits, consumed by swrUI_ProcessMouse)
+typedef enum swrUI_INPUT_SUPPRESS
+{
+    swrUI_INPUT_SUPPRESS_CANCEL = 0x1, // swallow the next cancel press
+    swrUI_INPUT_SUPPRESS_MOUSE_FRAME = 0x8, // skip one frame of mouse handling (set when a text entry closes)
+} swrUI_INPUT_SUPPRESS;
 
 typedef enum swrUI_ITEM_FLAG
 {
+    swrUI_ITEM_CENTERED = 0x10000, // list item is centered in the list's content rect (swrUI_RefreshListLayout); set on swrUI_DrawWrappedText lines when its flag is nonzero
+    swrUI_ITEM_NO_AUTO_POS = 0x20000, // swrUI_RefreshListLayout leaves the item's position alone
     swrUI_ITEM_SELECTED = 0x80000, // list item is the current selection (swrUI_GetSelectedItem)
+    swrUI_LIST_NO_SELECTION_FRAME = 0x100000, // on the list: no highlight frame around the selected item
+    swrUI_LIST_NO_SCROLLBAR = 0x200000, // on the list: never add the vertical scrollbar
 } swrUI_ITEM_FLAG;
+
+// Frame-style bits on the value swrUI_GetFrameTextureDim takes; each picks the frame sprite
+// whose dimensions are returned. With none set, the value itself is the sprite id.
+typedef enum swrUI_FRAME_STYLE
+{
+    swrUI_FRAME_STYLE_SETTINGS_BUTTON = 0x10000, // swrSprite_settings_btn_strch_end
+    swrUI_FRAME_STYLE_MIRROR_V = 0x20000, // pieces drawn with swrUI_SPRITE_SLOT_MIRROR_V (highlight raised 12px less)
+    swrUI_FRAME_STYLE_MIRROR_H = 0x40000, // pieces drawn with swrUI_SPRITE_SLOT_MIRROR_H
+    swrUI_FRAME_STYLE_SMALL_WINDOW = 0x80000, // swrSprite_sml_window_strch
+    swrUI_FRAME_STYLE_WINDOW_BARS = 0x100000, // swrSprite_window_strchbars
+    swrUI_FRAME_STYLE_OK_BUTTON = 0x200000, // swrSprite_ok_button
+    swrUI_FRAME_STYLE_EDIT_SEGMENTED = 0x400000, // swrSprite_editwindow_segmented
+    swrUI_FRAME_STYLE_SEGMENT = 0x800000, // swrSprite_segment
+    swrUI_FRAME_STYLE_BACK_BUTTON = 0x1000000, // settings button with swrSprite_settings_btnback_end as its left cap
+} swrUI_FRAME_STYLE;
 
 typedef enum swrUI_SPRITE_SLOT_FLAG // swrUI_unk2.flag, applied by swrUI_RenderElementSprites
 {
@@ -1115,8 +1600,21 @@ typedef enum swrUI_SPRITE_SLOT_FLAG // swrUI_unk2.flag, applied by swrUI_RenderE
     swrUI_SPRITE_SLOT_ADDITIVE = 0x1000000, // -> swrSprite flag 0x800 (additive blending)
 } swrUI_SPRITE_SLOT_FLAG;
 
+typedef enum swrSprite_FLAG // swrSprite.flags
+{
+    swrSprite_FLAG_MIRROR_H = 0x4, // from swrUI_SPRITE_SLOT_MIRROR_H
+    swrSprite_FLAG_MIRROR_V = 0x8, // from swrUI_SPRITE_SLOT_MIRROR_V
+    swrSprite_FLAG_ADDITIVE = 0x800, // from swrUI_SPRITE_SLOT_ADDITIVE
+    swrSprite_FLAG_STREAK = 0x4000, // drawn as a streak to the swrSprite_SetStreakEndFromScreen endpoint (weather)
+    swrSprite_FLAG_UNK_8000 = 0x8000, // set on the hangar track-grid windows; no reader in the draw path yet
+    swrSprite_FLAG_UNK_10000 = 0x10000, // set every frame on swrUI element sprites and the caret
+} swrSprite_FLAG;
+
 typedef enum swrUI_CLASS // swrUI_unk.widget_class, set by each swrUI_New* ctor
 {
+    swrUI_CLASS_WINDOW = 0, // swrUI_NewWindow; swrUI_BroadcastToWindows targets these
+    swrUI_CLASS_LABEL = 1, // swrUI_NewLabel
+    swrUI_CLASS_BUTTON = 2, // swrUI_NewButton
     swrUI_CLASS_SCREEN_TEXT = 3, // swrUI_NewScreenText
     swrUI_CLASS_LIST = 5, // swrUI_NewList
     swrUI_CLASS_NUMBER_FIELD = 6, // swrUI_NewNumberField (slider + value)
@@ -1128,11 +1626,99 @@ typedef enum swrUI_CLASS // swrUI_unk.widget_class, set by each swrUI_New* ctor
     swrUI_CLASS_LIST_ITEM = 12, // swrUI_AddListItem
 } swrUI_CLASS;
 
+typedef enum swrUI_INPUT_CHANGE // swrUI_inputChangeFlags bits (swrUI_UpdateMouseState -> swrUI_ProcessMouse)
+{
+    swrUI_INPUT_MOVED = 0x1, // set together with CURSOR_MOVED / AXIS_MOVED
+    swrUI_INPUT_ACCEPT = 0x2, // accept edge changed; same bit in swrUI_menuButtonState
+    swrUI_INPUT_CANCEL = 0x4, // cancel edge changed; same bit in swrUI_menuButtonState
+    swrUI_INPUT_BUTTONS_CHANGED = 0x10000000,
+    swrUI_INPUT_AXIS_MOVED = 0x20000000, // joystick x/y moved: swrUI_ProcessNavAxis
+    swrUI_INPUT_UNK_40000000 = 0x40000000, // never set; part of the motion mask swrUI_ProcessMouse forwards
+    swrUI_INPUT_CURSOR_MOVED = 0x80000000,
+} swrUI_INPUT_CHANGE;
+
 typedef enum swrUI_MSG // element proc / swrUI_RunCallbacks message codes (partial)
 {
     swrUI_MSG_HOVER_CHANGED = 1, // fired by swrUI_SetUI4; param 0 = left, 1 = entered
+    swrUI_MSG_MOUSE_DOWN = 2, // element pressed; param = x, param2 = y (swrUI_DefaultElementProc focuses it)
+    swrUI_MSG_MOUSE_UP = 3, // element released
+    swrUI_MSG_MOUSE2_DOWN = 4, // second-button press (swrUI_SetHighlightState mode 2)
+    swrUI_MSG_MOUSE2_UP = 5,
+    swrUI_MSG_MOUSE_MOVE = 6, // swrUI_ProcessMouse: cursor moved; param = x, param2 = y
+    swrUI_MSG_KEY_DOWN = 7, // swrUI_HandleKeyEvent: key pressed; param = virtual-key code
+    swrUI_MSG_KEY_UP = 8, // swrUI_HandleKeyEvent: key released
+    swrUI_MSG_UPDATE = 9, // per-frame: text entries draw their text, selected elements flicker alpha (swrUI_DefaultElementProc)
+    swrUI_MSG_SET_TEXT = 10, // swrUI_RunCallbacksScreenText; param = new string
+    swrUI_MSG_SET_POS = 0xb, // swrUI_SetPos; param = x, param2 = y
+    swrUI_MSG_SET_SIZE = 0xc, // param = width, param2 = height (swrUI_OnSetElementSize)
+    swrUI_MSG_FOCUS_CHANGED = 0xd, // swrUI_SetFocusedElement; param 0 = lost, 1 = gained
+    swrUI_MSG_SET_ACTIVE = 0xe, // swrUI_RunCallbacks2; param = active (page procs reparent + refresh buttons when shown)
+    swrUI_MSG_DESTROY = 0x10, // swrUI_FreeElement, before the element is unlinked and freed
+    swrUI_MSG_CLEAR_INTERACTION = 0x11, // drops ANIMATING/HIGHLIGHTED/HOVERED/FOCUSED (swrUI_DefaultElementProc)
+    swrUI_MSG_ACCEPT = 0x12, // swrUI_ProcessMouse: accept pressed, sent to the current page; param = motion bits of swrUI_inputChangeFlags
+    swrUI_MSG_BACK = 0x13, // back/cancel on the current page; popped unless swrUI_suppressBackPop
+    swrUI_MSG_DELETE_PRESSED = 0x14, // Delete released on a screen text; sent to its page with param = element id
+    swrUI_MSG_TIMER = 0x45, // swrUI_UpdateTimers: a timer expired; param = the timer's id
+    swrUI_MSG_PAGE_SHOWN = 0x46, // swrUI_PushMenuPage / swrUI_PopMenuPage: page became top of stack; param = depth
+    swrUI_MSG_PAGE_POPPED = 0x47, // swrUI_PopMenuPage: page left the stack; param = depth
+    swrUI_MSG_PAGE_TRANSITION = 0x48, // swrUI_StartPageTransition; param2 0 = the page, 1 = each sliding child
+    swrUI_MSG_SET_EDITING = 0x49, // param != 0 enters edit mode (sets swrUI_EDITING), 0 leaves it
+    swrUI_MSG_MP_UPDATE = 0x4a, // swrUI_BroadcastToWindows: multiplayer session/lobby state changed; sent to every visible window
+    swrUI_MSG_DIALOG_RESULT = 100, // fired to the confirm dialog's parent by swrUI_ProcessPendingClose; param = swrUI_confirmDialogResult
+    swrUI_MSG_LIST_SELECT_ITEM = 1000, // list: select item param2, relayout, notify the parent
+    swrUI_MSG_ELEMENT_ACTIVATED = 1000, // same code, sent to a page by swrUI_SetHighlightState (mode 1, else 1001); param = element id
+    swrUI_MSG_SLIDER_DECREASED = 2000, // fired to the parent by swrUI_HandleSliderKey; param = slider id
+    swrUI_MSG_SLIDER_INCREASED = 2001,
+    swrUI_MSG_TEXT_ENTRY_COMMITTED = 3001, // fired to the parent on Enter (swrUI_HandleTextEntryKey); param = id, param2 = text
+    swrUI_MSG_TEXT_ENTRY_CANCELLED = 3002, // fired to the parent on Escape after restoring the original text
+    swrUI_MSG_TEXT_ENTRY_CHANGED = 3003, // fired to the parent by swrUI_TextEntryProc; param = id, param2 = text
+    swrUI_MSG_LIST_SELECTION_CHANGED = 4002, // fired to the parent by swrUI_ListProc; param = list, param2 = item
     swrUI_MSG_CHECKED_CHANGED = 5000, // fired to the parent by swrUI_SetChecked; param = new state
 } swrUI_MSG;
+
+typedef enum swrUI_WINDOW // swrUI_GetById / swrUI_PushMenuPage window ids
+{
+    swrUI_WINDOW_SPLASH = 0xb, // title splash page (swrObjHang_UpdateSplashScreen)
+    swrUI_WINDOW_SETTINGS = 0x15, // settings hub (swrUI_Menu_SettingsHub)
+    swrUI_WINDOW_VIDEO_SETTINGS = 0x16,
+    swrUI_WINDOW_AUDIO_SETTINGS = 0x17,
+    swrUI_WINDOW_JOYSTICK_SETTINGS = 0x18,
+    swrUI_WINDOW_MOUSE_SETTINGS = 0x19,
+    swrUI_WINDOW_KEYBOARD_SETTINGS = 0x1a,
+    swrUI_WINDOW_FORCE_FEEDBACK_SETTINGS = 0x1b,
+    swrUI_WINDOW_RESERVED_KEYS = 0x1c, // swrConfig_BuildReservedSettingsMenu
+    swrUI_WINDOW_CONFIG_FILES = 0x2730, // load/save settings (swrConfig_BuildConfigFilesMenu)
+    swrUI_WINDOW_PROFILE_SELECT = 0x2736, // racer roster / profile select (swrUI_Menu_SelectProfile)
+    swrUI_WINDOW_MP_START = 0x186a5, // first multiplayer page: host / join (swrMultiplayer_BuildSessionTypeUI)
+    swrUI_WINDOW_MP_CREATE_GAME = 0x186aa, // swrMultiplayer_BuildCreateGameUI
+    swrUI_WINDOW_MP_JOIN_GAME = 0x186ab, // swrMultiplayer_BuildJoinGameUI
+    swrUI_WINDOW_HANGAR_SELECT_VEHICLE = 0x81,
+    swrUI_WINDOW_HANGAR_SELECT_PLANET = 0x82,
+    swrUI_WINDOW_HANGAR_SELECT_TRACK = 0x83,
+    swrUI_WINDOW_HANGAR_MAIN_MENU = 0x84,
+    swrUI_WINDOW_HANGAR_WATTO = 0x85,
+    swrUI_WINDOW_HANGAR_JUNKYARD = 0x87,
+    swrUI_WINDOW_HANGAR_LOOK_AT_VEHICLE = 0x88,
+    swrUI_WINDOW_HANGAR_UNUSED_89 = 0x89, // built by swrUI_BuildAuxPages; no lookups found
+    swrUI_WINDOW_MP_RACE_BUTTON = 0x186b5, // "Race" button built by swrMultiplayer_BuildRaceSetupUI
+    swrUI_WINDOW_MP_RACE_SETUP = 0x186b8, // swrMultiplayer_BuildRaceSetupUI
+    swrUI_WINDOW_MP_RACER_LIST = 0x30d41, // swrMultiplayer_BuildRacerListUI
+    swrUI_WINDOW_HANGAR_NAV = 0x30d51, // shared OK/Back buttons; hangar nav-overlay pages reparent under it
+} swrUI_WINDOW;
+
+typedef enum swrScore_FLAG // swrScore.flag
+{
+    swrScore_FLAG_ACTIVE = 0x1, // in the race
+    swrScore_FLAG_FINISHED = 0x2, // ranked by results_P1_total_time once set (swrObjJdge_GetRacerRankValue)
+} swrScore_FLAG;
+
+typedef enum swrObjHang_FLAG // swrObjHang.flag
+{
+    swrObjHang_FLAG_ACTIVE = 0x1, // F0/F2/SetMenuState only run while set; F4 sets it on 'Fini'/'Strt', clears on 'Stop'
+    swrObjHang_FLAG_UNK_2 = 0x2, // set by swrObjHang_LoadRoomModels; swrObjHang_F0 clears it each frame
+    swrObjHang_FLAG_SCREEN_SET_UP = 0x4, // screen assets + scene built (SetMenuState, F4 init)
+    swrObjHang_FLAG_CREDITS_PLAYLIST = 0x8, // StartRace takes the track from the end-credits playlist
+} swrObjHang_FLAG;
 
 typedef enum swrConfig_DEVICE
 {
@@ -1140,6 +1726,37 @@ typedef enum swrConfig_DEVICE
     swrConfig_DEVICE_MOUSE = 1,
     swrConfig_DEVICE_KEYBOARD = 2,
 } swrConfig_DEVICE;
+
+// swrControlBinding.flags, as swrControl_ProcessInputs reads them
+typedef enum stdControlInputItem_FLAG
+{
+    stdControlInputItem_FLAG_KEYDOWN = 0x200, // set from WindowsInputItem.keydown (unused by Win32 KF_* bits)
+} stdControlInputItem_FLAG;
+
+typedef enum swrCamera_FLAG // swrCamera_unk.flags (unkCameraArray)
+{
+    swrCamera_FLAG_ACTIVE = 0x1, // the selected camera (swrViewport_SetActiveCamera); cleared on the blend-from camera when a blend ends
+    swrCamera_FLAG_IN_VIEWPORT = 0x2, // a valid viewport uses this camera this frame (swrViewport_UpdateCameras)
+    swrCamera_FLAG_UNK_4 = 0x4, // set on camera 1 by swrCam_CamState_InitMatrices; no reader found
+} swrCamera_FLAG;
+
+// swrControl_CaptureBinding result, kept by swrControl_MappingsMenu to swallow the input that ended the capture
+typedef enum swrControl_CAPTURE
+{
+    swrControl_CAPTURE_SWALLOW_BACK = 0x1, // ignore the next back message (Esc / joystick button 1)
+    swrControl_CAPTURE_SWALLOW_ACCEPT = 0x2, // skip the next binding delete in swrControl_MappingsMenu
+    swrControl_CAPTURE_CHANGED = 0x4, // a binding was replaced
+} swrControl_CAPTURE;
+
+typedef enum swrControlBinding_FLAG
+{
+    swrControlBinding_FLAG_ANALOG = 0x1, // feeds the action's *AxisInput value
+    swrControlBinding_FLAG_DIGITAL = 0x2, // feeds the action's *ButtonPressedInput state
+    swrControlBinding_FLAG_AXIS = 0x4, // input is an axis index
+    swrControlBinding_FLAG_BUTTON = 0x8, // input is a button/key code
+    swrControlBinding_FLAG_POSITIVE = 0x10, // key adds to the axis value / axis past its + deadzone
+    swrControlBinding_FLAG_NEGATIVE = 0x20, // key subtracts from the axis value / axis past its - deadzone
+} swrControlBinding_FLAG;
 
 typedef enum swr3DTextureFormatFLAGS
 {
@@ -3546,7 +4163,16 @@ typedef enum RdFaceFlag
     RD_FF_UNKNOWN_80 = 0x80,
     RD_FF_FOG_ENABLED = 0x100,
     RD_FF_3DO_WHIP_AIM = 0x200,
+    RD_FF_NEAR_PLANE = 0x400, // rdModel3_DrawFace pins every clipped vertex to the frustum zNear
+    RD_FF_MIRRORED = 0x800, // swrModel_MESH_MATERIAL_MIRRORED one-sided meshes (rdModel_AddMeshGroupToScene*)
 } RdFaceFlag;
+
+// rdLight::type, as read by rdLight_CalcVertexIntensities
+typedef enum rdLightType
+{
+    RD_LIGHT_TYPE_DIRECTIONAL = 0, // aLightPos holds the light direction
+    RD_LIGHT_TYPE_POINT = 1, // lit within falloffMin, dimmed by distance * scalar
+} rdLightType;
 
 typedef enum RdLightMode
 {
@@ -3627,6 +4253,12 @@ typedef enum RdKeyMarkerType
     RDKEYMARKER_LEFTHAND = 34,
     RDKEYMARKER_RIGHTHAND = 35,
 } RdKeyMarkerType;
+
+typedef enum RdKeyframeNodeEntryFlag
+{
+    RDKEYFRAME_ENTRY_TRANSLATE = 0x1, // pos advances by dpos per frame
+    RDKEYFRAME_ENTRY_ROTATE = 0x2, // rot advances by drot per frame
+} RdKeyframeNodeEntryFlag;
 
 typedef enum RdKeyframeFlag
 {
@@ -3911,9 +4543,15 @@ typedef enum SoundPlayFlag
 typedef enum swrSoundDescriptor_FLAG
 {
     swrSoundDescriptor_LOADED = 0x1, // an A3D source is currently allocated for this entry
+    swrSoundDescriptor_DUPLICATE = 0x2, // bank slot copied from an existing entry by swrSound_RegisterSound
     swrSoundDescriptor_ALIAS = 0x4, // entry aliases an existing bank entry
     swrSoundDescriptor_STREAMED = 0x8, // large sound streamed from disk
 } swrSoundDescriptor_FLAG;
+
+typedef enum swrSfxCue_FLAG
+{
+    swrSfxCue_FLAG_PERIODIC = 0x1, // replay at a random 5..15 s interval instead of a gain-ramped loop
+} swrSfxCue_FLAG;
 
 typedef enum SithPuppetMoveMode
 {
@@ -4486,5 +5124,136 @@ typedef enum rdClip_FaceStatus
     rdClip_FaceStatus_PLANE_B = 0x20,
     rdClip_FaceStatus_DEGENERATE = 0x40,
 } rdClip_FaceStatus;
+
+// a3dCaps_hardware.dwFlags bits (swrSound_GetHardwareFlags)
+typedef enum swrSound_HARDWARE
+{
+    swrSound_HARDWARE_A3D = 0x8, // the audio settings page reports "A3D" instead of "DIRECTSOUND"
+} swrSound_HARDWARE;
+
+// tSithMessage.callbackId subtypes (swrMultiplayer_RegisterHandlers 0x0041ba00)
+typedef enum swrMultiplayer_MSG
+{
+    swrMultiplayer_MSG_CHAT = 0x02,
+    swrMultiplayer_MSG_EVENT = 0x17,
+    swrMultiplayer_MSG_PLAYER_LIST = 0x20,
+    swrMultiplayer_MSG_PLAYER_NAME = 0x21,
+    swrMultiplayer_MSG_PLAYER_JOIN = 0x22,
+    swrMultiplayer_MSG_JOIN_RESPONSE = 0x24,
+    swrMultiplayer_MSG_PING = 0x26,
+    swrMultiplayer_MSG_PING_REPLY = 0x27,
+    swrMultiplayer_MSG_ACK = 0x28,
+    swrMultiplayer_MSG_VERIFY_PLAYER_LIST = 0x29,
+    swrMultiplayer_MSG_PLAYER_QUIT = 0x2a,
+    swrMultiplayer_MSG_READY_MASK = 0x2c,
+    swrMultiplayer_MSG_READY_FLAG = 0x2d,
+    swrMultiplayer_MSG_READY_STATE = 0x2e,
+    swrMultiplayer_MSG_NOOP = 0x2f,
+    swrMultiplayer_MSG_PLAYER_STATES = 0x32,
+    swrMultiplayer_MSG_RACER_PICK = 0x33,
+    swrMultiplayer_MSG_ALL_RACER_PICKS = 0x34,
+    swrMultiplayer_MSG_ROSTER_REQUEST = 0x35,
+    swrMultiplayer_MSG_ROSTER = 0x36,
+    swrMultiplayer_MSG_STATE_REQUEST = 0x37,
+    swrMultiplayer_MSG_RACE_SETTINGS = 0x38,
+    swrMultiplayer_MSG_RACE_RESET = 0x39,
+    swrMultiplayer_MSG_LOBBY_STATE = 0x3a,
+    swrMultiplayer_MSG_LOBBY_REFRESH = 0x3b,
+    swrMultiplayer_MSG_MENU_RESET = 0x3c,
+    swrMultiplayer_MSG_MENU_EVENT = 0x3d,
+} swrMultiplayer_MSG;
+
+// local-only swrUI_BroadcastToWindows codes (never sent on the wire)
+typedef enum swrMultiplayer_UIEVENT
+{
+    swrMultiplayer_UIEVENT_PLAYER_LEFT = 0x3e, // sithMulti_ProcessPlayerLost (host)
+    swrMultiplayer_UIEVENT_PLAYER_JOINED = 0x3f, // swrMultiplayer_OnPlayerJoined
+    swrMultiplayer_UIEVENT_BECAME_HOST = 0x40, // swrMultiplayer_BecomeHost
+    swrMultiplayer_UIEVENT_REJOIN = 0x41, // 'rejn' event
+} swrMultiplayer_UIEVENT;
+
+// sithMessage_SendMessage outstream bits, masked by sithMessage_g_outputstream
+typedef enum sithMessage_STREAM
+{
+    sithMessage_STREAM_NET = 0x1, // sent through sithMessage_NetWrite
+    sithMessage_STREAM_NOOP = 0x4, // handed to swr_noop2 (a stripped debug sink)
+} sithMessage_STREAM;
+
+// sithMessage_SendMessage dwDPFlags (DirectPlay DPSEND_* value)
+typedef enum sithMessage_SEND
+{
+    sithMessage_SEND_GUARANTEED = 0x1, // stamps a sequenceId
+} sithMessage_SEND;
+
+// swrMultiplayer_ReadyStatus.state
+// rdTexinfoHeader.texture_type bits (rdMaterial_LoadEntry)
+typedef enum rdTexinfo_TYPE
+{
+    rdTexinfo_TYPE_HAS_EXT_HEADER = 0x8, // an rdTexinfoExtHeader follows
+} rdTexinfo_TYPE;
+
+typedef enum swrMultiplayer_READY
+{
+    swrMultiplayer_READY_IDLE = 0,
+    swrMultiplayer_READY_WAITING = 1, // swrMultiplayer_InitPlayerStatus
+    swrMultiplayer_READY_ALL = 2, // every active player's bit is set in readyMask
+} swrMultiplayer_READY;
+
+typedef enum swrTexelFormat
+{
+    swrTexelFormat_RGBA = 0, // N64 G_IM_FMT_*
+    swrTexelFormat_CI = 2,
+    swrTexelFormat_IA = 3,
+    swrTexelFormat_I = 4,
+    swrTexelFormat_PC = 5, // PC-only formats, little-endian source data
+} swrTexelFormat;
+
+typedef enum swrTexelSize
+{
+    swrTexelSize_4BIT = 0,
+    swrTexelSize_8BIT = 1,
+    swrTexelSize_16BIT = 2,
+    swrTexelSize_32BIT = 3,
+    swrTexelSize_24BIT = 7, // swrTexelFormat_PC only
+} swrTexelSize;
+
+// swrModel_ConvertTextureDataToRdMaterial adjustWidthHeightFlag (byte 3 of specs[0]->flags)
+typedef enum swrTexture_MIRROR
+{
+    swrTexture_MIRROR_T = 0x1,
+    swrTexture_MIRROR_S = 0x10,
+} swrTexture_MIRROR;
+
+// stdComm_Receive / stdComm_ProcessSystemMessage results (0 = a data message was received)
+typedef enum StdCommReceiveResult
+{
+    STDCOMM_RECV_ERROR = -2,
+    STDCOMM_RECV_NONE = -1, // no message pending (or a system message with nothing to report)
+    STDCOMM_RECV_DATA = 0,
+    STDCOMM_RECV_SESSION_LOST = 1, // DPSYS_SESSIONLOST
+    STDCOMM_RECV_PLAYER_LEFT = 2, // DPSYS_DESTROYPLAYERORGROUP
+    STDCOMM_RECV_PLAYER_JOINED = 5, // DPSYS_CREATEPLAYERORGROUP (player)
+    STDCOMM_RECV_BECAME_HOST = 8, // DPSYS_HOST
+} StdCommReceiveResult;
+
+// Window_DisplaySettings* dialog resource ids (dialog template 0x65; IDOK / IDCANCEL close it)
+typedef enum WindowDisplaySettingsControl
+{
+    WINDOW_DISPLAY_SETTINGS_DIALOG = 0x65, // dialog template, also the title text item
+    WINDOW_DISPLAY_SETTINGS_ACCEPT_ON_DBLCLK = 0x3e9, // a double-click notification accepts like IDOK
+    WINDOW_DISPLAY_SETTINGS_FULLSCREEN = 0x3ea,
+    WINDOW_DISPLAY_SETTINGS_FIX_FLICKER = 0x3ee,
+    WINDOW_DISPLAY_SETTINGS_DEV_MODE = 0x3ef,
+    WINDOW_DISPLAY_SETTINGS_GEOMETRY_MODE = 0x3f0,
+    WINDOW_DISPLAY_SETTINGS_LIGHT_MODE = 0x3f1,
+    WINDOW_DISPLAY_SETTINGS_TEXTURE_FILTER = 0x3f4,
+    WINDOW_DISPLAY_SETTINGS_USE_FETT = 0x3f5,
+    WINDOW_DISPLAY_SETTINGS_VIDEO_MODE = 0x405,
+    WINDOW_DISPLAY_SETTINGS_DISPLAY_DEVICE = 0x406,
+    WINDOW_DISPLAY_SETTINGS_3D_DEVICE = 0x407,
+    WINDOW_DISPLAY_SETTINGS_HARDWARE_LABEL = 0x408,
+    WINDOW_DISPLAY_SETTINGS_3D_DEVICE_LABEL = 0x409,
+    WINDOW_DISPLAY_SETTINGS_DISPLAY_MODE_LABEL = 0x40a,
+} WindowDisplaySettingsControl;
 
 #endif // TYPES_ENUMS_H

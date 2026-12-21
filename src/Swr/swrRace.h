@@ -3,15 +3,13 @@
 
 #include "types.h"
 
-#define swrRace_SelectProfileMenu_ADDR (0x00401340)
+#define swrUI_Menu_SelectProfile_ADDR (0x00401340)
 
-#define swrRace_ReservedSettingsMenu_ADDR (0x0040fb50)
+#define swrConfig_BuildReservedSettingsMenu_ADDR (0x0040fb50)
 
-#define swrRace_LoadSaveConfigMenu_ADDR (0x0040ffe0)
-#define swrRace_BuildProfileSelectMenu_ADDR (0x00410230)
+#define swrConfig_BuildConfigFilesMenu_ADDR (0x0040ffe0)
+#define swrConfig_BuildProfileListMenu_ADDR (0x00410230)
 #define swrRace_PollScreenshotKey_ADDR (0x00410430)
-
-#define swrRace_SettingsMenu_ADDR (0x00411950)
 
 #define swrRace_GetSelectedTrack_ADDR (0x0041c4e0)
 
@@ -38,23 +36,23 @@
 
 #define swrRace_SelectVehicle_ADDR (0x00435700)
 
-#define swrRace_MainMenu_ADDR (0x004368a0)
+#define swrObjHang_MainMenu_ADDR (0x004368a0)
 
 #define swrRace_AudioVideoSettings_ADDR (0x00436fa0)
 
-#define swrRace_HangarMenu_ADDR (0x004396d0)
+#define swrObjHang_LookAtVehicleMenu_ADDR (0x004396d0)
 
-#define swrRace_ResultsMenu_ADDR (0x00439ce0)
+#define swrObjHang_ResultsMenu_ADDR (0x00439ce0)
 
-#define swrRace_CourseSelectionMenu_ADDR (0x0043b240)
+#define swrObjHang_CourseSelectionMenu_ADDR (0x0043b240)
 
-#define swrRace_CourseInfoMenu_ADDR (0x0043b880)
+#define swrObjHang_CourseInfoMenu_ADDR (0x0043b880)
 
 #define swrRace_UpdatePartsHealth_ADDR (0x0043d720)
 
 #define swrRace_GenerateDefaultDataSAV_ADDR (0x0043ea00)
 
-#define swrRace_BuyPitdroidsMenu_ADDR (0x0043f380)
+#define swrObjHang_BuyPitDroidsMenu_ADDR (0x0043f380)
 
 // Part-shop + stats-menu UI (upgrade list, holographic part models, stat bars).
 #define swrRace_BuildPartMenuList_ADDR (0x0043da10)
@@ -64,6 +62,7 @@
 #define swrRace_UpdatePartNodeSelection_ADDR (0x004556c0)
 #define swrRace_SetupStatsMenuLighting_ADDR (0x00455720)
 #define swrRace_DrawStatBar_ADDR (0x004557e0)
+#define swrRace_DrawUpgradesPanel_ADDR (0x00455930)
 #define swrRace_UpdateStatPartModels_ADDR (0x00455dc0)
 
 // ray-collision query: reset/read the global hit-node result (set by the query during traversal)
@@ -84,7 +83,7 @@
 #define swrRace_ReplaceMarsGuoWithJinnReeso_ADDR (0x0044B530)
 #define swrRace_ReplaceBullseyeWithCyYunga_ADDR (0x0044B5E0)
 
-#define swrRace_VehicleStatisticsSubMenu_ADDR (0x004550d0)
+#define swrObjHang_VehicleStatisticsSubMenu_ADDR (0x004550d0)
 
 #define swrRace_InRaceTimer_ADDR (0x00460950)
 
@@ -209,7 +208,9 @@
 // a 4-byte version magic (0x10003). Original engine module name: "elfSaveLoad".
 #define swrRace_InitGameData_ADDR (0x00421810)
 #define swrRace_LoadProfile_ADDR (0x00421850)
+#define swrRace_DeleteProfile_ADDR (0x00421950)
 #define swrRace_SaveProfile_ADDR (0x004219d0)
+#define swrRace_CreateProfile_ADDR (0x00421ac0)
 #define swrRace_ResetGameData_ADDR (0x00421b20)
 #define swrRace_LoadGameData_ADDR (0x00421b90)
 #define swrRace_SaveGameData_ADDR (0x00421c90)
@@ -230,8 +231,7 @@
 #define swrRace_CopyProfileFromSave_ADDR (0x0044e500)
 #define swrRace_CopyProfileToSave_ADDR (0x0044e530)
 #define swrRace_SaveCurrentProfile_ADDR (0x0044e560)
-#define swrRace_GetProfileRecordVec3_Maybe_ADDR (0x0044e5a0)
-#define swrRace_UpdatePitDroidModels_Maybe_ADDR (0x00456200)
+#define swrRace_UpdatePitDroidModels_ADDR (0x00456200)
 #define swrRace_UpdateAIGlidePitch_ADDR (0x0046aec0)
 #define swrRace_SendFlameAttackEvent_ADDR (0x0046bb30)
 #define swrRace_SpawnFlameAttackByIndex_ADDR (0x0046bb50)
@@ -246,19 +246,17 @@
 #define swrRace_UpdateSplineOrientation_ADDR (0x0047a610)
 #define swrRace_GetTrackMeshAtCursor_ADDR (0x0047f890)
 
-int swrRace_SelectProfileMenu(void* param_1, unsigned int param_2, unsigned int param_3, int param_4);
+int swrUI_Menu_SelectProfile(swrUI_unk* self, unsigned int msg, void* param, swrUI_unk* item);
 
-void swrRace_ReservedSettingsMenu(swrUI_unk* param_1);
+void swrConfig_BuildReservedSettingsMenu(swrUI_unk* page);
 
-void swrRace_LoadSaveConfigMenu(swrUI_unk* param_1);
+void swrConfig_BuildConfigFilesMenu(swrUI_unk* page);
 
 // Builds the profile-select menu list with Create/Remove-Racer and Current-Player entries.
-void swrRace_BuildProfileSelectMenu(swrUI_unk* param_1);
+void swrConfig_BuildProfileListMenu(swrUI_unk* page);
 
 // Polls the screenshot key and, when pressed, plays a UI sound and captures a screenshot.
 void swrRace_PollScreenshotKey(void);
-
-int swrRace_SettingsMenu(void);
 
 swrRace_TRACK swrRace_GetSelectedTrack(void);
 
@@ -289,23 +287,23 @@ void swrRace_UpdateInRaceMenu(void);
 
 void swrRace_SelectVehicle(swrObjHang* hang);
 
-void swrRace_MainMenu(swrObjHang* hang);
+void swrObjHang_MainMenu(swrObjHang* hang);
 
 void swrRace_AudioVideoSettings(swrObjHang* hang);
 
 // Returns whether the lens-flare video option is enabled.
 int swrRace_GetLensFlareEnabled(void);
 
-void swrRace_HangarMenu(swrObjHang* hang);
+void swrObjHang_LookAtVehicleMenu(swrObjHang* hang);
 
 // Draws a record-holder name (32-char field, not NUL-terminated) at x/y with the given alpha.
 void swrRace_DrawRecordHolderName(float x, float y, float alpha, char* recordName);
 
-void swrRace_ResultsMenu(swrObjHang* hang);
+void swrObjHang_ResultsMenu(swrObjHang* hang);
 
-void swrRace_CourseSelectionMenu(void);
+void swrObjHang_CourseSelectionMenu(void);
 
-void swrRace_CourseInfoMenu(swrObjHang* hang);
+void swrObjHang_CourseInfoMenu(swrObjHang* hang);
 
 void swrRace_UpdatePartsHealth(void);
 
@@ -314,7 +312,7 @@ void swrRace_GenerateDefaultDataSAV(int user_tgfd, int slot);
 // Computes which pod upgrades are affordable against the player's current truguts.
 void swrRace_ComputeUpgradePrices(void);
 
-void swrRace_BuyPitdroidsMenu(swrObjHang* hang);
+void swrObjHang_BuyPitDroidsMenu(swrObjHang* hang);
 
 // Part-shop + stats-menu UI (upgrade list, holographic part models, stat bars):
 void swrRace_BuildPartMenuList(swrObjHang* hang);
@@ -323,11 +321,14 @@ void swrRace_DrawPartShopScreen(swrObjHang* hang);
 void swrRace_DrawScrollbar(short x, short y, int height);
 void swrRace_UpdatePartNodeSelection(void);
 void swrRace_SetupStatsMenuLighting(void);
-void swrRace_DrawStatBar(swrObjHang* hang, short x, short y, float value, float lo, float mid, float hi);
+void swrRace_DrawStatBar(swrObjHang* hang, short x, short y, float fill, float alpha, float width, float height);
+// Vehicle Upgrades panel: stat table, the 2x4 part-slot grid with health bars, and one part model
+// per slot placed relative to the front-end camera.
+void swrRace_DrawUpgradesPanel(swrObjHang* hang);
 void swrRace_UpdateStatPartModels(void);
 
-// Randomizes and positions the pit-droid models and sets the stats-menu light (best guess).
-void swrRace_UpdatePitDroidModels_Maybe(void);
+// Randomizes and positions the pit-droid models and sets the stats-menu light.
+void swrRace_UpdatePitDroidModels(void);
 
 // ray = {origin.xyz, dir.xyz, maxDist}; returns hit distance (<0 = miss), fills outHit/outNormal.
 float swrRace_RaycastModel(swrModel_Node* model, float* ray, rdVector3* outHit, rdVector3* outNormal);
@@ -340,7 +341,7 @@ void swrRace_ApplyUpgradesToStats(PodHandlingData* pActiveStats, PodHandlingData
 
 void swrRace_CalculateUpgradedStat(PodHandlingData* podHandlingData, int upgradeCategory, int upgradeLevel, float upgradeHealth);
 
-void swrRace_UpdateTurn(float* param_1, float* param_2, float param_3, float param_4, float param_5, float param_6);
+void swrRace_UpdateTurn(float* turnRate, float* heading, float targetRate, float rateAccel, float steer, float bias);
 
 void swrRace_SetAngleFromTurnRate(float* out_tilt, float cur_turnrate, void* unused, float max_turnrate, float max_angle);
 
@@ -356,11 +357,11 @@ void swrRace_SetEngineNodeTranslation(void** nodePair, rdVector3* pos);
 void swrRace_ReplaceMarsGuoWithJinnReeso(void);
 void swrRace_ReplaceBullseyeWithCyYunga(void);
 
-void swrRace_VehicleStatisticsSubMenu(void* param_1, float param_2, float param_3);
+void swrObjHang_VehicleStatisticsSubMenu(swrObjHang* hang, float x, float y);
 
 void swrRace_InRaceTimer(swrScore* score, swrObjJdge* jdge);
 
-void swrRace_InRaceEngineUI(void* param_1, int param_2);
+void swrRace_InRaceEngineUI(swrScore* score, int slot);
 
 void swrRace_InRaceEndStatistics(swrObjJdge* jdge, swrScore* score);
 
@@ -388,7 +389,7 @@ void swrRace_CalculateTiltFromTurn(int pEngine, rdVector4* pXformZ, float ZMotio
 void swrRace_ComputeTiltAngles(rdVector3* fwd, rdVector3* right, rdVector3* ref, rdVector3* out);
 
 // Resets the pod's gravityScale to its default and world_gravity to negative Z.
-void swrRace_ResetGravityDown(int player);
+void swrRace_ResetGravityDown(swrRace* player);
 // Builds a surface-aligned basis from the pod forward + surface normal and accumulates the heading/tilt
 // correction into pRDot (turn input). The +-85 deg pitch clamp + the magnet (flags1 0x400) gating live here.
 void swrRace_AlignToSurface(swrRace* player, rdVector3* up, rdVector3* fwd_vB, rdVector3* vA_fallback,
@@ -396,8 +397,8 @@ void swrRace_AlignToSurface(swrRace* player, rdVector3* up, rdVector3* fwd_vB, r
 
 void swrRace_UpdateTurn2(swrRace* player, rdVector3* pos, rdVector3* turnInput);
 
-float swrRace_UpdateSpeed(swrRace* player);
-float swrRace_ApplyBoost(swrRace* player);
+long double swrRace_UpdateSpeed(swrRace* player);
+long double swrRace_ApplyBoost(swrRace* player);
 void swrRace_UpdateHeat(swrRace* player);
 void swrRace_ApplyTraction(swrRace* player, float b, rdVector3* c, rdVector3* d);
 void swrRace_IntegrateMotion(swrRace* player, rdVector3* b, rdVector3* c, rdVector3* d);
@@ -429,7 +430,7 @@ void swrRace_ResetModelNodeFlags(swrRace* player);
 void swrRace_ExtrapolateTransform(swrRace* player, rdMatrix44* out, rdMatrix44* in, float dt);
 // Updates the engine exhaust flames (engineExhaustSizeL/R, node transforms,
 // terrain-dependent jitter and color).
-void swrRace_UpdateEngineExhaust(swrRace* player, int param_2, float param_3, float param_4);
+void swrRace_UpdateEngineExhaust(swrRace* player, swrModel_Node** partNodes, float sizeLeft, float sizeRight);
 // Positions the engine/cockpit sub-models with a smoothing ring buffer and tilt.
 void swrRace_PoddAnimateEngines(swrRace* player);
 // Updates the scrape-spark effect nodes (ScrapeSparkXf) and plays the scrape sound.
@@ -444,10 +445,10 @@ void swrRace_UpdateEngineSound(swrRace* player);
 void swrRace_UpdateEngineDamageFX(swrRace* player);
 
 // Spawns a per-planet ground dust kick with a scrape sound during a vehicle reaction (best guess).
-void swrRace_SpawnGroundDustKick(swrRace* player, float* transform, float sx, float sy, float sz, float param_6, int param_7);
+void swrRace_SpawnGroundDustKick(swrRace* player, float* transform, float sx, float sy, float sz, float offset, int tossFlag);
 
 // Smooths a per-side engine exhaust size toward a target over time (best guess).
-void swrRace_SmoothEngineExhaustSize(int player, float side, float a, float b, float c, float rate, int param_7, int param_8);
+long double swrRace_SmoothEngineExhaustSize(swrRace* player, int part, float target, float brakeTarget, float lowerRate, float upperRate, float min, float max);
 
 // pod state + engine secondary-motion helpers:
 // Counts down the death timer; on expiry dispatches the 'Snap' event and resets engine health/flags.
@@ -455,7 +456,7 @@ void swrRace_HandleDeathSnap(swrRace* player);
 // Handles the respawn-pod flag (flags0 0x1000): clears it and resets race state.
 void swrRace_HandleRespawnFlag(swrRace* player);
 // Detailed per-frame engine audio: RPM/gear-based engine sounds, boost and scrape SFX.
-void swrRace_PlayEngineSounds(swrRace* player, float param_2);
+void swrRace_PlayEngineSounds(swrRace* player, float gain);
 // Tilts the engine transforms from pitch (0x2fc) and tilt angle (0x204).
 void swrRace_TiltEngines(swrRace* player);
 // Spins the engine transforms during a spinout/explosion (flags1 0x8000/0x10000).
@@ -482,7 +483,7 @@ void swrRace_CheckResetInput(swrRace* player, int playerIndex);
 // Returns a bitmask of which engine groups are damaged (1=left trio, 2=right trio).
 unsigned int swrRace_GetDamagedEngineSides(swrRace* player);
 // Returns the handling penalty accumulated from damaged engines.
-float swrRace_GetEngineDamagePenalty(swrRace* player);
+long double swrRace_GetEngineDamagePenalty(swrRace* player);
 // Applies per-engine overheat damage (swrRace_TakeDamage) and triggers rumble.
 void swrRace_ApplyEngineDamage(swrRace* player);
 // Autopilot steering: follows the track spline via a look-ahead point, setting
@@ -495,7 +496,7 @@ void swrRace_UpdateAutopilotControl(swrRace* player);
 
 // Fills the HUD boost-bar colors and fill from boostIndicatorStatus: 0 = green speed fill
 // (speed / (0.75 * maxSpeed)), 1 = orange boost-charge fill, 2 = yellow ready (full).
-void swrRace_GetBoostBarColor(int player, uint8_t* outRgb, uint8_t* outRgba, float* outFill);
+void swrRace_GetBoostBarColor(swrRace* pod, uint8_t* outRgb, uint8_t* outRgba, float* outFill);
 // Human player control: maps input to turn/pitch/brake/boost, drives force
 // feedback and tilt, and sets projTurnRate/pitch/throttle.
 void swrRace_UpdatePlayerControl(swrRace* player);
@@ -529,47 +530,47 @@ void swrRace_HandleWallScrapeHit(swrRace* player);
 // pod init + death/scrape/collision-toggle helpers:
 // Initializes a pod for a race: loads stats from the racer data, sets the spawn
 // transform, resets all runtime state, and refreshes model nodes.
-void swrRace_Init(swrRace* player, float param_2, int param_3, void* model, int param_5, float* spawnTransform, int param_7, int param_8, int param_9, int param_10);
+void swrRace_Init(swrRace* player, swrSpline* spline, swrModel_Node** partNodes, swrModel_Node* collisionModel, int lightIndex, float* spawnTransform, int gridPos, int racerCount, int localPlayerCount, int duplicatePods);
 // Death/explosion sequence: 'Deth' camera event, explosion + debris + sounds,
 // engine-health reset and rumble (AI pods are placed back on track instead).
 void swrRace_HandleDeathExplosion(swrRace* player);
 // Builds a scrape spray/spark billboard transform on an engine slot.
-void swrRace_SetupScrapeSpray(swrRace* player, float scale, int param_3, int param_4, int param_5, float side);
+void swrRace_SetupScrapeSpray(swrRace* player, float scale, float offset, rdVector3* pos, rdVector3* normal, int side);
 // Raycasts sideways for nearby walls and spawns scrape spray on contact.
-void swrRace_DetectWallScrape(swrRace* player, float* velocity, float* scrapeOut);
+void swrRace_DetectWallScrape(swrRace* player, float* pos, float* prevPos);
 // Computes the collisionToggles bitmask (0x26c) from the pod's position.
 void swrRace_UpdateCollisionToggles(swrRace* player);
 
 // pod model beams + wall/pod collision:
 // Builds the energy-binder plasma beam transform stretched between the engines.
-void swrRace_UpdateEnergyBinder(swrRace* player, float side, rdVector3* pointA, rdVector3* pointB);
+void swrRace_UpdateEnergyBinder(swrRace* player, int side, rdVector3* pointA, rdVector3* pointB);
 // Builds a quad transform stretched between two engine matrices (beam/connector segment).
-void swrRace_BuildStretchedQuad(rdMatrix44* a, rdMatrix44* b, float param_3, float param_4, int keyframeIdx, rdMatrix44* out);
+void swrRace_BuildStretchedQuad(rdMatrix44* a, rdMatrix44* b, float mirrorX, float mirrorZ, int pilot, rdMatrix44* out);
 // Wall-contact dispatch: wall-scrape + collision response when fast/airborne, else terrain follow.
-float swrRace_UpdateWallContact(swrRace* player, float* param_2, float* param_3, rdVector3* param_4);
+float swrRace_UpdateWallContact(swrRace* player, float* pos, float* prevPos, rdVector3* up);
 
 // Reaction to nearby 'Smok' objects (fire geysers / smoke columns): computes a decaying yaw
 // kick into contactSteerKick (FLAG1_SLIDE_LOCK while active); a close type-2 Smok can also
 // set a random engine-damage bit.
-void swrRace_ApplySmokProximityPush(int player, int param_2);
+void swrRace_ApplySmokProximityPush(swrRace* player, rdVector3* pos);
 
 // Spline-follow (AI / zero-g exit) orientation: eases aiLookAhead, blends the forward vector
 // toward the cursor lookahead point, rebuilds the basis, then applies yaw (turnRate), pitch
 // (zeroGPitchRate) and roll (gravityTubeAngle) rotations.
-void swrRace_UpdateSplineOrientation(int player, rdVector3* up);
+void swrRace_UpdateSplineOrientation(swrRace* player, rdVector3* pos);
 // Pod-to-pod collision: finds a nearby pod and resolves the 2D collision (push apart + DeathSpeed).
 void swrRace_ResolvePodCollision(swrRace* player);
 
-void swrRace_TriggerHandler(int player, int a, char b);
+void swrRace_TriggerHandler(swrObjTrig* trig, swrRace* player, char fromNetwork);
 
 float swrRace_LapProgress(swrSplineCursor* cursor);
 
-// Returns the baked track mesh at the cursor's spline sample (the spline_progress_values
-// scratch block stores 10 mesh pointers per control point, indexed by segmentT * 10). Cached into
+// Returns the baked track mesh at the cursor's spline sample (swrSpline_sampleMeshes, indexed by
+// node * SWR_SPLINE_SAMPLES_PER_NODE + segmentT * SWR_SPLINE_SAMPLES_PER_NODE). Cached into
 // player->splineTrackMesh and promoted to player->terrainModel while the ground cache is valid.
-swrModel_Node* swrRace_GetTrackMeshAtCursor(swrSplineCursor* cursor);
+swrModel_Mesh* swrRace_GetTrackMeshAtCursor(swrSplineCursor* cursor);
 
-bool swrRace_LapCompletion(swrRace* player, int checkCrossing);
+int swrRace_LapCompletion(swrRace* player, int checkCrossing);
 
 // Per-racer race-progress update (called per racer from swrObjJdge_F2): advances the spline
 // cursor, refreshes cursor-derived state, runs swrRace_LapCompletion, and ticks the
@@ -600,24 +601,26 @@ void swrRace_ComputeTrackOffset(swrRace* player);
 void swrRace_InitGameData(void);
 
 // Installs the loaded profile blob as saved profile slot 0 + the live working profile.
-bool swrRace_LoadProfile(char* playerName);
+int swrRace_LoadProfile(char* playerName);
 // Read .\data\player\tgfd.dat, verify the 0x10003 version magic, load the 0xfd4-byte image.
-bool swrRace_LoadGameData(void);
+int swrRace_LoadGameData(void);
 // Create .\data\player\ and write the version magic + 0xfd4-byte image to tgfd.dat.
-bool swrRace_SaveGameData(void);
+int swrRace_SaveGameData(void);
 // Rebuild the in-memory save image from defaults. resetCurrentPlayer != 0 also clears the
 // active player slot/name; == 0 preserves the current player's profile record.
 int swrRace_ResetGameData(int resetCurrentPlayer);
 // Export a single profile record to .\data\player\<playerName> (extension swapped).
-bool swrRace_SaveProfile(char* playerName);
+int swrRace_SaveProfile(char* playerName);
+// Delete .\data\player\<playerName>.sav and reset the live profile to defaults with no name loaded.
+int swrRace_DeleteProfile(char* playerName);
+// Start a fresh default profile under playerName and write it out.
+void swrRace_CreateProfile(char* playerName);
 // True when the loaded image looks empty/uninitialized (unlock bitfield == 0); gates a reset.
-bool swrRace_IsGameDataUninitialized(void);
+int swrRace_IsGameDataUninitialized(void);
 // Sync the live working profile into the save image and persist it. Called after any change
 // that must survive (shop purchase, race result, settings, name entry) and at shutdown.
 void swrRace_SaveCurrentProfile(void);
 
-// Reads a vec3 field from an indexed save/profile record (best guess).
-void swrRace_GetProfileRecordVec3_Maybe(int base, int index, float* out3);
 // Build the default save image in place (records, "AAA" record-holder names, default unlock
 // bitfield, default profiles) and store its checksum.
 void swrRace_InitDefaultGameData(void* saveImage);

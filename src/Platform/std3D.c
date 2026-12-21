@@ -176,6 +176,37 @@ void std3D_Close(void)
     std3D_bOpen = 0;
 }
 
+// 0x0048a230
+void std3D_GetTextureFormat(StdColorFormatType formatType, ColorInfo* outFormat, int* outHasColorKey, LPDDCOLORKEY* outColorKey)
+{
+    int format;
+
+    if (formatType == STDCOLOR_FORMAT_RGBA_1BIT_ALPHA) {
+        *outHasColorKey = std3D_aTextureFormats[std3D_RGBAKeyTextureFormat].bColorKey;
+        *outColorKey = std3D_aTextureFormats[std3D_RGBAKeyTextureFormat].pColorKey;
+        format = std3D_RGBAKeyTextureFormat;
+    } else if (formatType == STDCOLOR_FORMAT_RGBA) {
+        *outHasColorKey = std3D_aTextureFormats[std3D_RGBA_TextureFormat].bColorKey;
+        *outColorKey = std3D_aTextureFormats[std3D_RGBA_TextureFormat].pColorKey;
+        format = std3D_RGBA_TextureFormat;
+    } else {
+        // outColorKey is left untouched for RGB
+        *outHasColorKey = 0;
+        format = std3D_RGBTextureFormat;
+    }
+    *outFormat = std3D_aTextureFormats[format].texFormat;
+}
+
+// 0x0048a2d0
+StdColorFormatType std3D_GetColorFormatType(ColorInfo* format)
+{
+    if (format->alphaBPP == 0)
+        return STDCOLOR_FORMAT_RGB;
+    if (format->alphaBPP != 1)
+        return STDCOLOR_FORMAT_RGBA;
+    return STDCOLOR_FORMAT_RGBA_1BIT_ALPHA;
+}
+
 // 0x0048a2f0
 int std3D_GetNumTextureFormats(void)
 {
@@ -322,7 +353,7 @@ void std3D_AllocSystemTexture(tSystemTexture* pTexture, tVBuffer** apVBuffers, u
     if (IDirectDraw4_CreateSurface(std3D_pDirectDraw, &surface_desc, &surface, 0) != S_OK)
         goto error;
 
-    if (IDirectDraw4_QueryInterface(std3D_pDirectDraw, &IID_IDirect3DTexture2, (void**)&texture) != S_OK)
+    if (IDirectDrawSurface4_QueryInterface(surface, &IID_IDirect3DTexture2, (void**)&texture) != S_OK)
         goto error;
 
     for (int level = 0; level < numMipLevels; level++)
@@ -365,8 +396,11 @@ void std3D_AllocSystemTexture(tSystemTexture* pTexture, tVBuffer** apVBuffers, u
     pTexture->pD3DSrcTexture = texture;
     pTexture->ddsd = surface_desc;
     pTexture->textureSize = (valid_width * valid_height * apVBuffers[0]->rasterInfo.colorInfo.bpp) / 8;
+    return;
 
 error:
+    if (texture)
+        IDirect3DTexture2_Release(texture);
     if (surface)
         IDirectDrawSurface4_Release(surface);
 }
@@ -678,22 +712,24 @@ int std3D_SetTexFilterMode(void)
 }
 
 // 0x0048b260
-int std3D_SetProjection(float fov, float aspectRatio, float nearPlane, float farPlane)
+RETAIL_FP int std3D_SetProjection(float fov, float aspectRatio, float nearPlane, float farPlane)
 {
-    if (fabs(farPlane - nearPlane) < 0.009999999776482582)
+    const float depth = farPlane - nearPlane;
+    if (fabsl((long double)farPlane - nearPlane) < 0.009999999776482582)
         return E_INVALIDARG;
 
-    const float sf = sin(fov * 0.5);
-    const float cf = cos(fov * 0.5);
-
-    if (fabs(sf) < 0.009999999776482582)
+    const long double sf = sinl(fov * 0.5f);
+    if (fabsl(sf) < 0.009999999776482582)
         return E_INVALIDARG;
 
+    // w = view depth (m[2][3] = 1, m[3][3] = 0): D3D derives fog depth from this matrix
+    const float cot = cosl(fov * 0.5f) / sf;
+    const long double zScale = farPlane / (long double)depth;
     rdMatrix44 proj_mat = {
-        { aspectRatio * cf / sf, 0, 0 },
-        { 0, cf / sf, 0, 0 },
-        { 0, 0, farPlane / (farPlane - nearPlane), 0 },
-        { 0, 0, -(farPlane / (farPlane - nearPlane) * nearPlane), 1 },
+        { aspectRatio * cot, 0, 0, 0 },
+        { 0, cot, 0, 0 },
+        { 0, 0, (float)zScale, 1 },
+        { 0, 0, (float)-(zScale * nearPlane), 0 },
     };
 
     return IDirect3DDevice3_SetTransform(std3D_pD3Device, D3DTRANSFORMSTATE_PROJECTION, (D3DMATRIX*)&proj_mat);
@@ -861,7 +897,7 @@ StdDisplayEnvironment* std3D_BuildDisplayEnvironment(void)
                 mode_ptr++;
         }
 
-        if (info->displayDevice.bGuidNotSet)
+        if (info->displayDevice.b3DAccel)
         {
             if (!std3D_Startup())
                 goto error;

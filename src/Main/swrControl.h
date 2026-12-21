@@ -37,7 +37,7 @@
 #define swrControl_FindKeyName_ADDR (0x00407d90)
 #define swrControl_SelectSavedJoystick_ADDR (0x00407de0)
 #define swrControl_IsKeyStringControl_ADDR (0x00408020)
-#define swrControl_ClearPollState_Maybe_ADDR (0x004081c0)
+#define swrControl_ClearUIInputChangeFlags_ADDR (0x004081c0)
 
 // Force feedback (DirectInput effects loaded from data/bundle*.fcr via cifr_*).
 #define swrControl_LoadForceEffects_ADDR (0x00409d70)
@@ -59,7 +59,7 @@
 
 #define swrControl_Startup_ADDR (0x00423efd)
 
-int swrControl_MappingsMenu(swrUI_unk* param_1, unsigned int param_2, unsigned int param_3, int param_4);
+int swrControl_MappingsMenu(swrUI_unk* page, unsigned int msg, unsigned int param, int widget);
 
 // Initialize the control system: start/open stdControl, enable joystick + mouse
 // axes, load force-feedback config and key bindings (default fallback). 0 = ok.
@@ -80,7 +80,7 @@ void swrControl_SetDefaultMappings(int device);
 // FLIP_AXIS/SENSITIVITY/DEADZONE/ENABLED). deviceFilter -1 = all devices.
 int stdConfFile_readAndApplyConf(int deviceFilter, char* configName, int useDefaultDir);
 
-int swrControl_RemoveMapping(void* cid, char* mondo_text, int param_3, int whichone, int bool_unk);
+int swrControl_RemoveMapping(void* cid, char* mondo_text, int bAnalog, int whichone, int bRemove);
 
 // Push the parsed sensitivity/deadzone for an axis into its stdControl registration.
 void swrControl_ApplyAxisConfig(int axis);
@@ -88,9 +88,9 @@ void swrControl_ApplyAxisConfig(int axis);
 // Clear binding tables + action outputs (deviceFilter -1 = all, 0/1/2 = device).
 void swrControl_ClearBindings(int deviceFilter);
 
-void swrControl_ReplaceMapping(void* cid, char* fnStr, int whichOne, int bAnalogCapture, int unk, int controllerBinding);
+int swrControl_ReplaceMapping(void* cid, char* fnStr, int whichOne, int bAnalogCapture, int direction, int controllerBinding);
 
-int swrControl_AddMapping(void* cid, char* fnStr, int controllerBinding, int bAnalogCapture, int unk, int unk2);
+int swrControl_AddMapping(void* cid, char* fnStr, int controllerBinding, int bAnalogCapture, int direction, int slot);
 
 // Parse a key/button name (via keyMapping tables) to its input code.
 int stdConfig_getKeymap_id(char* name, void* keyTable);
@@ -112,16 +112,16 @@ int stdControl_isAxisAboveDeadzone(int axisId, int direction, float value, float
 // Snapshot all 256 key states and drain the buffered-key (WndProc) queue.
 void swrControl_SnapshotKeyboard(void);
 
-// Clears the unified accept/cancel control-poll accumulators and returns one (best guess).
-int swrControl_ClearPollState_Maybe(void);
+// Zeroes the swrUI_inputChangeFlags block before swrUI_Initialize; returns 1.
+int swrControl_ClearUIInputChangeFlags(void);
 
 // Input rebinding / device-scan helpers:
 unsigned int swrControl_ScanPressedButtons(int device, int returnBitmask); // scan kbd 0x200-3 / joystick buttons for presses
-int swrControl_FormatBinding(char* out, int a2, unsigned char* a3, unsigned char a4, int a5, char* a6, unsigned int* a7); // binding -> display string
-unsigned char swrControl_CaptureBinding(int a1, void* a2, swrUI_unk* a3, char* a4, int a5); // capture a new key/axis for a mapping row
-int swrControl_FindMovedAxis(int device, void* param_2);          // which analog axis moved past the deadzone
+int swrControl_FormatBinding(int device, int action, int flagsMask, unsigned char direction, int index, char* out, unsigned int* outControl);
+unsigned char swrControl_CaptureBinding(int bAnalogCapture, swrConfig_DEVICE device, swrUI_unk* row, char* functionName, int whichOne); // capture a new key/axis for a mapping row
+int swrControl_FindMovedAxis(int device, int* outDirection); // which analog axis moved past the deadzone
 int swrControl_FindMapping(unsigned char* device, int a2, int a3, unsigned char* a4); // look up a binding in a device table
-int swrControl_FindKeyName(int id, char otherId);                 // key/button name string by (id, otherId)
+char* swrControl_FindKeyName(int id, char otherId); // key/button name string by (id, otherId)
 void swrControl_SelectSavedJoystick(void);                        // select the joystick device from the saved registry GUID
 int swrControl_IsKeyStringControl(int controlId);                 // is this control in the key-string table
 
@@ -138,13 +138,13 @@ int swrControl_StopForceEffect(int effectId);
 void swrControl_StopAllForceEffects(int reInit);
 
 // Bind a force-feedback effect to a DirectInput effect slot before playing.
-int swrControl_PrepareForceEffect(int effectId, int param2);
+int swrControl_PrepareForceEffect(int effectId, int force);
 
 // Force-feedback effect-table helpers:
 int swrControl_FindForceEffectSlot(unsigned int effectId);        // effect id -> effect-table slot (-1 if none)
 int swrControl_CheckForceEffectType(int slot, unsigned int type);
-int swrControl_ConfigureForceEffect(int a1, int a2);
-int swrControl_UpdateForceEffect(int a1, int a2);
+int swrControl_ConfigureForceEffect(int effectId, int value); // GForce spring coefficient
+int swrControl_UpdateForceEffect(int effectId, int period); // periodic effect period
 
 // Force-feedback runtime: per-frame rumble drivers from the player's pod state.
 void swrControl_SetForceFeedbackPlayer(swrRace* player); // cache the player + baseline for FF

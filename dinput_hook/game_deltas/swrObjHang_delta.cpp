@@ -8,6 +8,7 @@ extern "C" {
 }
 
 #include "../hook_helper.h"
+#include "../lockstep.h"
 #include "../imgui_utils.h"// imgui_state cutscene-skip toggles ("Game" settings panel)
 
 // Fresh accept/cancel skip edge (defined in swrControl_delta.cpp): 1 for one frame on a genuine
@@ -30,14 +31,15 @@ extern "C" int g_cutscene_skip_edge;
 // single local player (slot 0): with num_local_players forced to 1 the confirm path
 // (`if (num_local_players-1 <= current) -> next screen`) exits cleanly without ever stepping to a
 // remote player, and the cursor input always reads the populated slot. Single-player / split-screen
-// is untouched (guarded by multiplayer_enabled).
+// is untouched (guarded by swrMultiplayer_enabled).
 void swrObjHang_F0_delta(swrObjHang *hang) {
-    if (multiplayer_enabled != 0 && hang->menuScreen == swrObjHang_STATE_SELECT_VEHICLE) {
+    if (swrMultiplayer_enabled != 0 && hang->menuScreen == swrObjHang_STATE_SELECT_VEHICLE) {
         hang->current_player_for_vehicle_selection = 0;
         hang->num_local_players = 1;
     }
 
     hook_call_original(swrObjHang_F0, hang);
+    lockstep_hang_f0(hang);
 }
 
 // --- cutscene auto-skip ----------------------------------------------------------------------
@@ -48,7 +50,7 @@ void swrObjHang_F0_delta(swrObjHang *hang) {
 typedef void(__cdecl *swrObjHang_UpdatePlanetSelectIntroFn)(swrObjHang *);
 typedef void(__cdecl *swrObjHang_UpdateVehicleSelectIntroFn)(swrObjHang *);
 
-// State 17: the "Pod Unlock Scene". Its toggle skip lives upstream in swrRace_ResultsMenu_delta
+// State 17: the "Pod Unlock Scene". Its toggle skip lives upstream in swrObjHang_ResultsMenu_delta
 // (swrRace_delta.cpp), which keeps the results flow from entering the scene at all. Watching it, it
 // ends on the menu-accept or cancel edge; drive that from the shared advance edge.
 typedef void(__cdecl *swrObjHang_UpdateResultsIntroFn)(swrObjHang *);

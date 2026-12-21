@@ -57,8 +57,9 @@ FUN_0041ac00  swrUI_RaceResultRowProc
 #define swrUI_PushMenuPage_ADDR (0x00411820)
 #define swrUI_PopMenuPage_ADDR (0x004118b0)
 #define swrUI_ReparentElement_ADDR (0x00411910) // move an element under a new parent
+#define swrUI_BuildMenuPages_ADDR (0x00411950) // build every front-end menu window (main, profile, settings pages, MP)
 #define swrUI_BuildAuxPages_ADDR (0x004121f0) // build aux/overlay windows 0x81-0x89
-#define swrUI_InitAuxPageScale_Maybe_ADDR (0x00412630)
+#define swrUI_ResetAttractDemoTimer_ADDR (0x00412630)
 #define swrUI_Shutdown_ADDR (0x00412e40) // UI teardown (free tree + sprite materials + hash table)
 #define swrUI_AddSprite_ADDR (0x00412fb0)
 #define swrUI_SetSpriteColor_ADDR (0x00413090)
@@ -163,32 +164,33 @@ FUN_0041ac00  swrUI_RaceResultRowProc
 #define swrUI_IsElementFocused_ADDR (0x00417670)
 #define swrUI_SetHighlightState_ADDR (0x00417690)
 #define swrUI_GetPaddedTextBBox_ADDR (0x004176f0)
-#define swrUI_GetButtonBBoxFromText_Maybe_ADDR (0x00417740)
+#define swrUI_GetWrappedTextBBox_ADDR (0x00417740)
 #define swrUI_GetButtonRowBBox_ADDR (0x004177b0)
 #define swrUI_FramedTextProc_ADDR (0x00417940) // class 0xa (swrUI_NewFramedText; checkable/radio item)
 #define swrUI_3PatchBoxProc_ADDR (0x00417be0) // class 0xb (swrUI_New3PatchBox)
 #define swrUI_RefreshListLayout_ADDR (0x00417ca0) // re-layout / scroll items, draw selection, spawn scrollbar
+#define swrUI_ConfirmDialogProc_ADDR (0x00417f50)
 #define swrUI_DrawWrappedText_ADDR (0x00417fe0)
 #define swrUI_UpdateTimers_ADDR (0x004180c0) // tick all UI timers
 #define swrUI_HandleTextEntryKey_ADDR (0x00418120) // text-entry edit handler (insert/erase/cursor/commit)
 #define swrUI_DrawCaret_ADDR (0x004184d0) // draw/blink the text caret sprite (0xfa)
 #define swrUI_GetSubstringWidth_ADDR (0x00418680)
-#define ReadRLEData_ADDR (0x00418700)
+#define swrSprite_ReadTgaRLEData_ADDR (0x00418700)
 #define swrUI_ClearGroupChecked_ADDR (0x00418b70)
 #define swrUI_ApplyListColors_ADDR (0x00418bc0) // propagate the list's 5 color sets to its items
 #define swrUI_BuildHighlightSprites_ADDR (0x00418cb0)
 #define swrUI_SetSpriteOffset_ADDR (0x00419030)
 #define swrUI_GetFrameTextureDim_ADDR (0x00419070) // pick a window-frame sprite by flag bits, return its texture dims
 #define swrUI_RandomizeSpriteAlpha_ADDR (0x00419140) // randomize alpha over a range of an element's sprites
-#define swrUI_Menu_MpSelectVehicle_ADDR (0x004191f0)
-#define swrUI_Menu_MpSelectPlanet_ADDR (0x00419390)
-#define swrUI_Menu_MpPage83_ADDR (0x004194c0)
-#define swrUI_Menu_MpPage84_ADDR (0x00419570)
-#define swrUI_Menu_MpPage88_ADDR (0x00419620)
-#define swrUI_Menu_MpPage89_ADDR (0x004196b0)
-#define swrUI_Menu_MpPage85_ADDR (0x00419700)
-#define swrUI_Menu_MpPage86_ADDR (0x00419770)
-#define swrUI_SetSpriteSelectionBBox_Maybe_ADDR (0x004197f0)
+#define swrUI_Menu_HangarSelectVehicle_ADDR (0x004191f0)
+#define swrUI_Menu_HangarSelectPlanet_ADDR (0x00419390)
+#define swrUI_Menu_HangarSelectTrack_ADDR (0x004194c0)
+#define swrUI_Menu_HangarMainMenu_ADDR (0x00419570)
+#define swrUI_Menu_HangarLookAtVehicle_ADDR (0x00419620)
+#define swrUI_Menu_HangarUnused89_Maybe_ADDR (0x004196b0)
+#define swrUI_Menu_HangarWatto_ADDR (0x00419700)
+#define swrUI_Menu_HangarJunkyard_ADDR (0x00419770)
+#define swrUI_GetListFrameInsets_ADDR (0x004197f0)
 #define swrUI_BuildPanelFrame_ADDR (0x00419830) // build the panel's 9-slice background sprites
 #define swrUI_BuildSliderSprites_ADDR (0x00419db0) // render a slider/scrollbar (track/fill/thumb/ticks) from its value
 #define swrUI_HandleSliderKey_ADDR (0x0041a640) // +/- (key) adjust of a slider value, clamped 0-100
@@ -217,17 +219,17 @@ FUN_0041ac00  swrUI_RaceResultRowProc
 #define swrUI_Menu_MpRaceSetup_ADDR (0x0041fc70)
 #define swrUI_Menu_MpRacerList_ADDR (0x004206b0)
 #define swrUI_Front_LoadTrackFromId_ADDR (0x00420930)
-#define swrUI_Menu_MpRacerListRefresh_Maybe_ADDR (0x00420960)
+#define swrUI_Menu_MpForwardKeyToChat_ADDR (0x00420960)
 #define swrUI_Front_HandleCircuits_ADDR (0x0043b0b0)
-#define swrUI_Front_SeekToCurrentTrack_Maybe_ADDR (0x0043b1d0)
+#define swrUI_Front_SyncTrackSelection_ADDR (0x0043b1d0)
 #define swrUI_Front_TextMenu_ADDR (0x0043fce0)
 #define swrUI_Front_MenuAxisHorizontal_ADDR (0x00440150)
 #define swrUI_Front_DrawRecord_ADDR (0x004403e0)
-#define playUISound_ADDR (0x00440550)
+#define swrSound_PlayUISound_ADDR (0x00440550)
 #define swrUI_Front_GetTrackNameFromId_ADDR (0x00440620)
 #define swrUI_Front_BeatEverything1stPlace_ADDR (0x00440bc0)
-#define swrObjHang_SelectDemoTracks_Maybe_ADDR (0x00440c10)
-#define swrUI_Front_DispatchPageCallbacks_Maybe_ADDR (0x00440d50)
+#define swrObjHang_SelectCreditsTracks_ADDR (0x00440c10)
+#define swrUI_Front_SetOkBackActive_ADDR (0x00440d50)
 #define swrUI_Front_LoadPlanetModels_ADDR (0x00457C20)
 #define swrUI_Front_LoadMapPartModels_ADDR (0x00457CF0)
 #define swrUI_Front_LoadUIElements_ADDR (0x00457ed0)
@@ -236,33 +238,34 @@ FUN_0041ac00  swrUI_RaceResultRowProc
 #define swrUI_Front_LoadSelectionsUIElements_ADDR (0x00458250)
 
 // ---- swrUI_Menu_*: F2 page procs for the main-menu / settings screens (0x401-0x403) ----
-int swrUI_Menu_Main(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
-int swrUI_Menu_SettingsHub(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
-int swrUI_Menu_VideoSettings(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
-int swrUI_Menu_AudioSettings(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
-int swrUI_Menu_ForceFeedback(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
+int swrUI_Menu_Main(swrUI_unk* self, unsigned int msg, void* param, swrUI_unk* ui2);
+int swrUI_Menu_SettingsHub(swrUI_unk* self, unsigned int msg, void* param, swrUI_unk* ui2);
+int swrUI_Menu_VideoSettings(swrUI_unk* self, unsigned int msg, void* param, swrUI_unk* ui2);
+int swrUI_Menu_AudioSettings(swrUI_unk* self, unsigned int msg, void* param, swrUI_unk* ui2);
+int swrUI_Menu_ForceFeedback(swrUI_unk* self, unsigned int msg, void* param, swrUI_unk* ui2);
 
 // Settings sub-screens:
-int swrUI_Menu_SaveLoadConfig(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2); // config-profile save/load (window 0x2730)
-int swrUI_Menu_ReservedSettings(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2); // reserved/advanced settings (window 0x1c)
-// Multiplayer menu page procs (session setup + the hangar MP nav-overlay windows 0x81-0x89):
+int swrUI_Menu_SaveLoadConfig(swrUI_unk* self, unsigned int msg, void* param, swrUI_unk* item); // config-profile save/load (window 0x2730)
+int swrUI_Menu_ReservedSettings(swrUI_unk* self, unsigned int msg, void* param, swrUI_unk* ui2); // reserved/advanced settings (window 0x1c)
+// Multiplayer session-setup page procs:
 int swrUI_Menu_MpSessionType(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2); // host vs join + track-change permission
 int swrUI_Menu_MpCreateGame(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2); // host/create game (window 0x186aa)
 int swrUI_Menu_MpJoinGame(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2); // join a game + name entry (window 0x186ab)
 int swrUI_Menu_MpRaceSetup(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2); // track preview + start, host-gated
 int swrUI_Menu_MpRacerList(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
-int swrUI_Menu_MpSelectVehicle(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2); // window 0x81: sets SELECT_VEHICLE + RacerPick
-int swrUI_Menu_MpSelectPlanet(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2); // window 0x82: sets SELECT_PLANET
-// Thin MP hangar nav-overlay handlers (windows 0x83-0x89; reparent to container 0x30d51, feed nav input):
-int swrUI_Menu_MpPage83(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
-int swrUI_Menu_MpPage84(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
-int swrUI_Menu_MpPage85(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
-int swrUI_Menu_MpPage86(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
+// Hangar nav-overlay page procs (swrUI_BuildAuxPages; shown per hangar screen by swrObjHang_SetMenuState,
+// reparented under swrUI_WINDOW_HANGAR_NAV for the shared OK/Back buttons; arrows feed menu input):
+int swrUI_Menu_HangarSelectVehicle(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2); // window 0x81: sets SELECT_VEHICLE + RacerPick
+int swrUI_Menu_HangarSelectPlanet(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2); // window 0x82: sets SELECT_PLANET
+int swrUI_Menu_HangarSelectTrack(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
+int swrUI_Menu_HangarMainMenu(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
+int swrUI_Menu_HangarWatto(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
+int swrUI_Menu_HangarJunkyard(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2); // built under the Watto id 0x85, not 0x87
 
-// Writes a sprite selection rectangle, all-zero when collapsed (best guess).
-void swrUI_SetSpriteSelectionBBox_Maybe(int* bbox_out, int collapsed);
-int swrUI_Menu_MpPage88(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
-int swrUI_Menu_MpPage89(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
+// Writes list/panel frame insets {20,26,20,26}, or all zeros when collapsed is set.
+void swrUI_GetListFrameInsets(int* bbox_out, int collapsed);
+int swrUI_Menu_HangarLookAtVehicle(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2);
+int swrUI_Menu_HangarUnused89_Maybe(swrUI_unk* self, unsigned int msg, void* param_3, swrUI_unk* ui2); // window 0x89: no hangar screen maps to it
 void swrUI_UpdateMouseState(void);
 void swrUI_PushMenuPage(int pageId);
 void swrUI_PopMenuPage(void);
@@ -285,15 +288,16 @@ void swrUI_ResetPageStack(void);
 int swrUI_GetPageStackDepth(void);
 swrUI_unk* swrUI_GetCurrentPage(void);
 void swrUI_ReparentElement(swrUI_unk* parent, swrUI_unk* element);
+int swrUI_BuildMenuPages(void);
 void swrUI_BuildAuxPages(void);
 
 // Initializes a UI layout or scale constant global (best guess).
-void swrUI_InitAuxPageScale_Maybe(void);
+void swrUI_ResetAttractDemoTimer(void);
 int swrUI_AddSprite(swrUI_unk* ui, int index, int spriteId, int* rect, int flag, int flag2);
 swrUI_unk* swrUI_NewWindow(swrUI_unk* parent, int* rect, int id, swrUI_unk_F2* f2);
 swrUI_unk* swrUI_NewLabel(swrUI_unk* parent, int id, int font, char* text, int x, int y, int flags, int param8);
 swrUI_unk* swrUI_NewButton(swrUI_unk* parent, int id, int font, char* text, int x, int y, int width, int height, int flags, int param10);
-void swrUI_ShowConfirmDialog(swrUI_unk* parent, int id1, int id2, void* unk, char* message, char* yesLabel, char* noLabel, int param8, int param9);
+int swrUI_ShowConfirmDialog(swrUI_unk* parent, int x, int y, char* title, char* message, char* yesLabel, char* noLabel, char* thirdLabel, int modal);
 void swrUI_SetSize(swrUI_unk* ui, int width, int height);
 void swrUI_SetPos(swrUI_unk* ui, int x, int y);
 // Class 3: a positioned/sized screen-text element (text applied via swrUI_RunCallbacksScreenText).
@@ -311,7 +315,7 @@ swrUI_unk* swrUI_NewFramedText(swrUI_unk* parent, int id, int index, char* text,
 // Class 0xb: a 3-slice ("3-patch") sprite box; style (0x10000/0x20000/0x40000/0x80000) picks the sprite set.
 swrUI_unk* swrUI_New3PatchBox(swrUI_unk* parent, int id, int index, char* text, int x, int y, int width, int style, int center, int flags, int sizeUnk);
 // Modal dialog: title label + word-wrapped message + up to 3 buttons, screen-centered (x/y == -1 centers). swrUI_ShowConfirmDialog wraps this.
-swrUI_unk* swrUI_NewDialog(swrUI_unk* parent, int x, int y, char* title, char* message, char* button1, char* button2, char* button3, swrUI_unk_F2* f2);
+swrUI_unk* swrUI_NewDialog(swrUI_unk* parent, int x, int y, char* title, char* message, char* button1, char* button2, char* button3, swrUI_unk_F2 f2);
 // Word-wrap a string to the element's bbox width and draw it line by line (splits on spaces).
 void swrUI_DrawWrappedText(swrUI_unk* ui, char* text, int flag);
 swrUI_unk* swrUI_HitTest(swrUI_unk* root, int cursor_x, int cursor_y);
@@ -330,6 +334,7 @@ int swrUI_ListProc(swrUI_unk* ui, unsigned int msg, void* param, int param2);
 int swrUI_TextEntryProc(swrUI_unk* ui, unsigned int msg, void* param, int param2);
 int swrUI_NumberFieldProc(swrUI_unk* ui, unsigned int msg, void* param, int param2);
 int swrUI_DialogProc(swrUI_unk* ui, unsigned int msg, void* param, int param2);
+int swrUI_ConfirmDialogProc(swrUI_unk* self, unsigned int msg, void* param, swrUI_unk* ui2);
 int swrUI_FramedTextProc(swrUI_unk* ui, unsigned int msg, void* param, int param2);
 int swrUI_3PatchBoxProc(swrUI_unk* ui, unsigned int msg, void* param, int param2);
 int swrUI_RaceResultRowProc(swrUI_unk* ui, unsigned int msg, void* param, int param2);
@@ -344,15 +349,15 @@ void swrUI_DrawTextAligned(int font, char* text, short* bbox, unsigned int align
 // Write a padded text bbox: width + 0x13, height + 0x1d.
 void swrUI_GetPaddedTextBBox(int* bbox_out, char* text, int font);
 
-// Measures a text string and writes a padded button bounding box sized to fit it (best guess).
-void swrUI_GetButtonBBoxFromText_Maybe(int* bbox_out, char* text, int font);
+// Box size for text wrapped into a roughly square block: side = sqrt(w * (h + 5) / 8).
+void swrUI_GetWrappedTextBBox(int* bbox_out, char* text, int font);
 // Size a 1-3 button row from its labels; writes the row bbox and returns the uniform button width.
 unsigned int swrUI_GetButtonRowBBox(int* bbox_out, char* label1, char* label2, char* label3, int font);
 // Sum glyph advance widths over substring [start, end) of text.
 int swrUI_GetSubstringWidth(char* text, int font, unsigned int start, int end);
 
 // Reads RLE-compressed records from a file, expanding repeat packets and literal runs until the count is met.
-int ReadRLEData(void* file, void* dest, int elementSize, int count);
+int swrSprite_ReadTgaRLEData(void* file, void* dest, int elementSize, int count);
 // Hit-test a point against the element's bbox (+0x24).
 int swrUI_ElementContainsPoint(swrUI_unk* ui, int x, int y);
 // True when ui is the focused element.
@@ -436,7 +441,7 @@ void swrUI_SetBBox(swrUI_unk* ui, int x, int y, int x2, int y2);
 
 void swrUI_Enqueue(swrUI_unk* ui1, swrUI_unk* toEnqueue);
 
-int swrUI_HandleKeyEvent2(void* forward2, int);
+int swrUI_HandleKeyEvent2(void* forward2, int pressed);
 swrUI_unk* swrUI_New(swrUI_unk* ui, int id, int new_index, char* mondo_text, int flag, int size_unk2, int size_unk1, swrUI_unk_F1 f1, swrUI_unk_F2 f2);
 
 void swrUI_ClearAllSprites(swrUI_unk* ui);
@@ -448,12 +453,12 @@ swrUI_unk* swrUI_GetByValue(swrUI_unk* ui, int value);
 void swrUI_Front_LoadTrackFromId(swrRace_TRACK trackId, char* buffer, size_t len);
 
 // Fires the multiplayer racer-list page callbacks (best guess).
-void swrUI_Menu_MpRacerListRefresh_Maybe(swrUI_unk* page, int param_2);
+void swrUI_Menu_MpForwardKeyToChat(swrUI_unk* page, int key);
 
 void swrUI_Front_HandleCircuits(swrObjHang* hang);
 
-// Counts playable tracks up to the active one and leaves that as the menu selected index (best guess).
-void swrUI_Front_SeekToCurrentTrack_Maybe(swrObjHang* hang);
+// Sets swrRace_MenuSelectedItem to the current track's index among the circuit's playable tracks.
+void swrUI_Front_SyncTrackSelection(swrObjHang* hang);
 
 void swrUI_Front_TextMenu(swrObjHang* hang, int posX, int posY, int rowSpacing, int selectedIndex, int itemIndex, char* screenText);
 
@@ -464,17 +469,17 @@ void swrUI_Front_MenuAxisHorizontal(void* pUnused, short posY);
 void swrUI_Front_DrawRecord(swrObjHang* hang, int x, int y, float alpha, char recordKind);
 
 // Selects per-sound volume, pitch, and loop parameters by id and plays the UI sound.
-void playUISound(int soundId);
+void swrSound_PlayUISound(int soundId);
 
 char* swrUI_Front_GetTrackNameFromId(int trackId);
 
-bool swrUI_Front_BeatEverything1stPlace(swrObjHang* hang);
+int swrUI_Front_BeatEverything1stPlace(swrObjHang* hang);
 
-// Sets demo mode and randomly picks up to five unlocked tracks for attract-mode playback (best guess).
-void swrObjHang_SelectDemoTracks_Maybe(swrObjHang* hang);
+// Enters credits mode and picks five random unlocked tracks for the AI races behind the end credits.
+void swrObjHang_SelectCreditsTracks(swrObjHang* hang);
 
-// Runs the current page's id-2 and id-4 widget callbacks with the matching arguments (best guess).
-void swrUI_Front_DispatchPageCallbacks_Maybe(int arg2, int arg4);
+// Sends SET_ACTIVE with the given args to the current page's OK (id 2) and Back (id 4) buttons.
+void swrUI_Front_SetOkBackActive(int arg2, int arg4);
 
 void swrUI_Front_LoadPlanetModels();
 void swrUI_Front_LoadMapPartModels();
@@ -550,7 +555,7 @@ void swrUI_ProcessPendingClose(void);
 
 void swrUI_Shutdown(void);
 swrUI_unk* swrUI_NewPanel(swrUI_unk* parent, int id, int* rect, int kind);
-void swrUI_BuildPanelFrame(swrUI_unk* ui, int kind, int param3);
+void swrUI_BuildPanelFrame(swrUI_unk* ui, int kind, int selected);
 void swrUI_SetSpriteRect(swrUI_unk* ui, int slot, int* rect);
 void swrUI_HandleTextEntryKey(swrUI_unk* ui, int key);
 void swrUI_ClearListSelection(swrUI_unk* list);

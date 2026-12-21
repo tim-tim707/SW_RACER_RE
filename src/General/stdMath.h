@@ -5,7 +5,7 @@
 #include <stdbool.h>
 
 #ifndef PI
-#define PI (3.141592653589793)
+#define PI (0x1.921fb54442d18p+1) // 3.141592653589793
 #endif // PI
 
 #define stdMath_MultiplyAddClamped_ADDR (0x00429d50)
@@ -38,12 +38,14 @@ void stdMath_MultiplyAddClamped(float* res_inout, float value, float multiplier,
 void stdMath_AddScaledValueAndClamp_i32(int* res_inout, float value, float multiplier, int min, int max);
 
 void stdMath_SinCos(float angle_degrees, float* pSinOut, float* pCosOut);
-float stdMath_Tan(float angle_degrees);
-float stdMath_ArcSin(float angle);
-float stdMath_ArcCos(float angle);
-float stdMath_ArcTan2(float x1, float x2);
+long double stdMath_Tan(float angle_degrees);
+long double stdMath_ArcSin(float angle);
+long double stdMath_ArcCos(float angle);
+// stdMath_ArcCos's result as the x87 leaves it in ST0, before any caller rounds it to float.
+long double stdMath_ArcCosUnrounded(float angle);
+long double stdMath_ArcTan2(float x1, float x2);
 
-float stdMath_Decelerator(float param_1, float param_2);
+long double stdMath_Decelerator(float deceleration, float time);
 float stdMath_Sqrt(float a);
 
 float stdMath_FlexPower(float x, int exp);

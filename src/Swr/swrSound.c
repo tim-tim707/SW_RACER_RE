@@ -2,26 +2,200 @@
 
 #include "types.h"
 #include "globals.h"
-#include "swr.h"      // swr_noop2, playASound
+#include "swr.h"      // swr_noop2, swrSound_Play2D
 #include "swrEvent.h" // swrEvent_GetEventCount
-#include "swrObj.h"   // NumLocalPlayers
+#include "swrObj.h"   // swrObjJdge_NumLocalPlayers
+#include "swrConfig.h"
+#include "swrUI.h"
+#include "swrCam.h"
 
+#include <engine_config.h>
 #include <macros.h>
 
+#include <General/stdConffile.h>
+#include <General/stdMath.h>
 #include <General/stdHashTable.h>
+#include <General/stdString.h>
 #include <General/utils.h> // swrUtils_Rand
 #include <Platform/a3d.h>
+#include <Primitives/rdMatrix.h>
+#include <Primitives/rdVector.h>
 #include <Win95/Window.h>
 
 #include <stdio.h> // sprintf
 
 #include <stdlib.h> // malloc, free
 #include <string.h>
+#define CSTDLIB_HEAP_ONLY
+#include <Platform/cstdlib.h> // c_malloc/c_free: the game's CRT heap, not the DLL's
 
-// 0x00421D90
+// 0x00421d90
 int swrSound_Startup()
 {
-    HANG("TODO");
+    if (Main_sound == 0)
+        return 0;
+
+    swrUI_UpdateProgressBar(2);
+    if (swrSound_Playing == 0 && swrSound_Init() == 0)
+        return 0;
+    swrUI_UpdateProgressBar(4);
+    swrSoundHashTable = stdHashTable_New(SWR_SOUND_HASHTABLE_SIZE);
+    if (swrSoundHashTable == NULL)
+        return 0;
+    swrUI_UpdateProgressBar(6);
+    swrSound_Ready = 1;
+    swrSound_Initted = 1;
+    if (swrSound_Playing == 0) {
+        swrSound_CreateThread();
+    } else {
+        ResumeThread(ia3dSourceThreadHandle);
+    }
+    swrUI_UpdateProgressBar(8);
+    if (swrConfig_ReadAudioConfig("current") < 0) {
+        swrSound_SetDefaultConfig();
+        swrConfig_WriteAudioConfig("current");
+    }
+    if (Main_sound == 0)
+        return swrSound_Teardown(0);
+    swrUI_UpdateProgressBar(10);
+    if (stdConffile_Open(".\\data\\sounds.map") == 0) {
+        swrSound_LoadDefaultBank();
+    } else {
+        swrSound_LoadSoundMap();
+    }
+    stdConffile_Close();
+    swrUI_UpdateProgressBar(15);
+    swrSound_SetOutputGain(1.0f);
+    swrSound_ResetChannels();
+    swrUI_UpdateProgressBar(20);
+    return 1;
+}
+
+// 0x00421eb0
+int swrSound_Teardown(int fullShutdown)
+{
+    if (swrSound_Initted == 0)
+        return 0;
+
+    swrSound_FreeBank();
+    if (fullShutdown == 0) {
+        swrSound_Rewind(iA3DSource_ptr);
+        SuspendThread(ia3dSourceThreadHandle);
+    } else {
+        swrSound_TerminateThread();
+    }
+    if (swrSoundHashTable != NULL) {
+        stdHashTable_Free(swrSoundHashTable);
+        swrSoundHashTable = NULL;
+    }
+    if (fullShutdown != 0)
+        swrSound_Shutdown();
+    swrSound_Initted = 0;
+    swrSound_Playing = fullShutdown == 0;
+    return 1;
+}
+
+// 0x00421f30
+int swrSound_LoadSoundMap(void)
+{
+    // Uninitialised in the EXE (a spare stack slot); only read if swrSound_Initted is 0
+    void* sound = NULL;
+
+    if (stdConffile_ReadArgs() == 0 || _strcmpi(stdConffile_g_entry.aArgs[0].argName, "NUMSOUNDS") != 0) {
+        if (*(void**)((char*)swrSound_bank + 0x28) != NULL)
+            swrSound_FreeBank();
+        return 1;
+    }
+    swrSound_mapSoundCount = atoi(stdConffile_g_entry.aArgs[0].argValue);
+    if (swrSound_mapSoundCount == 0)
+        return 0;
+
+    swrSound_AllocBank(swrSound_mapSoundCount);
+    while (stdConffile_ReadArgs() != 0) {
+        if (strcmp(stdConffile_g_entry.aArgs[0].argName, "end.") == 0)
+            return 0;
+        if (_strcmpi(stdConffile_g_entry.aArgs[0].argName, "NUMVOICES") == 0) {
+            swrSound_mapSoundCount -= atoi(stdConffile_g_entry.aArgs[0].argValue);
+        } else {
+            if (swrSound_Initted != 0)
+                sound = swrSound_RegisterSound(stdConffile_g_entry.aArgs[0].argName, 1);
+            if (sound == NULL)
+                sound = swrSound_RegisterSound("sfx_crash_wood.wav", 1);
+        }
+    }
+    return 0;
+}
+
+// 0x00422060
+int swrSound_LoadDefaultBank(void)
+{
+    swrSound_AllocBank(SWR_SOUND_DEFAULT_BANK_SIZE);
+    for (swrSoundDefaultBankEntry* entry = swrSound_defaultBankFiles; entry->filename != NULL; entry++) {
+        if (swrSound_RegisterSound(entry->filename, 1) == NULL)
+            swrSound_RegisterSound("sfx_crash_wood.wav", 1);
+    }
+    return 0;
+}
+
+// 0x00422f00
+int swrSound_LoadIntoSource(stdFile_t file, void* entry)
+{
+    swrSoundDescriptor* desc = (swrSoundDescriptor*)entry;
+    int lockedBytes;
+    void* buffer;
+    size_t read;
+
+    buffer = swrSound_WriteLocked(desc->source, desc->dataSize, &lockedBytes);
+    if (buffer == NULL)
+        return 0;
+    read = stdPlatform_hostServices_ptr->fileRead(file, buffer, lockedBytes);
+    return swrSound_UnlockSource(desc->source, buffer, read) ? 1 : 0;
+}
+
+// Frees idle resident samples, round-robin from swrSound_evictCursor, until bytesNeeded
+// are released; an entry with unk44 set gets one more pass before it is evicted.
+// 0x00422f60
+unsigned int swrSound_EvictSounds(unsigned int bytesNeeded)
+{
+    swrSoundDescriptor* entry;
+    unsigned int index;
+    unsigned int freed;
+    unsigned int pass;
+    int parity;
+    char* bank = (char*)swrSound_bank;
+
+    parity = swrSound_evictPassParity;
+    pass = 0;
+    freed = 0;
+    for (;;) {
+        index = swrSound_evictCursor;
+        entry = (swrSoundDescriptor*)(*(char**)(bank + 0x28) + index * sizeof(swrSoundDescriptor));
+        for (; index < *(uint32_t*)(bank + 0x20); index++, entry++) {
+            if ((entry->flags & swrSoundDescriptor_LOADED) == 0 || (entry->flags & swrSoundDescriptor_STREAMED) != 0)
+                continue;
+            if (Main_sound_unk == 0 && (entry->flags & (swrSoundDescriptor_DUPLICATE | swrSoundDescriptor_ALIAS)) != 0)
+                continue;
+            if (entry->unk40 != 0 || swrSound_GetWavePosition(entry->source, NULL) != 0)
+                continue;
+            if (entry->unk44 != 0) {
+                entry->unk44 = 0;
+                continue;
+            }
+            freed += entry->dataSize;
+            swrSound_UnloadSound(entry);
+            swrSound_evictRecheckFrames = SWR_SOUND_EVICT_RECHECK_FRAMES;
+            if (freed >= bytesNeeded) {
+                swrSound_evictPassParity = parity;
+                swrSound_evictCursor = index + 1;
+                return freed;
+            }
+        }
+        if (pass >= SWR_SOUND_EVICT_MAX_WRAPS)
+            return 0;
+        pass++;
+        parity = parity == 0;
+        swrSound_evictCursor = 0;
+    }
 }
 
 // Load a sound effect: open data\wavs\{22K|11K}\<wave_filename>, parse its WAVE
@@ -97,21 +271,21 @@ int swrSound_IsStreamingEntry(void* entry)
 // 0x004231b0
 char* swrSound_Find(char* filename_wav)
 {
-    return (char*)stdHashtbl_Find(swrSoundHashTable, filename_wav);
+    return (char*)stdHashTable_Find(swrSoundHashTable, filename_wav);
 }
 
 // Register a sound descriptor in the hashtable, keyed by (and storing) `data`.
 // 0x004231d0
 int swrSound_Add(char* data)
 {
-    return stdHashtbl_Add(swrSoundHashTable, data, data);
+    return stdHashTable_Add(swrSoundHashTable, data, data);
 }
 
 // Remove a sound descriptor from the hashtable by name.
 // 0x004231f0
 int swrSound_Remove(char* name)
 {
-    return stdHashtbl_Remove(swrSoundHashTable, name);
+    return stdHashTable_Remove(swrSoundHashTable, name);
 }
 
 // Spin up the background streaming thread: allocate the streaming IA3dSource
@@ -437,7 +611,7 @@ unsigned int swrSound_DuplicateSource(IA3dSource* source)
 // type reports bit 2 (an inherently looping source); otherwise the caller's
 // `loop` argument is used. Returns true if Play succeeded.
 // 0x00484be0
-bool swrSound_Play(IA3dSource* source, int loop)
+int swrSound_Play(IA3dSource* source, int loop)
 {
     DWORD type;
 
@@ -745,7 +919,7 @@ void* swrSound_WriteLocked(IA3dSource* source, int nbBytes, int* firstBlockLen)
 }
 
 // 0x00485170
-bool swrSound_UnlockSource(IA3dSource* source, LPVOID unk, DWORD unk2)
+int swrSound_UnlockSource(IA3dSource* source, LPVOID unk, DWORD unk2)
 {
     return (*source->lpVtbl->Unlock)(source, unk, unk2, NULL, 0) == 0;
 }
@@ -818,9 +992,18 @@ unsigned int swrSound_GetHardwareFlags(void)
     return Sound_A3Dinitted ? a3dCaps_hardware.dwFlags : 0;
 }
 
-// Set the min/max distance used to attenuate the next spatial sfx (the PlaySpatial path).
+// 0x004270d0
+void swrSound_UpdateIfEnabled(void)
+{
+    // only the low byte of the music volume is tested
+    if (sound_sfx_volume == 0 && *(uint8_t*)&sound_music_volume == 0)
+        return;
+    swrSound_Update();
+}
+
+// Set the min/max falloff distances for spatial sfx (the PlaySpatial path).
 // 0x004270f0
-void swrSound_SetSpatialOrigin_Maybe(float minDist, float maxDist)
+void swrSound_SetSpatialDistances(float minDist, float maxDist)
 {
     swrSound_spatialMinDist = minDist;
     swrSound_spatialMaxDist = maxDist;
@@ -963,6 +1146,39 @@ void swrSound_ClearSfxFlag(int index, unsigned int mask)
     swrSound_sfxFlags[index] &= ~mask;
 }
 
+// Count down each running cooldown; the first one to expire this frame fires the pending delayed sfx.
+static int swrSound_TickCooldowns(float* timers, int count, int id)
+{
+    double remaining;
+    int i;
+
+    for (i = 0; i < count; i++) {
+        if (timers[i] >= 0.0f) {
+            remaining = timers[i] - swrRace_deltaTimeSecs;
+            timers[i] = (float)remaining;
+            if (remaining <= 0.0 && id != -1) {
+                swrSound_PlaySfxThrottled(swrSound_delayedSfxCategory, swrSound_delayedSfxVariant, id, NULL);
+                id = -1;
+                swrSound_delayedSfxId = -1;
+            }
+        }
+    }
+    return id;
+}
+
+// 0x004276c0
+void swrSound_UpdateDelayedSfx(void)
+{
+    int id;
+
+    // a pause menu sliding in drops the pending sfx
+    if (swrRace_GetPauseMenuScrollInOut() > 0.0f)
+        swrSound_delayedSfxId = -1;
+    id = swrSound_delayedSfxId;
+    id = swrSound_TickCooldowns(swrSound_sfxCategoryCooldown, sizeof(swrSound_sfxCategoryCooldown) / sizeof(swrSound_sfxCategoryCooldown[0]), id);
+    swrSound_TickCooldowns(swrSound_sfxVariantCooldown, sizeof(swrSound_sfxVariantCooldown) / sizeof(swrSound_sfxVariantCooldown[0]), id);
+}
+
 // Apply the default audio configuration: enable each feature only if the hardware
 // reports support for it, reset gains, and set the initial sfx/music volumes.
 // 0x004220b0
@@ -982,13 +1198,36 @@ void swrSound_SetDefaultConfig(void)
     *(unsigned char*) &sound_music_volume = 200; // original sets only the low byte
 }
 
+// 0x004226c0
+void swrSound_FreeBank(void)
+{
+    char* bank = (char*)swrSound_bank;
+    swrSoundDescriptor* entry = *(swrSoundDescriptor**)(bank + 0x28);
+
+    if (entry == NULL)
+        return;
+    for (unsigned int i = 0; i < *(unsigned int*)(bank + 0x20); i++, entry++) {
+        if ((entry->flags & swrSoundDescriptor_LOADED) != 0) {
+            // flag 0x2 (meaning unidentified) keeps a sound loaded when -p was given (Main_sound_unk == 0)
+            if (Main_sound_unk != 0 || (entry->flags & 0x2) == 0)
+                swrSound_UnloadSound(entry);
+            entry->flags &= ~0x2;
+        }
+        swrSound_Remove((char*)(*(int*)(bank + 0x28) + i * 0x4c));
+    }
+    c_free(*(void**)(bank + 0x28));
+    *(int*)(bank + 0x20) = 0;
+    *(int*)(bank + 0x24) = 0;
+    *(void**)(bank + 0x28) = NULL;
+}
+
 // Allocate the bank's descriptor array (count entries of 0x4c bytes each), zero it,
 // and reset the live count to 0. Returns 1 on success, 0 if the allocation failed.
 // 0x00422770
 int swrSound_AllocBank(int count)
 {
     char* bank = (char*) swrSound_bank;
-    void* entries = malloc(count * 0x4c);
+    void* entries = c_malloc(count * 0x4c);
     *(void**) (bank + 0x28) = entries;
     if (entries == NULL)
         return 0;
@@ -998,6 +1237,86 @@ int swrSound_AllocBank(int count)
     return 1;
 }
 
+// 0x004227e0
+void* swrSound_RegisterSound(char* name, int load)
+{
+    char* bank = (char*)swrSound_bank;
+    char searchPath[512];
+    char path[128];
+    char filePath[128];
+    stdFile_t file = 0;
+    swrSoundDescriptor* found;
+    swrSoundDescriptor* entry;
+    char* next;
+    int opened = 0;
+
+    if (swrSound_Initted == 0)
+        return NULL;
+    if (strcmp(name, "none") == 0)
+        return NULL;
+
+    found = (swrSoundDescriptor*)swrSound_Find(name);
+    if (found != NULL) {
+        if (Main_sound_unk == 0 && load != 0 && (found->flags & (swrSoundDescriptor_LOADED | swrSoundDescriptor_STREAMED)) == 0)
+            swrSound_LoadSound(found);
+        if (*(uint32_t*)(bank + 0x20) >= *(uint32_t*)(bank + 0x24))
+            return NULL;
+        entry = (swrSoundDescriptor*)(*(char**)(bank + 0x28) + *(uint32_t*)(bank + 0x20) * sizeof(swrSoundDescriptor));
+        *entry = *found;
+        if ((found->flags & swrSoundDescriptor_STREAMED) == 0) {
+            found->flags |= swrSoundDescriptor_ALIAS;
+            entry->flags |= swrSoundDescriptor_DUPLICATE;
+        }
+        entry->index = *(uint32_t*)(bank + 0x20);
+        *(uint32_t*)(bank + 0x20) += 1;
+        return entry;
+    }
+
+    sprintf(searchPath, "%s;%s%s;%s%s", Main_hiRes_sound ? ".\\data\\wavs\\22K;.\\data\\wavs\\22K\\Voice" : ".\\data\\wavs\\11K;.\\data\\wavs\\11K\\Voice;.\\data\\wavs\\22K\\Voice", rootPathName, ".\\data\\wavs\\Music", wuRegistry_lpClass, ".\\data\\wavs\\Voice");
+    next = searchPath;
+    do {
+        next = stdString_CopyBetweenDelimiter(next, path, sizeof(path), ";");
+        if (path[0] != '\0') {
+            // the EXE formats path into itself; a second buffer avoids the overlapping-sprintf UB
+            sprintf(filePath, "%s%c%s", path, '\\', name);
+            file = stdPlatform_hostServices_ptr->fileOpen(filePath, "rb");
+            if (file != 0) {
+                opened = 1;
+                break;
+            }
+        }
+    } while (next != NULL);
+    if (!opened)
+        return NULL;
+
+    if (*(uint32_t*)(bank + 0x20) < *(uint32_t*)(bank + 0x24)) {
+        uint32_t index = *(uint32_t*)(bank + 0x20);
+        entry = (swrSoundDescriptor*)(*(char**)(bank + 0x28) + index * sizeof(swrSoundDescriptor));
+        entry->index = index;
+        strncpy(entry->name, name, sizeof(entry->name) - 1);
+        entry->name[sizeof(entry->name) - 1] = '\0';
+        entry->dataSize = swrSound_ParseWave(file, (int*)&entry->sampleRate, (int*)&entry->bits, &entry->channels, (char*)&entry->dataOffset);
+        if (entry->dataSize != 0) {
+            entry->durationMs = entry->dataSize / (entry->sampleRate / 1000);
+            if (entry->bits == 16)
+                entry->durationMs >>= 1;
+            if (entry->channels != 0)
+                entry->durationMs >>= 1;
+            entry->flags = 0;
+            entry->unk44 = 1;
+            if (entry->dataSize > SWR_SOUND_STREAM_THRESHOLD)
+                entry->flags = swrSoundDescriptor_STREAMED;
+            swrSound_Add((char*)entry);
+            *(uint32_t*)(bank + 0x20) += 1;
+            stdPlatform_hostServices_ptr->fileClose(file);
+            return entry;
+        }
+    }
+    if (file != 0)
+        stdPlatform_hostServices_ptr->fileClose(file);
+    return NULL;
+}
+
 // 0x00422a90
 void* swrSound_GetEntry(int index)
 {
@@ -1005,6 +1324,81 @@ void* swrSound_GetEntry(int index)
     if (-1 < index && index < *(int*) (bank + 0x20))
         return (void*) (*(int*) (bank + 0x28) + index * 0x4c);
     return NULL;
+}
+
+// 0x00422ac0
+int swrSound_LoadSound(void* entry)
+{
+    swrSoundDescriptor* desc = (swrSoundDescriptor*)entry;
+    char searchPath[512];
+    char path[128];
+    char filePath[128];
+    stdFile_t file = 0;
+    IA3dSource* source;
+    swrSoundDescriptor* current;
+    char* next;
+    int opened = 0;
+
+    if ((desc->flags & swrSoundDescriptor_LOADED) != 0)
+        return 0;
+    if (swrSound_loadedBytes + desc->dataSize > (unsigned int)swrSound_loadBudgetBytes && (desc->flags & swrSoundDescriptor_STREAMED) == 0)
+        swrSound_EvictSounds(desc->dataSize + SWR_SOUND_EVICT_HEADROOM);
+    if ((desc->flags & swrSoundDescriptor_STREAMED) != 0) {
+        source = iA3DSource_ptr;
+    } else {
+        source = swrSound_NewSource(desc->channels, desc->sampleRate, desc->bits, desc->dataSize, (char)swrSound_sourceFlags);
+        if (source == NULL)
+            goto fail;
+        swrSound_loadedBytes += desc->dataSize;
+    }
+    desc->source = source;
+
+    sprintf(searchPath, "%s;%s%s;%s%s", Main_hiRes_sound ? ".\\data\\wavs\\22K;.\\data\\wavs\\22K\\Voice" : ".\\data\\wavs\\11K;.\\data\\wavs\\11K\\Voice;.\\data\\wavs\\22K\\Voice", rootPathName, ".\\data\\wavs\\Music", wuRegistry_lpClass, ".\\data\\wavs\\Voice");
+    next = searchPath;
+    do {
+        next = stdString_CopyBetweenDelimiter(next, path, sizeof(path), ";");
+        if (path[0] != '\0') {
+            // the EXE formats path into itself; a second buffer avoids the overlapping-sprintf UB
+            sprintf(filePath, "%s%c%s", path, '\\', desc->name);
+            file = stdPlatform_hostServices_ptr->fileOpen(filePath, "rb");
+            if (file != 0) {
+                opened = 1;
+                break;
+            }
+        }
+    } while (next != NULL);
+    if (!opened)
+        goto fail;
+
+    if ((desc->flags & swrSoundDescriptor_STREAMED) != 0) {
+        // a later patch wedged this lock in through hops in the function padding (0x004083c1)
+        EnterCriticalSection((LPCRITICAL_SECTION)&swrSound_criticalSection);
+        current = (swrSoundDescriptor*)swrSoundStream_entry;
+        if (current != NULL && (current->flags & swrSoundDescriptor_LOADED) != 0)
+            swrSound_UnloadSound(current);
+        swrSoundStream_file = file;
+        swrSoundStream_entry = desc;
+        swrSoundStream_bytesRemaining = desc->dataSize;
+        stdPlatform_hostServices_ptr->fseek(file, (int)desc->dataOffset, 0);
+        swrSoundStream_bytesRemaining -= swrSound_FillStreamBuffer(desc, 0, swrSoundStream_bufferSize);
+        desc->flags |= swrSoundDescriptor_LOADED;
+        LeaveCriticalSection((LPCRITICAL_SECTION)&swrSound_criticalSection);
+        return 1;
+    }
+    stdPlatform_hostServices_ptr->fseek(file, (int)desc->dataOffset, 0);
+    if (swrSound_LoadIntoSource(file, desc) != 0) {
+        desc->flags |= swrSoundDescriptor_LOADED;
+        stdPlatform_hostServices_ptr->fileClose(file);
+        return 1;
+    }
+
+fail:
+    if (file != 0)
+        stdPlatform_hostServices_ptr->fileClose(file);
+    if (desc->source != NULL)
+        swrSound_ReleaseSource(desc->source);
+    desc->source = NULL;
+    return 0;
 }
 
 // 0x00422d10
@@ -1033,6 +1427,63 @@ int swrSound_UnloadSound(swrSoundDescriptor* entry)
     return 1;
 }
 
+// 0x00422da0
+void swrSound_UnloadAll(void)
+{
+    char* bank = (char*)swrSound_bank;
+    swrSoundDescriptor* entry = *(swrSoundDescriptor**)(bank + 0x28);
+
+    if (entry != NULL) {
+        for (unsigned int i = 0; i < *(uint32_t*)(bank + 0x20); i++, entry++) {
+            if ((entry->flags & swrSoundDescriptor_LOADED) == 0)
+                continue;
+            if (Main_sound_unk == 0) {
+                if ((entry->flags & swrSoundDescriptor_DUPLICATE) == 0) {
+                    swrSound_UnloadSound(entry);
+                    continue;
+                }
+            } else {
+                swrSound_UnloadSound(entry);
+            }
+            entry->flags &= ~swrSoundDescriptor_DUPLICATE;
+        }
+    }
+    for (int i = 0; i < 8; i++) {
+        swrSound_ResetChannel(&swrSound_voicesLive[i]);
+        swrSound_ResetChannel(&swrSound_voicesRequested[i]);
+    }
+}
+
+// 0x00422e30
+IA3dSource* swrSound_AcquireSource(void* entry, int context, int* createDedicated)
+{
+    swrSoundDescriptor* desc = (swrSoundDescriptor*)entry;
+    IA3dSource* source = NULL;
+    char path[32];
+
+    if ((desc->flags & swrSoundDescriptor_LOADED) == 0) {
+        swrSound_LoadSound(entry);
+        if ((desc->flags & swrSoundDescriptor_STREAMED) != 0)
+            swrSoundStream_loop = context;
+        if ((desc->flags & swrSoundDescriptor_LOADED) == 0)
+            return NULL;
+    }
+    desc->unk44 = 1;
+    if (createDedicated != NULL && *createDedicated != 0) {
+        sprintf(path, "r%s", desc->name);
+        source = swrSound_CreateSourceFromFile(path);
+        if (source == NULL)
+            *createDedicated = 0;
+    }
+    if ((desc->flags & swrSoundDescriptor_STREAMED) == 0) {
+        if (source != NULL)
+            return source;
+        if (swrSound_GetWavePosition(desc->source, NULL) == 1 && desc->index < (uint32_t)swrSound_mapSoundCount)
+            return (IA3dSource*)swrSound_DuplicateSource(desc->source);
+    }
+    return desc->source;
+}
+
 // 0x0044a930
 float swrSound_GetSoundLengthSeconds(int soundId)
 {
@@ -1042,8 +1493,148 @@ float swrSound_GetSoundLengthSeconds(int soundId)
     return (float) (*(unsigned int*) ((char*) entry + 0x38) / 1000);
 }
 
+// 0x0044a970
+void swrSound_PlayLayeredStream_Maybe(int enable, float gain, char* introWav, char* loopWav)
+{
+    rdVector3 pos;
+
+    if (enable == 0) {
+        if (swrSound_layeredStreamActive == 0)
+            return;
+        goto release;
+    }
+    if (swrSound_layeredStreamActive == 0) {
+        swrSound_layeredStreamActive = 1;
+        if (IA3dSource2_ptr == NULL) {
+            IA3dSource2_ptr = swrSound_CreateSourceFromFile(introWav);
+            if (IA3dSource2_ptr == NULL)
+                goto release;
+            swrSound_SetRenderMode(IA3dSource2_ptr, 0x20);
+        }
+        if (IA3dSource3_ptr == NULL) {
+            pos.x = 0.0f;
+            pos.y = 0.0f;
+            pos.z = 1.0f;
+            IA3dSource3_ptr = swrSound_CreateSourceFromFile(loopWav);
+            if (IA3dSource3_ptr == NULL)
+                goto release;
+            swrSound_SetPosition(IA3dSource3_ptr, &pos);
+            swrSound_SetDistanceModelScale(IA3dSource3_ptr, 0.0f);
+            swrSound_SetGain(IA3dSource3_ptr, 1.0f);
+        }
+        swrSound_Flush();
+    }
+
+    if (gain < 0.0f)
+        gain = 0.0f;
+    else if (gain > 1.0f)
+        gain = 1.0f;
+    swrSound_SetMainGain(gain);
+    swrSound_SetGain(IA3dSource2_ptr, 1.0f);
+    if (swrSound_GetWavePosition(IA3dSource2_ptr, NULL) == 0)
+        swrSound_Play(IA3dSource2_ptr, 0);
+    swrSound_Flush();
+    // busy-waits until the intro source has finished playing
+    while (swrSound_GetWavePosition(IA3dSource2_ptr, NULL) != 0) {
+    }
+    swrSound_Rewind(IA3dSource3_ptr);
+    swrSound_Play(IA3dSource3_ptr, 0);
+    swrSound_Flush();
+    return;
+
+release:
+    if (IA3dSource2_ptr != NULL) {
+        swrSound_Rewind(IA3dSource2_ptr);
+        swrSound_ReleaseSource(IA3dSource2_ptr);
+        IA3dSource2_ptr = NULL;
+    }
+    if (IA3dSource3_ptr != NULL) {
+        swrSound_Rewind(IA3dSource3_ptr);
+        swrSound_ReleaseSource(IA3dSource3_ptr);
+        IA3dSource3_ptr = NULL;
+    }
+    swrSound_layeredStreamActive = 0;
+}
+
 // Arms the per-variant (categories 0-1) or per-category cooldown timer for a just-played sfx, set
 // to the sound's length (+1.0s; category 2 uses its own per-id source +0.25s).
+// 0x00427b20
+void swrSound_UpdateEngineAudio(int planetId, int trackNumber, float lapProgress, float speed)
+{
+    swrSfxCue* cue;
+    float start;
+    float end;
+    float progress;
+    float frac;
+    float gain;
+    int played;
+
+    // Baroonda (planet 4), tracks 0..2: random ambient call every 10..30 s
+    if (planetId == 4 && trackNumber < 3) {
+        swrSound_ambientCallTimer = swrSound_ambientCallTimer - swrRace_deltaTimeSecs;
+        if (swrSound_ambientCallTimer <= 0.0f) {
+            int roll = swrUtils_Rand();
+            swrSound_ambientCallTimer = (float)roll * SWR_CTL_RAND_NORM * 20.0f - -10.0f;
+            swrSound_Play2D(0x24, 6, 0.25f, 1.0f, 0);
+        }
+    }
+    if (trackNumber == 3) {
+        if (planetId == 1)
+            cue = swrSfxCuesAndoPrimeTrack3;
+        else if (planetId == 4)
+            cue = swrSfxCuesBaroondaTrack3;
+        else
+            cue = *(swrSfxCue**)&lapProgress; // faithful: reuses the progress argument's bits as the list pointer
+    } else {
+        cue = swrSfxPreloadSets[planetId * 3 + trackNumber];
+    }
+    if (cue == NULL || cue->startProgress < 0.0f)
+        return;
+
+    // only the first cue whose range contains the progress plays
+    played = 0;
+    do {
+        if (played != 0)
+            return;
+        start = cue->startProgress;
+        end = cue->endProgress;
+        progress = lapProgress;
+        if (end < start) {
+            // range wraps the start/finish line
+            if (lapProgress < start)
+                progress = lapProgress - -1.0f;
+            end = end - -1.0f;
+        }
+        if (start < end) {
+            frac = (progress - start) / (end - start);
+            if (frac > 0.0f && frac < 1.0f) {
+                played = 1;
+                if (cue->flags & swrSfxCue_FLAG_PERIODIC) {
+                    swrSound_cueRetriggerTimer = swrSound_cueRetriggerTimer - swrRace_deltaTimeSecs;
+                    if (swrSound_cueRetriggerTimer <= 0.0f) {
+                        int roll = swrUtils_Rand();
+                        swrSound_cueRetriggerTimer = (float)roll * SWR_CTL_RAND_NORM * 10.0f - -5.0f;
+                        swrSound_Play2D(cue->soundId, 6, 0.25f, 1.0f, 0);
+                    }
+                } else {
+                    // fade in over the first quarter of the range, out over the last
+                    if (frac < 0.25f)
+                        gain = frac * 4.0f;
+                    else if (frac <= 0.75f)
+                        gain = 1.0f;
+                    else
+                        gain = (1.0f - frac) * 4.0f;
+                    if (cue->soundId == 5)
+                        gain = gain * 0.8f;
+                    if (gain > 0.0f)
+                        swrSound_Play2D(cue->soundId, 6, 0.25f, gain, 1);
+                }
+            }
+        }
+        cue++;
+    } while (cue->startProgress >= 0.0f);
+}
+
 // 0x00427530
 void swrSound_MarkSfxPlayed(int category, int variant, int soundId, int id)
 {
@@ -1064,9 +1655,9 @@ void swrSound_MarkSfxPlayed(int category, int variant, int soundId, int id)
 
 // A3D 3D-positional playback (distance attenuation, occlusion, panning). Reverse-hook stub for now;
 // reimplemented separately (it pulls in the perspective-projection + occlusion-ray helpers).
-// True for the sound id ranges that play as looping sfx (0x8e-0xa5, plus 0x22).
+// True for sound ids played at the music volume: the music tracks (0x8e-0xa5) plus loop cue 0x22.
 // 0x004269c0
-int swrSound_IsLoopingSfxId_Maybe(int soundId)
+int swrSound_UsesMusicVolume(int soundId)
 {
     return (soundId > 0x8d && soundId < 0xa6) || soundId == 0x22;
 }
@@ -1074,7 +1665,67 @@ int swrSound_IsLoopingSfxId_Maybe(int soundId)
 // 0x00426d80
 void swrSound_PlaySpatial(int soundId, short param2, float param3, float gain, rdVector3* position, int param6, unsigned int flags)
 {
-    HANG("TODO");
+    int alwaysPanned[9] = { 0x7f, 0x80, 0x72, 0x79, 0x7a, 0xaa, 0xab, 0xac, 0xad };
+    rdMatrix44 listener;
+    rdVector4 listenerPlane;
+    rdVector3 offset;
+    rdVector3 side;
+    unsigned int i;
+    float distSq;
+    float attenuation;
+    float pan;
+    float volume;
+
+    if ((int)flags >= 0) {
+        for (i = 0; i < 9; i++) {
+            if (soundId == alwaysPanned[i])
+                break;
+        }
+        if (i == 9 && Sound_enabled_3d != 0) {
+            if (gain > 0.0f)
+                swrSound_RequestVoice(soundId, param2, param3, gain, -999, param6, param6 != 0 ? 0 : flags, (int*)position);
+            return;
+        }
+    }
+
+    swrCam_PickNearestSplitCameraTransform(&listener, &position->x);
+    rdVector_Point3ToPerspective3(&listenerPlane, (rdVector3*)&listener.vC, (rdVector3*)&listener.vD);
+    offset.x = position->x - listener.vD.x;
+    offset.y = position->y - listener.vD.y;
+    offset.z = position->z - listener.vD.z;
+    distSq = offset.z * offset.z + offset.y * offset.y + offset.x * offset.x;
+    if (distSq >= swrSound_spatialMaxDist * swrSound_spatialMaxDist)
+        return;
+
+    attenuation = 1.0f;
+    if (swrSound_spatialMinDist * swrSound_spatialMinDist < distSq) {
+        attenuation = 1.0 - (stdMath_Sqrt(distSq) - swrSound_spatialMinDist) / (swrSound_spatialMaxDist - swrSound_spatialMinDist);
+        if (attenuation < 0.01)
+            return;
+        if (attenuation > 1.0)
+            attenuation = 1.0f;
+    }
+
+    pan = 0.0f;
+    if ((GameSettingFlags & GAME_SETTING_STEREO_PAN) != 0) {
+        rdMath_ProjectPointOntoPlane(&listenerPlane.x, position, &offset);
+        offset.x = offset.x - listener.vD.x;
+        offset.y = offset.y - listener.vD.y;
+        offset.z = offset.z - listener.vD.z;
+        if (offset.x >= 0.01f || -offset.x >= 0.01f || offset.y >= 0.01 || -offset.y >= 0.01) {
+            rdVector_Normalize3Acc(&offset);
+            rdVector_Cross3(&side, &offset, (rdVector3*)&listener.vB);
+            pan = rdVector_Len3(&side);
+            if (side.x * listener.vC.x + side.y * listener.vC.y + side.z * listener.vC.z < 0.0f)
+                pan = -pan;
+        }
+    }
+
+    volume = attenuation * gain;
+    if (volume <= 0.0f)
+        return;
+    // faithful: the voice is positioned at rdVector_sound_pos, not at position
+    swrSound_RequestVoice(soundId, param2, param3, volume, (short)(int)(pan * 45.0f - -64.0f), param6, 0, (int*)&rdVector_sound_pos);
 }
 
 // 0x00426d10
@@ -1091,12 +1742,12 @@ void swrSound_PlaySpatialRange(int soundId, short param2, float param3, float ga
 
 // Resolves and plays a one-shot sfx, throttled: skips it if its category/variant is on cooldown,
 // recently played (except the cat-6 id-0x27 exception), or already live on a voice. Plays 2D
-// (playASound) or 3D-positional (PlaySpatialRange) depending on `position`, then arms the cooldown.
+// (swrSound_Play2D) or 3D-positional (PlaySpatialRange) depending on `position`, then arms the cooldown.
 // 0x00427410
 void swrSound_PlaySfxThrottled(int category, int variant, int id, rdVector3* position)
 {
     if (0 < swrEvent_GetEventCount('Test')) {
-        if (NumLocalPlayers() == 0)
+        if (swrObjJdge_NumLocalPlayers() == 0)
             return;
         if (swrRace_voices_enabled == 0)
             return;
@@ -1119,7 +1770,7 @@ void swrSound_PlaySfxThrottled(int category, int variant, int id, rdVector3* pos
 
     swrSound_PushRecentSfx((short) resolved);
     if (position == NULL)
-        playASound(resolved, 7, 0.25f, 1.0f, 0);
+        swrSound_Play2D(resolved, 7, 0.25f, 1.0f, 0);
     else
         swrSound_PlaySpatialRange(resolved, 7, 0.25f, 1.0f, position, 0, 1, 15.0f, 20000.0f);
     swrSound_MarkSfxPlayed(category, variant, resolved, id);
@@ -1146,7 +1797,7 @@ int swrSound_PlayRandomSfx(int category, int variant, int sfx1, int sfx2, int sf
     if (count == 0)
         return -1;
 
-    int idx = (int) ((float) swrUtils_Rand() * 4.6566129e-10f * (float) (count + 1));
+    int idx = (int) ((long double)swrUtils_Rand() * 4.6566129e-10f * (float) (count + 1));
     if (idx < 0)
         idx = 0;
     int chosen = candidates[idx % count];
@@ -1164,6 +1815,13 @@ void swrSound_PlaySfxThenDelayed(int category, int variant, int id, int delayedC
 }
 
 // Reset the runtime voice mixer (clear every channel) and re-arm it on the next update.
+// 0x00449d70
+void swrSound_SetMasterGain(float gain)
+{
+    if (swrSound_unk_init != 0 && swrSound_Initted != 0)
+        swrSound_masterGainScaled = (int)(gain * SWR_SOUND_MASTER_GAIN_SCALE);
+}
+
 // 0x00449d60
 void swrSound_Reset(void)
 {
@@ -1204,7 +1862,13 @@ void swrSound_ResetChannel(void* channel)
     c->dedicatedSource = 0;
 }
 
-// Zeroes the computed gain of every requested-voice slot (the per-frame voice mixer rebuilds them).
+// Nonzero routes voices onto reverb sources (when Main_sound_reverb is on); a change restarts them.
+// 0x004269f0
+void swrSound_SetReverb(unsigned char flag)
+{
+    swrSound_reverbLevel = flag;
+}
+
 // 0x00449e30
 void swrSound_ResetRequestedVoices(void)
 {
@@ -1246,6 +1910,237 @@ void swrSound_ResetChannels(void)
 //   1 arm       - queue the default theme (0x8f) unless a 'Test' event is active
 //   2 fade down - ramp the music gain at -0.2/s
 //   3 fade up   - ramp the music gain at -2.0/s
+// 0x00449ef0
+void swrSound_Update(void)
+{
+    int reverbChanged;
+    int createDedicated;
+    int i;
+    double invDt;
+    rdVector3 velocity;
+    rdVector3* velocityPtr;
+    swrSound* live;
+    swrSound* requested;
+    swrSound* backup;
+    swrSoundDescriptor* entry;
+    IA3dSource* source;
+    float pitch;
+    int volume;
+
+    if (swrSound_Initted == 0)
+        return;
+
+    if (Sound_enabled_3d != 0) {
+        swrSound_prevPosition.x = swrSound_Position.x;
+        swrSound_prevPosition.y = swrSound_Position.y;
+        swrSound_prevPosition.z = swrSound_Position.z;
+        swrCam_GetActiveViewportCameraTransform((rdMatrix44*)&swrSound_Orientation0);
+    }
+    if (swrSound_prevReverbLevel != swrSound_reverbLevel) {
+        reverbChanged = 1;
+        swrSound_prevReverbLevel = swrSound_reverbLevel;
+    } else {
+        reverbChanged = 0;
+    }
+    if (swrSound_evictRecheckFrames > 0)
+        swrSound_evictRecheckFrames--;
+    else
+        swrSound_evictRecheckFrames = 0;
+
+    for (i = 0; i < SWR_SOUND_NUM_VOICES; i++) {
+        live = &swrSound_voicesLive[i];
+        requested = &swrSound_voicesRequested[i];
+        backup = &swrSound_voicesBackup[i];
+
+        if (live->activeSoundId >= 0 && live->dedicatedSource == 0 && swrSound_evictRecheckFrames != 0 && ((swrSoundDescriptor*)swrSound_GetEntry(live->id))->source != live->source)
+            swrSound_ResetChannel(live);
+
+        // a voice swapped out by a reverb change fades out on its old source
+        if (backup->source != NULL) {
+            backup->volume = (int)(backup->volume - swrRace_deltaTimeSecs * SWR_SOUND_FADE_RATE);
+            if (backup->volume > 0.0) {
+                swrSound_SetGain(backup->source, backup->volume * SWR_SOUND_VOICE_GAIN_SCALE);
+            } else {
+                swrSound_Rewind(backup->source);
+                if (backup->unk24 != 0)
+                    swrSound_ReleaseSource(backup->source);
+                backup->source = NULL;
+                backup->unk24 = 1;
+            }
+        }
+
+        if (requested->unk08 != 0 && requested->startFrame != (int)frametotal && requested->startFrame != (int)frametotal - 1) {
+            requested->volume = (int)(requested->volume - swrRace_deltaTimeSecs * SWR_SOUND_REQUEST_FADE_RATE);
+            if (requested->volume <= 0.0) {
+                requested->volume = 0;
+                swrSound_ResetChannel(requested);
+            }
+        }
+
+        if (live->activeSoundId != -1) {
+            source = live->source;
+            if (swrSound_GetWavePosition(source, NULL) == 0) {
+                if (requested->activeSoundId == live->activeSoundId)
+                    swrSound_ResetChannel(requested);
+                entry = (swrSoundDescriptor*)swrSound_GetEntry(live->id);
+                if ((entry->flags & swrSoundDescriptor_STREAMED) == 0 && live->dedicatedSource != 0)
+                    swrSound_ReleaseSource(source);
+                // retail also tests the entry size here, but the guarded call is NOP'd out
+                swrSound_ResetChannel(live);
+            } else if (live->trackedPos != NULL && (swrSound_GetRenderMode(source) & SWR_SOUND_RENDERMODE_NATIVE) == 0) {
+                swrSound_SetPosition(source, live->trackedPos);
+                if (Main_doppler_sound != 0) {
+                    invDt = 1.0 / swrRace_deltaTimeSecs;
+                    velocity.x = (live->trackedPos->x - live->pos.x) * invDt;
+                    velocity.y = (live->trackedPos->y - live->pos.y) * invDt;
+                    velocity.z = (live->trackedPos->z - live->pos.z) * invDt;
+                    velocityPtr = &velocity;
+                } else {
+                    velocityPtr = &swrSound_Velocity;
+                }
+                swrSound_SetVelocityClamped(source, velocityPtr);
+                live->pos.x = live->trackedPos->x;
+                live->pos.y = live->trackedPos->y;
+                live->pos.z = live->trackedPos->z;
+                requested->pos.x = live->pos.x;
+                requested->pos.y = live->pos.y;
+                requested->pos.z = live->pos.z;
+            }
+        }
+
+        if (requested->activeSoundId == live->activeSoundId) {
+            if (live->activeSoundId < 0)
+                continue;
+            source = live->source;
+            if (reverbChanged != 0 && Main_sound_reverb != 0) {
+                entry = (swrSoundDescriptor*)swrSound_GetEntry(live->id);
+                if ((entry->flags & swrSoundDescriptor_STREAMED) == 0) {
+                    // restart the voice on a source matching the new reverb setting
+                    createDedicated = swrSound_reverbLevel != 0;
+                    source = swrSound_AcquireSource(entry, 0, &createDedicated);
+                    if (createDedicated == (swrSound_reverbLevel != 0)) {
+                        *backup = *live;
+                        backup->unk24 = backup->source != entry->source;
+                        requested->source = source;
+                        requested->dedicatedSource = source != entry->source;
+                        goto start_voice;
+                    }
+                    if (source != entry->source)
+                        swrSound_ReleaseSource(source);
+                    source = live->source;
+                }
+            }
+            if (live->volume != requested->volume) {
+                if (live->unk08 == 0) {
+                    live->volume = requested->volume;
+                } else if (live->startFrame != (int)frametotal && live->startFrame != (int)frametotal - 1) {
+                    // looping voices fade in
+                    live->volume = (int)(live->volume - swrRace_deltaTimeSecs * -SWR_SOUND_FADE_RATE);
+                    if (live->volume > requested->volume)
+                        live->volume = requested->volume;
+                }
+                swrSound_SetGain(source, live->volume * SWR_SOUND_VOICE_GAIN_SCALE);
+            }
+            if (live->pitch != requested->pitch) {
+                entry = (swrSoundDescriptor*)swrSound_GetEntry(live->id);
+                pitch = requested->pitch < SWR_SOUND_MIN_PITCH ? SWR_SOUND_MIN_PITCH : requested->pitch;
+                swrSound_SetPitch(source, entry->sampleRate, pitch + pitch);
+                live->pitch = requested->pitch;
+            }
+            if (live->pan != requested->pan) {
+                if (requested->pan != SWR_SOUND_PAN_POSITIONAL) {
+                    swrSound_SetPanValues(source, ((float)requested->pan - 64.0f) * 0.015625f);
+                    if ((swrSound_GetRenderMode(source) & SWR_SOUND_RENDERMODE_NATIVE) == 0)
+                        swrSound_SetRenderMode(source, SWR_SOUND_RENDERMODE_NATIVE);
+                }
+                live->pan = requested->pan;
+            }
+            if (requested->pan == SWR_SOUND_PAN_POSITIONAL && ((swrSound_GetRenderMode(source) & SWR_SOUND_RENDERMODE_NATIVE) != 0 || live->pos.x != requested->pos.x || live->pos.y != requested->pos.y || live->pos.z != requested->pos.z)) {
+                swrSound_SetRenderMode(source, 0);
+                swrSound_SetPosition(source, &requested->pos);
+                if (requested->unk08 != 0) {
+                    if (Main_doppler_sound != 0) {
+                        invDt = 1.0 / swrRace_deltaTimeSecs;
+                        velocity.x = (requested->pos.x - live->pos.x) * invDt;
+                        velocity.y = (requested->pos.y - live->pos.y) * invDt;
+                        velocity.z = (requested->pos.z - live->pos.z) * invDt;
+                        velocityPtr = &velocity;
+                    } else {
+                        velocityPtr = &swrSound_Velocity;
+                    }
+                    swrSound_SetVelocityClamped(source, velocityPtr);
+                }
+                live->pos.x = requested->pos.x;
+                live->pos.y = requested->pos.y;
+                live->pos.z = requested->pos.z;
+            }
+        } else if (live->activeSoundId == -1) {
+            if (requested->id == -1)
+                continue;
+            requested->activeSoundId = requested->id;
+            createDedicated = (swrSound_reverbLevel != 0 && Main_sound_reverb != 0) ? 1 : 0;
+            entry = (swrSoundDescriptor*)swrSound_GetEntry(requested->id);
+            requested->source = swrSound_AcquireSource(entry, requested->unk08, &createDedicated);
+            requested->dedicatedSource = requested->source != entry->source;
+        start_voice:
+            source = requested->source;
+            *live = *requested;
+            pitch = requested->pitch < SWR_SOUND_MIN_PITCH ? SWR_SOUND_MIN_PITCH : requested->pitch;
+            swrSound_SetPitch(source, entry->sampleRate, pitch + pitch);
+            if (requested->unk08 != 0) {
+                // first step of the looping fade-in; a long frame uses the fixed step instead
+                volume = (int)((swrRace_deltaTimeSecs > 0.5 ? swr_fixedDeltaTimeSecs : swrRace_deltaTimeSecs) * SWR_SOUND_FADE_RATE);
+                live->volume = volume;
+                if (volume > requested->volume)
+                    live->volume = requested->volume;
+            }
+            swrSound_SetGain(source, live->volume * SWR_SOUND_VOICE_GAIN_SCALE);
+            if (requested->pan != SWR_SOUND_PAN_POSITIONAL)
+                swrSound_SetPanValues(source, (requested->pan - 64.0) * 0.015625f);
+            if (requested->pan != SWR_SOUND_PAN_POSITIONAL) {
+                swrSound_SetRenderMode(source, SWR_SOUND_RENDERMODE_NATIVE);
+            } else {
+                swrSound_SetRenderMode(source, 0);
+                (*source->lpVtbl->SetTransformMode)(source, 0);
+                swrSound_SetMinMaxDistance(source, requested->minDist * 3.28, requested->maxDist * 3.28);
+                swrSound_SetPosition(source, &requested->pos);
+                if (requested->unk08 != 0)
+                    swrSound_SetVelocityClamped(source, &swrSound_Velocity);
+                // no doppler for voices (ids past the sound map) or sounds sitting on the first local pod
+                if (requested->id >= swrSound_mapSoundCount) {
+                    (*source->lpVtbl->SetDopplerScale)(source, 0.0f);
+                } else if (firstLocalPlayer != NULL && (requested->pos.x != firstLocalPlayer->obj_test_ptr->transform.vD.x || requested->pos.y != firstLocalPlayer->obj_test_ptr->transform.vD.y || requested->pos.z != firstLocalPlayer->obj_test_ptr->transform.vD.z)) {
+                    (*source->lpVtbl->SetDopplerScale)(source, 1.0f);
+                } else {
+                    (*source->lpVtbl->SetDopplerScale)(source, 0.0f);
+                }
+            }
+            swrSound_Play(source, requested->unk08);
+        } else if (live->priority != 0) {
+            source = live->source;
+            entry = (swrSoundDescriptor*)swrSound_GetEntry(live->id);
+            if ((entry->flags & swrSoundDescriptor_STREAMED) == 0 || swrSound_IsStreamingEntry(entry) != 0)
+                swrSound_Rewind(source);
+            live->priority = 0;
+        }
+    }
+
+    if (Sound_enabled_3d != 0) {
+        if (Main_doppler_sound != 0) {
+            invDt = 1.0 / swrRace_deltaTimeSecs;
+            velocity.x = (swrSound_Position.x - swrSound_prevPosition.x) * invDt;
+            velocity.y = (swrSound_Position.y - swrSound_prevPosition.y) * invDt;
+            velocity.z = (swrSound_Position.z - swrSound_prevPosition.z) * invDt;
+            velocityPtr = &velocity;
+        } else {
+            velocityPtr = &swrSound_Velocity;
+        }
+        swrSound_SetVelocity(velocityPtr);
+        swrSound_SetTransforms((rdVector3*)&swrSound_Position, (rdVector3*)&swrSound_Orientation1, (rdVector3*)&swrSound_Orientation2);
+    }
+    swrSound_Flush();
+}
+
 // 0x004277f0
 void swrSound_SetMusicFade(int mode)
 {
@@ -1267,6 +2162,58 @@ void swrSound_SetMusicFade(int mode)
         swrSound_musicFadeMode = 3;
         swrSound_musicFadeRate = -2.0f;
         return;
+    }
+}
+
+// 0x00427880
+void swrSound_UpdateMusic(void)
+{
+    float volume;
+    float fade;
+    int isLoopCue;
+
+    swrSound_SetMasterGain(1.0f - (float)(uint8_t)swrSprite_unk1_a * 0.003921569f);
+    volume = 1.0f - swrRace_GetPauseMenuScrollInOut() * 0.9f;
+    if (swrRace_GetPauseMenuScrollInOut() > 0.0f)
+        volume = 0.1f;
+    volume = volume * swrSound_musicGain;
+    swrSound_musicSecondsTruncated = (int)((double)swrSound_musicSecondsTruncated + swrRace_deltaTimeSecs);
+    swrSound_musicElapsed = swrSound_musicElapsed + swrRace_deltaTimeSecs;
+    // sound 0x22 is the one non-music looping cue routed through the music slot
+    isLoopCue = swrSound_currentMusicId == 0x22;
+
+    if (swrSound_musicStartDelay > 0.0f) {
+        swrSound_musicStartDelay = swrSound_musicStartDelay - swrRace_deltaTimeSecs;
+        if (swrSound_musicStartDelay <= 0.0f && !isLoopCue) {
+            swrSound_musicStartDelay = 0.0f;
+            volume = 1.0f;
+            swrSound_Play2D(swrSound_currentMusicId, 7, 0.25f, 1.0f, 0);
+        }
+    }
+    if (isLoopCue && swrSound_musicStartDelay <= 0.0f && swrRace_GetPauseMenuScrollInOut() == 0.0f) {
+        if (swrSound_musicElapsed < 9.0f) {
+            volume = (9.0f - swrSound_musicElapsed) * 0.5f;
+            if (volume > 1.0f)
+                volume = 1.0f;
+            swrSound_Play2D(swrSound_currentMusicId, 7, 0.25f, volume, 1);
+        } else {
+            swrSound_currentMusicId = -1;
+        }
+    }
+
+    // the EXE pushes swrSound_queuedMusicId / -1 as a second swrSound_SetMusicFade arg, which it ignores
+    if (swrSound_musicFadeMode == 1) {
+        swrSound_musicGain = 1.0f;
+        if (swrSound_queuedMusicId >= 0)
+            swrSound_Play2D(swrSound_queuedMusicId, 7, 0.25f, volume, 1);
+        swrSound_SetMusicFade(3);
+    } else if (swrSound_musicFadeMode > 1 && swrSound_musicFadeMode <= 3) {
+        fade = swrSound_musicFadeRate * swrRace_deltaTimeSecs + swrSound_musicGain;
+        swrSound_musicGain = fade;
+        if (fade <= 0.0f)
+            swrSound_SetMusicFade(0);
+        else if (swrSound_queuedMusicId >= 0)
+            swrSound_Play2D(swrSound_queuedMusicId, 7, 0.25f, volume, 1);
     }
 }
 
@@ -1306,8 +2253,94 @@ void swrSound_ResetMusic(void)
     swrSound_delayedSfxId = -1;
 }
 
+// 0x00427d90
+void swrSound_PreloadSoundSet(int scenario, int track)
+{
+    swrSfxCue* cue;
+    int* id;
+
+    if (Main_sound_unk == 0 || swrSound_Initted == 0)
+        return;
+    swrSound_RewindChannels();
+    swrSound_UnloadAll();
+    swrSound_ResetChannels();
+    for (id = swrSound_globalPreloadIds; *id >= 0; id++)
+        swrSound_AcquireSource(swrSound_GetEntry(*id), 0, NULL);
+
+    if (track == 3) {
+        if (scenario == 1)
+            cue = swrSfxCuesAndoPrimeTrack3;
+        else if (scenario == 4)
+            cue = swrSfxCuesBaroondaTrack3;
+        else
+            cue = (swrSfxCue*)scenario; // faithful: the EXE falls back to the scenario argument itself
+    } else {
+        cue = swrSfxPreloadSets[scenario * 3 + track];
+    }
+    // a negative start progress terminates the cue list
+    for (; cue->startProgress >= 0.0f; cue++) {
+        if (cue->soundId >= 0)
+            swrSound_AcquireSource(swrSound_GetEntry(cue->soundId), 0, NULL);
+    }
+    if (swrMusicPlanetIntroTable[scenario] >= 0)
+        swrSound_AcquireSource(swrSound_GetEntry(swrMusicPlanetIntroTable[scenario]), 0, NULL);
+    swrSound_PreloadRacerSounds();
+}
+
+// 0x00427f10
+void swrSound_PreloadRacerSounds(void)
+{
+    swrRace* racer;
+    int count;
+    int variant;
+    int i;
+    int j;
+
+    count = swrEvent_GetEventCount('Test');
+    for (i = 0; i < count; i++) {
+        racer = (swrRace*)swrEvent_GetItem('Test', i);
+        if (racer == NULL)
+            continue;
+        variant = *racer->score_ptr->pilotId;
+        for (j = 0; j < (int)(sizeof(swrSound_racerPreloadSfxIds) / sizeof(swrSound_racerPreloadSfxIds[0])); j++)
+            swrSound_PreloadSfx(1, variant, swrSound_racerPreloadSfxIds[j]);
+        if (racer->flags0 & swrObjTest_FLAG0_LOCAL) {
+            for (j = 0; j < (int)(sizeof(swrSound_localRacerPreloadSfxIds) / sizeof(swrSound_localRacerPreloadSfxIds[0])); j++)
+                swrSound_PreloadSfx(1, variant, swrSound_localRacerPreloadSfxIds[j]);
+        }
+    }
+}
+
+// 0x00427fb0
+void swrSound_PreloadSfx(int category, int variant, int id)
+{
+    swrSoundDescriptor* desc;
+    int resolved;
+
+    if (0 < swrEvent_GetEventCount('Test')) {
+        if (swrObjJdge_NumLocalPlayers() == 0)
+            return;
+        if (swrRace_voices_enabled == 0)
+            return;
+    }
+    resolved = swrSound_ResolveSfxId(category, variant, id);
+    if (resolved == -1)
+        return;
+    desc = (swrSoundDescriptor*)swrSound_GetEntry(resolved);
+    // streamed sounds ignore the resident-bytes budget
+    if (desc->dataSize + swrSound_loadedBytes <= (uint32_t)swrSound_loadBudgetBytes || (desc->flags & swrSoundDescriptor_STREAMED) != 0)
+        swrSound_AcquireSource(desc, 1, NULL);
+}
+
 // 0x00427ad0
 unsigned int swrSound_SelectPlanetIntroMusic(unsigned int planet)
 {
-    HANG("TODO");
+    if (swrEvent_GetEventCount('Test') > 0 && swrObjJdge_NumLocalPlayers() == 0)
+        return 0;
+
+    swrSound_musicElapsed = 0.0f;
+    swrSound_musicStartDelay = 0.1f;
+    swrSound_currentMusicId = swrMusicPlanetIntroTable[planet % 12];
+    // the original leaves the division quotient in eax
+    return planet / 12;
 }

@@ -40,19 +40,16 @@
 #define swrSound_FillStreamBuffer_ADDR (0x004233a0)
 #define swrSound_UpdateStreaming_ADDR (0x004234c0)
 
-// True for the sound-id range used by looping sfx (best guess; 0x8e..0xa5 or 0x22).
-#define swrSound_IsLoopingSfxId_Maybe_ADDR (0x004269c0)
-// Set the byte flag read by swrSound_Update each tick (best guess).
-#define swrSound_SetUpdateFlag_Maybe_ADDR (0x004269f0)
+#define swrSound_UsesMusicVolume_ADDR (0x004269c0)
+#define swrSound_SetReverb_ADDR (0x004269f0)
 
 // High-level SFX playback. A (category, id) pair is resolved to a bank index,
-// then played 3D-positionally (distance-attenuated) via playASoundImpl.
+// then played 3D-positionally (distance-attenuated) via swrSound_RequestVoice.
 #define swrSound_PlaySpatialRange_ADDR (0x00426d10)
 #define swrSound_PlaySpatial_ADDR (0x00426d80)
 // Per-frame swrSound_Update gated on the sfx/music volume settings being non-zero.
 #define swrSound_UpdateIfEnabled_ADDR (0x004270d0)
-// Store the spatial reference point read by swrSound_PlaySpatial/playASoundImpl (best guess).
-#define swrSound_SetSpatialOrigin_Maybe_ADDR (0x004270f0)
+#define swrSound_SetSpatialDistances_ADDR (0x004270f0)
 #define swrSound_ResolveSfxId_ADDR (0x00427110)
 // Throttled one-shot SFX play: a (category, variant) cooldown plus a 3-entry recently-played
 // ring guard against retriggering the same sound too often (announcer lines, one-shots).
@@ -85,7 +82,7 @@
 // Reset the mixer: reset all channels and re-arm swrSound_Update.
 #define swrSound_Reset_ADDR (0x00449d60)
 // Conditionally store an int(double) value read elsewhere; gated on init (best guess).
-#define swrSound_SetListenerTime_Maybe_ADDR (0x00449d70)
+#define swrSound_SetMasterGain_ADDR (0x00449d70)
 // Zero the requested-voice volume of, and rewind, the channel playing soundId.
 #define swrSound_StopVoiceById_ADDR (0x00449da0)
 #define swrSound_ResetChannel_ADDR (0x00449e00)
@@ -94,7 +91,6 @@
 #define swrSound_ResetChannels_ADDR (0x00449ea0)
 #define swrSound_Update_ADDR (0x00449ef0)
 #define swrSound_GetSoundLengthSeconds_ADDR (0x0044a930)
-// Play two file-backed sources (a one-shot + a positioned loop); enable toggles on/off (best guess).
 #define swrSound_PlayLayeredStream_Maybe_ADDR (0x0044a970)
 
 #define swrSound_Init_ADDR (0x004848a0)
@@ -200,7 +196,7 @@ int swrSound_ResolveSfxId(int category, int variant, int id);
 
 // Throttled one-shot SFX: skip if voices are disabled, the (category, variant) is on
 // cooldown, the sound was recently played, or it is already active on a channel; otherwise
-// resolve, play (positional via PlaySpatialRange if position != NULL, else playASound), and
+// resolve, play (positional via PlaySpatialRange if position != NULL, else swrSound_Play2D), and
 // record the play. Guards announcer / one-shot lines against spamming.
 void swrSound_PlaySfxThrottled(int category, int variant, int id, rdVector3* position);
 // True if (category, variant) is still within its post-play cooldown window.
@@ -224,14 +220,16 @@ void swrSound_UpdateDelayedSfx(void);
 // Call swrSound_Update only when the sfx or music volume is non-zero.
 void swrSound_UpdateIfEnabled(void);
 
-// Best-guess helpers (low confidence): looping-sfx id predicate, per-tick update
-// flag setter, and the spatial reference-point setter used by the PlaySpatial path.
-int swrSound_IsLoopingSfxId_Maybe(int soundId);
-void swrSound_SetUpdateFlag_Maybe(unsigned char flag);
-void swrSound_SetSpatialOrigin_Maybe(float minDist, float maxDist);
+// True for sound ids played at the music volume (music tracks + loop cue 0x22).
+int swrSound_UsesMusicVolume(int soundId);
+// 0x7f inside reverb surfaces (surface behavior unk18 & 1, single local player), else 0.
+void swrSound_SetReverb(unsigned char flag);
+// Min/max falloff distances for spatial sfx.
+void swrSound_SetSpatialDistances(float minDist, float maxDist);
 
-// Play two file-backed sources together: a one-shot (introWav) and a positioned
-// loop (loopWav); enable != 0 starts/updates, == 0 stops (best guess, low confidence).
+// Sets the main gain, plays introWav to completion (busy-wait), then loopWav; enable == 0
+// releases both. Only caller previews the gain slider on the audio page (still unresolved:
+// generic intro+loop player vs gain preview).
 void swrSound_PlayLayeredStream_Maybe(int enable, float gain, char* introWav, char* loopWav);
 
 // Streamed music controller (channel 7). swrSound_SelectTrackMusic picks the per-track theme
@@ -247,11 +245,12 @@ unsigned int swrSound_SelectPlanetIntroMusic(unsigned int planet);
 // Zeroes the gain of every requested-voice slot; called by swrSound_ResetMusic.
 void swrSound_ResetRequestedVoices(void);
 
-// Per-frame engine/surface SFX: select and play loop sounds keyed by speed.
-void swrSound_UpdateEngineAudio(int param1, int param2, float* param3);
+// Per-frame track ambient SFX: plays the swrSfxCue whose lap-progress range contains lapProgress.
+// speed is pushed by swrRace_PlayEngineSounds but never read.
+void swrSound_UpdateEngineAudio(int planetId, int trackNumber, float lapProgress, float speed);
 
 // Play a sound 3D-positionally: attenuate gain by distance from the listener,
-// cull if out of range, then dispatch to playASoundImpl.
+// cull if out of range, then dispatch to swrSound_RequestVoice.
 void swrSound_PlaySpatial(int soundId, short param2, float param3, float gain, rdVector3* position, int param6, unsigned int flags);
 
 // As swrSound_PlaySpatial, but with explicit min/max audible distances.
@@ -264,13 +263,13 @@ void swrSound_PreloadSfx(int category, int variant, int id);
 void swrSound_PreloadRacerSounds(void);
 
 // Preload the sound set for a scenario/context.
-void swrSound_PreloadSoundSet(int scenario, int param2);
+void swrSound_PreloadSoundSet(int scenario, int track);
 
 // Reset the mixer: reset all channels and re-arm swrSound_Update.
 void swrSound_Reset(void);
 
 // Conditionally store an int(double) value gated on init (best guess, low confidence).
-void swrSound_SetListenerTime_Maybe(double value);
+void swrSound_SetMasterGain(float gain);
 
 // Stop the channel playing soundId: zero its requested-voice volume and rewind it.
 void swrSound_StopVoiceById(int soundId);
@@ -293,7 +292,7 @@ void swrSound_Shutdown(void);
 void swrSound_SetOutputGain(float gain);
 IA3dSource* swrSound_NewSource(int mono_stereo, int samplesPerSec, uint32_t param3, int nSizeWaveData, char param5);
 unsigned int swrSound_DuplicateSource(IA3dSource* source);
-bool swrSound_Play(IA3dSource* source, int loop);
+int swrSound_Play(IA3dSource* source, int loop);
 void swrSound_SetPanValues(IA3dSource* source, float f);
 void swrSound_SetMainGain(float gain);
 void swrSound_SetGain(IA3dSource* source, float gain);
@@ -311,7 +310,7 @@ int swrSound_Rewind(IA3dSource* source);
 void swrSound_ReleaseSource(IA3dSource* source);
 int swrSound_GetWavePosition(IA3dSource* source, DWORD* out_pos);
 void* swrSound_WriteLocked(IA3dSource* source, int nbBytes, int* firstBlockLen);
-bool swrSound_UnlockSource(IA3dSource* source, LPVOID unk, DWORD unk2);
+int swrSound_UnlockSource(IA3dSource* source, LPVOID unk, DWORD unk2);
 int swrSound_ParseWave(stdFile_t file, int* out_param2, int* out_param3, unsigned int* out_param4, char* out_dataOffset);
 unsigned int swrSound_GetHardwareFlags(void);
 

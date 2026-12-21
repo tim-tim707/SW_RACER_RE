@@ -12,7 +12,7 @@
 #define swrSprite_DisplayCursor_ADDR (0x00408220)
 
 #define swrSprite_GetTextureFromTGA_ADDR (0x004114d0)
-#define swrUI_GetMenuRoot_Maybe_ADDR (0x00411720)
+#define swrUI_IsTextEntryActive_ADDR (0x00411720)
 
 #define swrSprite_LoadAllSprites_ADDR (0x00412650)
 
@@ -53,7 +53,7 @@
 #define swrSprite_DrawSprites_ADDR (0x004283B0)
 #define swrSprite_SetVisible_ADDR (0x004285d0)
 #define swrSprite_SetPos_ADDR (0x00428660)
-
+#define swrSprite_SetSecondPos_Maybe_ADDR (0x004286c0)
 #define swrSprite_SetDim_ADDR (0x004286f0)
 #define swrSprite_SetRotation_ADDR (0x00428720)
 #define swrSprite_SetColor_ADDR (0x00428740)
@@ -78,18 +78,19 @@
 
 #define swrModel_DoConvertTextureDataToRdMaterial_ADDR (0x00446C20)
 #define swrSprite_LoadTexture_ADDR (0x00446ca0)
-#define swrSprite_LoadTexture__ADDR (0x00446fb0)
+#define swrSprite_LoadTextureById_ADDR (0x00446fb0)
 
 #define swrSprite_SetViewport_ADDR (0x0044EF70)
 #define rdProcEntry_Add2DQuad5_ADDR (0x0044EFA0)
 #define swrSprite_Draw_ADDR (0x0044F160)
 #define swrSprite_ResetCurrentMaterial_ADDR (0x0044F5F0)
 #define swrSprite_InitDrawing_ADDR (0x0044F600)
+#define swrSprite_SetDrawStateWord2_Maybe_ADDR (0x00428820)
 #define swrSprite_SetDrawStateWord_Maybe_ADDR (0x0044f630)
 #define swrSprite_GetUIScale_ADDR (0x0044F640)
 
-#define AddDotToMiniMap_ADDR (0x0044FEF0)
-#define RenderMiniMapDotsAndCrosses_ADDR (0x0044FF30)
+#define swrSprite_AddDotToMiniMap_ADDR (0x0044FEF0)
+#define swrSprite_RenderMiniMapDotsAndCrosses_ADDR (0x0044FF30)
 
 #define swrSprite_Draw1_ADDR (0x0044F670)
 
@@ -98,7 +99,7 @@
 
 void swrSprite_SetCursorVisibility2(int visibility);
 
-bool swrSprite_IsCursorVisible(void);
+int swrSprite_IsCursorVisible(void);
 
 void swrSprite_SetCursorVisibility(int visible);
 
@@ -106,8 +107,8 @@ void swrSprite_DisplayCursor(void);
 
 swrSpriteTexture* swrSprite_GetTextureFromTGA(char* filename_tga, int id);
 
-// Returns the global UI tree root pointer (best guess).
-swrUI_unk* swrUI_GetMenuRoot_Maybe(void);
+// Returns swrUI_textEntryActive (gates Space as accept while typing).
+int swrUI_IsTextEntryActive(void);
 
 void swrSprite_LoadAllSprites(void);
 
@@ -148,6 +149,7 @@ void swrSprite_ResetAllSprites(void);
 void swrSprite_DrawSprites(int);
 void swrSprite_SetVisible(short id, int visible);
 void swrSprite_SetPos(short id, short x, short y);
+void swrSprite_SetSecondPos_Maybe(short id, short u, short v);
 
 void swrSprite_SetDim(short id, float width, float height);
 void swrSprite_SetRotation(short id, float);
@@ -162,7 +164,7 @@ short swrSprite_getCurrentTextPos(int16_t*, int16_t*);
 uint8_t swrSprite_setCurrentSpriteColor(uint8_t, uint8_t, uint8_t, uint8_t);
 void rdProcEntry_Add2DQuad2(short, short, short, short, short, short, short, short);
 
-void rdProcEntry_Add2DPolygon(short, short, float, float, float, float, int, int, int);
+void rdProcEntry_Add2DPolygon(short x0, short y0, short x1, short y1, float tex_width, float tex_height, BOOL textured, BOOL add_z_offset, swrSpriteTexture* texture);
 void rdProcEntry_Add2DQuad3(short x0, short y0, short x1, short y1, float tex_width, float tex_height, BOOL textured, BOOL add_z_offset);
 void rdProcEntry_Add2DQuad4(short, short, short, short, short, short, short, short);
 void rdProcEntry_Add2DQuad(short x0, short y0, short x1, short y1, float tex_u0, float tex_v0, float tex_u1, float tex_v1);
@@ -173,9 +175,9 @@ void swrModel_ConvertTextureDataToRdMaterial(int texture_type_a, int texture_typ
 void swrModel_DoConvertTextureDataToRdMaterial(swrMaterial** texture_data_ptr, uint8_t** palette_data_ptr);
 
 swrSpriteTexture* swrSprite_LoadTexture(int index);
-swrSpriteTexture* swrSprite_LoadTexture_(swrSprite_NAME index);
+swrSpriteTexture* swrSprite_LoadTextureById(swrSprite_NAME index);
 
-void swrSprite_SetViewport(int, int, int, int);
+void swrSprite_SetViewport(int minX, int maxX, int minY, int maxY);
 void rdProcEntry_Add2DQuad5(int, int, int, int, int, int, int, int, int, float, float);
 void swrSprite_Draw(int* arg0, swrSpriteTexture*, RdMaterial**, float, float, float, float, int, int, int, int, int, int, int, short, float, float, int);
 void swrSprite_ResetCurrentMaterial();
@@ -183,13 +185,15 @@ void swrSprite_InitDrawing();
 
 // Stores a 16-bit sprite draw-state global (best guess).
 void swrSprite_SetDrawStateWord_Maybe(unsigned int value);
+// Thunk to swrSprite_SetDrawStateWord_Maybe.
+void swrSprite_SetDrawStateWord2_Maybe(unsigned int value);
 
 // Computes the 2D UI scale factors from the current framebuffer size.
 // out_xscale = screenWidth / 640, out_yscale = screenHeight / 480 (independent).
 void swrSprite_GetUIScale(float* out_xscale, float* out_yscale);
 
-int AddDotToMiniMap(char, short, short);
-void RenderMiniMapDotsAndCrosses();
+int swrSprite_AddDotToMiniMap(char type, short x, short y);
+void swrSprite_RenderMiniMapDotsAndCrosses();
 
 // Dirty-rectangle list: each drawn 2D overlay element registers its bounding box (expanded 1px,
 // clamped, scaled from the 320x240 virtual UI space to screen pixels) into a 31-entry table; the
@@ -198,6 +202,6 @@ void RenderMiniMapDotsAndCrosses();
 void swrSprite_AddDirtyRect(short x1, short y1, short x2, short y2);
 void swrSprite_ResetDirtyRects(void);
 
-void swrSprite_Draw1(swrSpriteTexture*, short, int, float, float, float angle, short, short, int, float, unsigned __int8, float, unsigned __int8);
+void swrSprite_Draw1(swrSpriteTexture* tex, short x, short y, float scaleX, float scaleY, float angle, short x2, short y2, unsigned int flags, uint8_t r, uint8_t g, uint8_t b, uint8_t a);
 
 #endif // SWRSPRITE_H

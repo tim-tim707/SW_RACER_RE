@@ -220,16 +220,16 @@ extern "C"
     typedef struct StdDisplayDevice
     {
         char aDeviceName[128];
-        char aDriverName[128];
-        int bHAL;
-        int bGuidNotSet;
-        int bWindowRenderNotSupported;
-        int totalVideoMemory;
-        int freeVideoMemory;
-        DDCAPS_DX6 ddcaps; // Modified DX6
-        GUID guid;
-        uint32_t unk;
-    } StdDisplayDevice;
+        char aDriverName[128]; // 0x80
+        int bHasGuid; // 0x100
+        int b3DAccel; // 0x104 DDCAPS_3D
+        int bGuidNotSet; // 0x108
+        int bWindowRenderNotSupported; // 0x10c no DDCAPS2_CANRENDERWINDOWED
+        int totalVideoMemory; // 0x110
+        int freeVideoMemory; // 0x114
+        DDCAPS_DX6 ddcaps; // 0x118 Modified DX6
+        GUID guid; // 0x294
+    } StdDisplayDevice; // sizeof(0x2a4) (DirectDraw_EnumerateA_Callback)
 
     typedef struct rdCanvas
     {
@@ -269,7 +269,7 @@ extern "C"
         void (*fnProjectLst)(rdVector3*, rdVector3*, unsigned int); // 0x50
         float ambientLight;
         float depthRangeScale; // 0x58. 1 / (fov_y/zFar - fov_y/zNear); depth-range normalization scale
-        rdVector4 unk2;
+        rdVector4 ambientColor; // 0x5c. rdCamera_SetAmbientLight; rgb seeds rdLight_CalcVertexIntensities
         int numLights; // 0x6c
         rdLight* lights[128]; // Jkdf 64, Indy 128. really 128 ?
         rdVector3 lightPositions[128];
@@ -361,8 +361,8 @@ extern "C"
     {
         short x; // Position x
         short y; // Position y
-        short unk0x4; // 0x4, written in sub_4286C0
-        short unk0x6; // 0x6, written in sub_4286C0
+        short unk0x4; // 0x4, written by swrSprite_SetSecondPos_Maybe
+        short unk0x6; // 0x6, written by swrSprite_SetSecondPos_Maybe
         float width; // 0x8 Size X / scale X
         float height; // 0xC Size Y / scale Y
         float rotation_angle; // written in sub_428720
@@ -469,14 +469,14 @@ extern "C"
         swrObjTest_FLAG1 flags1;
         char unk1_1[2];
         PodHandlingData podStats;
-        char unk4[4];
+        float collisionWidth; // 0xa8. base radius of the wall-collision sphere (swrRace_DetectWallScrape)
         swrSplineCursor splineCursor; // 0xac. the pod's track-spline cursor (advanced by swrRace_UpdateRaceProgress; progress source for lapComp)
         float splineSampleSpacing; // 0xdc. = swrSpline_GetSampleSpacing() each frame; that returns the .rdata const @0x4adf40 which is 0.0 in retail (vestigial)
         float lapComp;
         float lapCompPrev;
         float lapCompMax;
-        struct swrModel_Node* splineTrackMesh; // 0xec. baked track mesh under the spline cursor (swrRace_GetTrackMeshAtCursor); raycast target when FULL_RAYCAST is clear; copied to terrainModel on the cached-ground path
-        struct swrModel_Node* splineTrackMeshPrev; // 0xf0. previous frame's splineTrackMesh; a change (pod crossed into the next track chunk) zeroes unk1f24
+        struct swrModel_Mesh* splineTrackMesh; // 0xec. baked track mesh under the spline cursor (swrRace_GetTrackMeshAtCursor); raycast target when FULL_RAYCAST is clear; copied to terrainModel on the cached-ground path
+        struct swrModel_Mesh* splineTrackMeshPrev; // 0xf0. previous frame's splineTrackMesh; a change (pod crossed into the next track chunk) zeroes unk1f24
         int splineProjOut1; // 0xf4. out-slot of the 1st swrSpline_ProjectPointStub call in swrRace_UpdateRaceProgress; the stub always writes 0 (projection compiled out of retail), so 0xf4..0x100 are always zero
         int splineProjResult1; // 0xf8. its return value (always 0 in retail)
         int splineProjOut2; // 0xfc. out-slot of the 2nd call (always 0)
@@ -552,7 +552,7 @@ extern "C"
         float surfaceSpeedFactor; // 0x244
         float surfaceGripFactor; // 0x248
         float slide2; // 0x24c
-        int unk11_1; // 0x250. vertical Z offset applied per-frame to the engine/cockpit part transforms (swrRace_ApplyPartSinkOffset), binder endpoints and cMan camera targets; no non-zero writer exists in the retail binary (vestigial sink mechanism)
+        float unk11_1; // 0x250. vertical Z offset applied per-frame to the engine/cockpit part transforms (swrRace_ApplyPartSinkOffset), binder endpoints and cMan camera targets; no non-zero writer exists in the retail binary (vestigial sink mechanism)
         struct swrModel_Node* guideArrowNode; // 0x254. HUD spline guide arrow node (written by swrObjJdge_UpdatePlayerHUD while FLAG0_GUIDE_ARROW; drawn by swrObjcMan_UpdateSplineGuideMarker)
         rdVector3 guideArrowTarget; // 0x258. spline point 0.5 ahead that the guide arrow points at
         float wallHitCooldown; // 0x264. set 0.1 on a hard wall impact (ApplyWallCollision, clearing FLAG0_THROTTLE_SETTLED); counts down in F0; expiry re-sets the flag
@@ -608,7 +608,8 @@ extern "C"
         rdMatrix44 binderScaleL; // 0x510
         rdMatrix44 binderXfR; // 0x550
         rdMatrix44 binderScaleR; // 0x590
-        char unk5d0[3328]; // 0x5d0
+        char unk5d0[3264]; // 0x5d0
+        rdMatrix44 shadowXf0; // 0x1290. first of the four hover-pad shadow quads (partXf[0x3d..0x40], swrRace_UpdateHoverPads)
         rdMatrix44 shadowXf1;
         rdMatrix44 shadowXf2;
         rdMatrix44 shadowXf3;
@@ -620,28 +621,32 @@ extern "C"
         rdMatrix44 engineGlowXfL; // 0x14d0. left engine glow billboard (partNodes[0x46])
         char unk1510[192]; // 0x1510. partXf[71..73], never referenced
         rdMatrix44 farLodPodXf; // 0x15d0. transform of the single-node far-LOD pod (0.004-scaled pod transform; set on lodBodyNode in F3)
-        char unk1610[900]; // 0x1610. rdVector3 partOffset[75], index-aligned with partNodes: per-part positional offset / animation accumulators (exhaust size at [side].y, steering-part spin at +400)
+        rdVector3 partOffset[75]; // 0x1610. index-aligned with partNodes: per-part positional offset / animation accumulators (.y = smoothed value of swrRace_SmoothEngineExhaustSize; [33].y = steering-part spin angle)
         struct swrModel_Node* reflectionNode; // 0x1994. pod's planar ground-reflection node (drawn by swrRace_UpdateReflectionNode on ON_MIRR surfaces)
         int lodDistance;
         float wobblePhase[4]; // 0x199c. per-part wobble sine phases, random-seeded in Init, advanced by dt (AnimateEngineWobble)
         float wobbleAmplitude; // 0x19ac. engine-wobble amplitude: forced 1.0 on HIT_BOTTOM, decays to a 0.4 floor
         float unk19b0;
         float unk19b4; // 0x19b4. cockpit bob delta from thrust/speed (PoddAnimateEngines)
-        int unk19b8; // 0x19b8. float bits: smoothed engine tilt (TiltEngines)
+        float engineTiltSmoothed; // 0x19b8. smoothed nose-down engine tilt (TiltEngines)
         rdMatrix44 transformHistory[18]; // 0x19bc. ring buffer of recent pod transforms; engines lag 16 frames, cockpit 10 (PoddAnimateEngines)
         int historyWriteIdx; // 0x1e3c. (idx + 1) % 18 each frame
         int historyLagEngines; // 0x1e40. constant 16, rewritten each frame
         int historyLagCockpit; // 0x1e44. constant 10, rewritten each frame
         rdVector3 cockpitSpringPos; // 0x1e48. cockpit lag-spring position state
         rdVector3 cockpitSpringVel; // 0x1e54. cockpit lag-spring velocity state (stdMath_Decelerator)
-        int unk1e60; // 0x1e60. float bits: previous-frame cockpit gravity-projection scalar
-        int unk1e64_flag; // 0x1e64. float bits: pod footprint half-extent X from the shadow node AABB (default 2.0, Neva Kee 3.0); also the engine-proximity push radius
-        int unk1e68_flag; // 0x1e68. float bits: half-extent Y (default 2.0, Neva Kee 5.0)
+        float cockpitPitchPrev; // 0x1e60. previous frame's forward-axis . world_gravity, drives the cockpit pitch lag (PoddAnimateEngines)
+        float footprintX; // 0x1e64. pod footprint half-extent X from the shadow node AABB (default 2.0, Neva Kee 3.0); also the engine-proximity push radius
+        float footprintY; // 0x1e68. half-extent Y (default 2.0, Neva Kee 5.0)
         int orthoRenormCounter; // 0x1e6c. every 8 frames UpdateTurn2 re-normalizes the transform basis vectors
         struct swrScore* score_ptr;
         char unk1e74[64];
         int remoteId; // 0x1eb4. network id of the owning remote player (-1 = unassigned; set by the 'RmHi' event, REMO pods only)
-        char remoteState[64]; // 0x1eb8. remote-pod staging: controls @+0/+4/+8 ('RmCn'), steer target @+0x10 ('RmTh', consumed by CalcTargetTurnRate -> turnRateTarget), pos+rot 6 floats @+0x14 ('RmLc'/'RmHi')
+        int remoteControls[3]; // 0x1eb8. remote-pod controls from the 'RmCn' event (two payload words + subEvent[4])
+        int unk1ec4; // 0x1ec4
+        float remoteSteerTarget; // 0x1ec8. 'RmTh' steer target, consumed by CalcTargetTurnRate -> turnRateTarget
+        swrTranslationRotation remotePose; // 0x1ecc. 'RmLc' pose; seeded from spawn_pos_rot by 'RmHi'
+        char unk1ee4[20]; // 0x1ee4
         float unk1ef8; // 0x1ef8. never referenced (label was 4 bytes off pre-2026-07: unk1ebc)
         float unk1efc; // 0x1efc. init 0.25 (Init/ResetToSpline); no reader in the retail binary
         float unk1f00; // 0x1f00. init 80.0; no reader in the retail binary
@@ -654,6 +659,8 @@ extern "C"
         int unk1f20;
         int unk1f24; // 0x1f24. zeroed by UpdateRaceProgress when the cursor's track mesh changes; no other access (vestigial)
     } swrRace; // at 0x00e29c44 sizeof(0x1f28)
+    SWR_ASSERT_LAYOUT(offsetof(swrRace, collisionWidth) == 0xa8, "swrRace.collisionWidth moved");
+    SWR_ASSERT_LAYOUT(offsetof(swrRace, scrapeSparkXf) == 0x350 + 0x41 * 0x40, "scrapeSparkXf must be partXf[0x41]");
 
     typedef struct swrObjToss
     {
@@ -788,7 +795,7 @@ extern "C"
         uint8_t linkedToSave; // 0x21. 1 = swrRace_SaveCurrentProfile mirrors this profile into save slot `saveSlot`
         uint8_t saveSlot; // 0x22. save-image profile slot this profile syncs with (defaults to its own index)
         uint8_t unk23; // 0x23
-        uint8_t pilotId; // 0x24. selected pilot (stamped as record holder by swrRace_ResultsMenu; default 0 = Anakin)
+        uint8_t pilotId; // 0x24. selected pilot (stamped as record holder by swrObjHang_ResultsMenu; default 0 = Anakin)
         uint8_t tracksUnlocked[3]; // 0x25. per-circuit track-unlocked bitmask (bit N = track N; default 1)
         uint8_t circuitsCompleted; // 0x28. bit c = circuit c finished; bit 3 = invitational circuit unlocked
         uint8_t unk29; // 0x29
@@ -796,7 +803,7 @@ extern "C"
         char unk32[2]; // 0x32
         uint32_t pilotsUnlocked; // 0x34. pilot unlock bitfield (default 0x22e01)
         int truguts; // 0x38. currency (default 400)
-        uint32_t unk3c; // 0x3c. cleared by swrRace_LoadGameData and the profile defaults
+        uint32_t planetIntrosSeen; // 0x3c. bit = planet whose intro cinematic played (swrObjHang_LoadScreen); cleared by swrRace_LoadGameData and the profile defaults
         char nbPitDroids; // 0x40. default 1
         char upgradeLevels[7]; // 0x41. traction/turning/accel/topspeed/airbrake/cooling/repair
         char upgradeHealths[7]; // 0x48. 0xff = full health
@@ -813,7 +820,7 @@ extern "C"
         uint8_t unk4; // 0x004. set to 1 by swrRace_InitDefaultGameData
         uint8_t sfxVolume; // 0x005. default 225 (= sound_sfx_volume)
         int16_t musicVolume; // 0x006. default 200 (= sound_music_volume)
-        uint32_t unlockFlags; // 0x008. default 3; |= 0x20 once every track is beaten 1st place (swrRace_ResultsMenu, swrRace_CheatUnlockAll)
+        uint32_t unlockFlags; // 0x008. default 3; |= 0x20 once every track is beaten 1st place (swrObjHang_ResultsMenu, swrRace_CheatUnlockAll)
         uint8_t beatTracksGlobal[4]; // 0x00c. = g_aBeatTracksGlobal, defaults {7,3,1,0}
         uint32_t pilotsUnlockedGlobal; // 0x010. union of every profile's pilot unlocks; 0 = image uninitialized (swrRace_IsGameDataUninitialized)
         swrSaveProfile profiles[4]; // 0x014. saved profile slots
@@ -847,7 +854,7 @@ extern "C"
         swrSplineCursor camSweepCursor; // 0x134. cinematic camera path walker. swrObjJdge_F2 (+0x32) evaluates it into camSweepTransform while camSweepState != NULL; seeded by swrObjJdge_SetupTrackEnvironment, and left with a NULL spline on a track that has no camera path
         rdMatrix44 camSweepTransform; // 0x164. swrSpline_EvaluateToMatrix output for the sweep; reset to identity at 'Load'/'RSet'
         void* cam_spline;
-        int unk1a8;
+        struct swrModel_Animation* camSweepAnim; // 0x1a8 start-node animation the sweep is timed against (swrObjJdge_SetupTrackEnvironment)
         int planetId;
         int unk1b0_modelId;
         int unk1b4_splineId;
@@ -859,9 +866,8 @@ extern "C"
         float countdownTimer_ms; // 0x1cc. pre-race countdown timer; loaded from race config and counted down in F0 state 1; sets flag bit 0x20 when positive
         float best_lap_time_ms; // 0x1d0. annodue: RecordLap1
         float recordLap3_ms; // 0x1d4. annodue: RecordLap3
-        int unk1d8;
-        int unk1dc;
-        int unk1e0;
+        float boostLightLevel[2]; // 0x1d8. per local player boost-ready light, ramps 0..1 at 4/s while CAN_CHARGE_BOOST (swrObjJdge_DrawBoostDialHud)
+        int viewportMode; // 0x1e0. swrObjJdge_VIEWPORT, consumed by swrObjJdge_UpdateViewportLayout
         float unk1e4;
     } swrObjJdge; // sizeof(0x1e8)
     // camSweepCursor/camSweepTransform replaced a single rdMatrix44 plus two float runs covering
@@ -914,10 +920,10 @@ extern "C"
     typedef struct swrObjElmo
     {
         swrObj obj;
-        int unk8;
+        swrObjElmo_KIND kind; // 0x08 set by swrModel_LoadPuppet
         int unkc_index;
         int unk10;
-        void* unk14;
+        int animCmd; // 0x14. last swrObjElmo_SetAnimState command, 0 = idle
         float unk18_ms;
         float unk1c_ms;
         rdVector3 unk20;
@@ -925,32 +931,40 @@ extern "C"
         struct swrModel_Node** unk30_nodes;
         void* unk34;
         rdVector3 unk38;
-        rdVector3 unk44_angles_degrees;
-        rdVector3 unk50;
-        rdVector3 unk5c;
-        float unk68;
-        float unk6c_angle_degrees;
-        float unk70;
-        int unk74;
-        float unk78;
+        rdVector3 position; // 0x44
+        rdVector3 moveTarget; // 0x50
+        rdVector3 moveStart; // 0x5c
+        float yaw; // 0x68. degrees
+        float yawTarget; // 0x6c. degrees
+        float turnStartYaw; // 0x70. degrees, yaw when the current turn began
+        float turnDelta; // 0x74. degrees left to turn when the turn began
+        float animSpeed; // 0x78. swrModel_SetAnimListSpeed factor
         float unk7c;
         float unk80;
         float unk84;
         int unk88;
         int unk8c;
         int unk90;
-        float unk94;
-        int unk98;
-        int unk9c;
-        int unka0;
+        float scale; // 0x94. model scale (swrRace_SetEngineNodeRotScale)
+        float turnDuration; // 0x98. seconds, |turnDelta| / 90 deg/s
+        float turnElapsed; // 0x9c. seconds
+        int reachedTarget; // 0xa0. set by swrObjElmo_CheckReachedTarget
         int unka4;
         float unka8_ms;
         float unkac_ms;
         int unkb0;
         int unkb4;
-        int unkb8;
+        int lastWaypoint; // 0xb8. swrObjElmo_waypoints index last arrived at, -1 = none
         float unkbc;
     } swrObjElmo; // sizeof(0xc0)
+
+    // Per-kind clip frame ranges read by swrObjElmo_GetAnimTiming, indexed by swrObjElmo.unk88.
+    // Each kind's clips sit back to back on one animation timeline.
+    typedef struct swrObjElmo_AnimFrames
+    {
+        short start; // 0x0
+        short end; // 0x2
+    } swrObjElmo_AnimFrames; // sizeof(0x4)
 
     // Generic particle entity ('Smok'): engine smoke, track fire, explosion bursts,
     // Sebulba's flame attack. Up to 5 billboards, aged by F0 and drawn by F3. Every
@@ -991,6 +1005,16 @@ extern "C"
         struct swrModel_Node* particleNodes[5]; // 0xf4. borrowed from fireballChildNodesPtr[id * 5]
     } swrObjSmok; // sizeof(0x108)
 
+    // Surface lighting copied from a swrModel_Behavior (swrObjcMan_LoadLightingFromBehavior)
+    typedef struct swrObjcMan_Light
+    {
+        unsigned int flags; // swrObjcMan_LIGHTFLAG
+        rdVector3 ambientColor; // swrModel_Behavior.ambient_color, 0..255
+        rdVector3 lightVector; // swrModel_Behavior.light_vector
+        rdVector3 lightColor; // swrModel_Behavior.light_color, 0..255
+        rdVector3 lightVector2; // swrModel_Behavior.light_vector2, always normalized
+    } swrObjcMan_Light; // sizeof(0x34)
+
     typedef struct swrObjcMan
     {
         swrObj obj;
@@ -1006,14 +1030,14 @@ extern "C"
         int camStateIndex;
         int mode_type;
         int mode_respawn;
-        rdMatrix34 unk84_mat;
-        rdMatrix44 unkb4_mat;
+        swrSplineCursor splineCamCursor; // 0x84 copy of the pod's spline cursor for the spline camera
+        rdMatrix44 unkb4_mat; // 0xb4 splineCamCursor's evaluated frame
         swrRace* unkf4_objTest;
         int unkf8;
         rdVector3 unkfc;
         rdMatrix44 focusTransform_mat;
-        float unk148;
-        float unk14c;
+        float chaseTrail; // 0x148 smoothed chase-camera distance behind the pod (UpdateChaseCamera)
+        float chaseHeight; // 0x14c smoothed chase-camera height
         int unk150;
         int unk154;
         int unk158;
@@ -1026,16 +1050,16 @@ extern "C"
         int unk1a8;
         int unk1ac;
         int unk1b0;
-        rdMatrix44 unk1b4_mat; // LapCompletionStruct
-        rdMatrix44 unk1e4_mat;
-        rdMatrix44 stagingTransform;
-        rdMatrix44 stagingTransformFocus;
-        int unk2a4;
-        int fog_flag;
-        unsigned int visual_flag;
-        float zoom;
-        float render_depth;
-        float unk2b8;
+        swrSplineCursor deathCamCursor; // 0x1b4 copy of the pod's spline cursor, stepped back by the death camera
+        rdMatrix44 unk1e4_mat; // 0x1e4 deathCamCursor's evaluated frame
+        rdMatrix44 stagingTransform; // 0x224
+        rdMatrix44 stagingTransformFocus; // 0x264
+        struct swrModel_Behavior* surfaceBehavior; // 0x2a4 mesh behavior of the surface under the camera
+        unsigned int fog_flag; // 0x2a8 swrObjcMan_VIEWFLAGS
+        unsigned int visual_flag; // 0x2ac viewport node flags 3/4 value (swrViewport_SetNodeFlags)
+        float fov; // 0x2b0 vertical FOV in degrees, restaged by each camera mode
+        float nearClip; // 0x2b4 restaged to 0.5 by swrObjcMan_UpdateCamera
+        float unk2b8; // 0x2b8 restaged to 100.0 by swrObjcMan_UpdateCamera; last swrViewport_SetCameraParameters arg
         unsigned int fog_r;
         unsigned int fog_g;
         unsigned int fog_b;
@@ -1044,44 +1068,31 @@ extern "C"
         unsigned int fog_b_target;
         float fogDist;
         float fogDistTarget;
-        float unk2dc;
-        float unk2e0;
-        unsigned int unk2e4_flag;
-        float unk2e8;
-        float unk2ec;
-        float unk2f0;
-        rdVector3 unk2f4;
-        rdVector3 unk300;
-        rdVector3 unk30c;
-        float unk310;
-        float unk314;
-        float unk318;
-        float unk31c;
-        float unk320;
-        float unk324;
-        float unk330;
-        float unk334;
-        float unk338;
-        float unk33c;
-        rdVector3 unk340;
-        float unk34c;
-        float unk350;
-        float unk354;
-        rdVector3 unk358;
-        float unk35c;
-        rdVector3 unk368;
-        rdVector3 unk374;
-        rdVector3 unk380;
+        float fogStartDist; // 0x2dc stepped toward fogStartDistTarget at 5 units/s (swrObjcMan_UpdateFogAndViewport)
+        float fogStartDistTarget; // 0x2e0 surface fog start; -1.0 once reached
+        unsigned int unk2e4_flag; // 0x2e4 swrObjcMan_LIGHTFLAG
+        rdVector3 ambientColor; // 0x2e8 applied lighting (swrObjcMan_UpdateLighting), faded toward light
+        rdVector3 lightVector; // 0x2f4
+        rdVector3 lightColor; // 0x300
+        rdVector3 fadeFromAmbient; // 0x30c snapshot the fade starts from (LIGHTFLAG_FADE_SNAPSHOT)
+        rdVector3 fadeFromVector; // 0x318
+        rdVector3 fadeFromColor; // 0x324
+        swrObjcMan_Light light; // 0x330 active lighting, loaded by swrObjcMan_LoadLightingFromBehavior
+        swrObjcMan_Light lightDefault; // 0x364 restored into light when the surface behavior sets no lighting
+        float unk398_ms;
         // Camera-shake ("earthquake") state, set by the 'Shak' sub-event (swrObjcMan_F4)
         // and animated each frame by swrObjcMan_F3: .x = current offset (a triangle wave F3
         // adds to the camera Z), .y = oscillation speed, .z = amplitude bound. .z is also the
         // active flag -- non-zero only while a quake trigger (swrObjTrig type 0x69/0x138) runs.
-        rdVector3 camShake; // 0x38c
-        float unk398_ms;
-        float unk39c;
-        float unk3a0;
-        float unk3a4;
+        rdVector3 camShake; // 0x39c
     } swrObjcMan; // sizeof(0x3a8)
+    SWR_ASSERT_LAYOUT(offsetof(swrObjcMan, splineCamCursor) == 0x84, "swrObjcMan.splineCamCursor moved");
+    SWR_ASSERT_LAYOUT(offsetof(swrObjcMan, deathCamCursor) == 0x1b4, "swrObjcMan.deathCamCursor moved");
+    SWR_ASSERT_LAYOUT(offsetof(swrObjcMan, stagingTransform) == 0x224, "swrObjcMan.stagingTransform moved");
+    SWR_ASSERT_LAYOUT(offsetof(swrObjcMan, fov) == 0x2b0, "swrObjcMan.fov moved");
+    SWR_ASSERT_LAYOUT(offsetof(swrObjcMan, light) == 0x330, "swrObjcMan.light moved");
+    SWR_ASSERT_LAYOUT(offsetof(swrObjcMan, camShake) == 0x39c, "swrObjcMan.camShake moved");
+    SWR_ASSERT_LAYOUT(sizeof(swrObjcMan) == 0x3a8, "swrObjcMan size changed");
 
     typedef struct swrEventManager
     {
@@ -1191,8 +1202,7 @@ extern "C"
 
     typedef struct swrCamera_unk // viewport/camera state; unkCameraArray[32] @ 0x004b91c4, stride 0x7c
     {
-        unsigned char flags; // 0x0. bit 0x2 = active/render this frame
-        char unk01[3]; // 0x1
+        unsigned int flags; // 0x0. bit 0x2 = active/render this frame; every writer ORs/ANDs the full dword
         short behaviorType; // 0x4. 0 = inactive; 2/3/4 = extract transform + apply offset
         short sourceType; // 0x6. 0 = copy rdMatrix44, 1 = rdMatrix_SetTransform44, else FUN_00428c40
         void* matrixSource; // 0x8. source matrix / swrTranslationRotation
@@ -1203,7 +1213,7 @@ extern "C"
         rdVector3 posOffset; // 0x54. local offset rotated into matrix space
         rdVector3 rotationYPR; // 0x60. yaw/pitch/roll applied via rdMatrix_SetRotation44
         rdVector3 localOffset; // 0x6c. offset added to translation
-        float unk78; // 0x78
+        struct swrModel_Node* blendNode; // 0x78. node flagged (flag id 2) while this camera is a blend endpoint (swrCam_CamState_ApplyToViewport)
     } swrCamera_unk; // sizeof(0x7c). At 0x004b91c4
 
     typedef struct swr_unk1 // == RdModel3
@@ -1225,7 +1235,7 @@ extern "C"
 
     // One mixer voice (0x44 bytes). There are 8 voices; the live A3D-backed state
     // is mirrored at DAT_00e67e40 and the requested state at DAT_00e68060 (source
-    // field = DAT_00e68080). playASoundImpl fills a free voice; swrSound_Update
+    // field = DAT_00e68080). swrSound_RequestVoice fills a free voice; swrSound_Update
     // reconciles requested -> live each frame. See swrSound_ResetChannel.
     typedef struct swrSound
     {
@@ -1266,6 +1276,14 @@ extern "C"
         IA3dSource* source; // 0x48
     } swrSoundDescriptor; // sizeof(0x4c)
 
+    // swrSound_defaultBankFiles entry: the built-in sound list swrSound_LoadDefaultBank
+    // registers when data/sounds.map is missing. NULL filename terminates.
+    typedef struct swrSoundDefaultBankEntry
+    {
+        char* filename; // 0x00
+        int unk4; // 0x04 1 on the later voice/music entries; no reader found
+    } swrSoundDefaultBankEntry; // sizeof(0x8)
+
     // One per-track ambient-SFX cue (0xc bytes). swrSfxPreloadSets[planet*3 + subtrack] points
     // to a list of these, terminated by an entry with startProgress < 0. swrSound_UpdateEngineAudio
     // plays soundId on channel 6 while the racer's lap progress is inside [startProgress,
@@ -1303,6 +1321,14 @@ extern "C"
         char a;              // 0x37
     } swrUI_unk2; // sizeof(0x38) in a [20]
 
+    typedef struct swrUI_ScreenTextValue // second text column drawn by swrUI_ScreenTextProc: overlays swrUI_unk from +0x4f4
+    {
+        int x_offset; // 0x00 offset from the label's left edge; -1 = just right of the element
+        char* text; // 0x04 freed on swrUI_MSG_DESTROY
+        unsigned int align_flags; // 0x08 swrUI_TEXT_ALIGN
+        int font; // 0x0c
+    } swrUI_ScreenTextValue;
+
     typedef struct swrUI_unk
     {
         struct swrUI_unk* prev2;
@@ -1323,7 +1349,9 @@ extern "C"
         int size_unk1;
         int size_unk2;
         char* unk01_10;
-        char unk01_11[12];
+        int transition_home_x; // 0x48 resting position saved by swrUI_StartPageTransition
+        int transition_home_y; // 0x4c
+        int transition_delay; // 0x50 vertical-drop stagger (0, 250, 500, ...)
         int rand_alpha_first; // 0x54 first sprite slot of the alpha-randomize range (swrUI_RandomizeSpriteAlpha)
         int rand_alpha_count; // 0x58 slot count of that range (0 = all 20)
         int sprite_count;
@@ -1349,27 +1377,44 @@ extern "C"
         char b5;
         char a5;
         char* str_allocated; // 0x4d4
-        char unk0_0_119[4];
+        unsigned int text_flags; // 0x4d8 swrUI_TEXT_ALIGN flags for str_allocated (swrUI_MSG_SET_TEXT param2)
         int font_index; // 0x4dc font-table index (set via swrUI_ReplaceIndex)
         swrSprite_BBox bbox;
-        unsigned int unk0_flag;
-        int unk4f4; // 0x4f4 (written by swrUI_SetValue2_Maybe)
+        unsigned int frame_style; // 0x4f0 swrUI_FRAME_STYLE bits (swrUI_BuildHighlightSprites)
+        int unk4f4; // 0x4f4 class payload (swrUI_SetValue2_Maybe); screen text: start of an inline swrUI_ScreenTextValue
         char* value_text; // 0x4f8 secondary value-text (swrUI_SetValueText / swrUI_GetValueText)
         int value; // 0x4fc element value (swrUI_SetValue)
         int unk500;
         int first_visible; // 0x504 list first-visible index
         swrUI_ITEM_FLAG item_flags; // 0x508 list-item state (swrUI_ITEM_SELECTED 0x80000)
-        char unk50c[40]; // 0x50c scroll layout: left/top/right/bottom @0x50c-0x518, sel text/idx @0x51c/0x520, row spacing @0x524
+        int content_left; // 0x50c list content rect (swrUI_DrawWrappedText wraps to its width)
+        int content_top; // 0x510
+        int content_right; // 0x514
+        int content_bottom; // 0x518
+        char* selected_text; // 0x51c list: copy of the selected item's text (swrUI_RefreshListSelection)
+        int selected_index; // 0x520 list: index of the selected item among the children
+        int row_spacing; // 0x524 list row spacing in pixels (5 from swrUI_NewList)
+        int sort_key; // 0x528 list-item order for swrUI_SortListItems; race-result rows: 0-based position, 666 = retired
+        int entry_style; // 0x52c text-entry style: the high 16 bits of the swrUI_NewTextEntry flags
+        int caret_pos; // 0x530 text-entry caret index (swrUI_HandleTextEntryKey)
         int max_length; // 0x534 text-entry max input length (swrUI_SetMaxLength)
         // 0x538 per-widget-class payload. Radio buttons (widget_class 10) use the first two
         // ints; number fields / sliders (widget_class 6) use the block from 0x544 on.
         int unk538;
         int has_option_value; // 0x53c set when option_value holds a real value (else swrUI_GetValue returns -1)
         int option_value; // 0x540 radio-group option value (swrUI_GetValue, matched by swrUI_GetByValue)
-        char unk544[24]; // 0x544 number-field/slider block: style flags @0x544 (bit 0x1000000 draws the
-                         // number), track length @0x548, percent @0x54c and @0x550, step @0x558
+        int slider_style; // 0x544 number-field style flags (bit 0x1000000 draws the number)
+        int slider_length; // 0x548 track length in pixels (swrUI_BuildSliderSprites)
+        int slider_percent; // 0x54c fill bar length, 0..100
+        int slider_spread; // 0x550 centered slider: bracket spread, 0..100
+        int slider_center_value; // 0x554 centered slider: marker position, -100..100
+        int slider_step; // 0x558
         int number_value; // 0x55c number-field / slider value (swrUI_GetNumberValue / swrUI_SetNumberValue)
-        char unk560[4192]; // 0x560 rest of the class payload; the swrUI_New slot array follows it
+        int result_lap; // 0x560 race-result row (swrUI_DrawRaceResultRow): current lap, 0-based
+        float result_current_time; // 0x564 race-result row: current lap time in seconds
+        float result_total_time; // 0x568 race-result row: total race time in seconds
+        int result_player_slot; // 0x56c race-result row: MP player slot (swrMultiplayer_PopulateRacerList)
+        char unk570[4176]; // 0x570 rest of the class payload; the swrUI_New slot array follows it
     } swrUI_unk; // sizeof(0x15c0 + unk size)
 
     // this could be some kind of viewport struct.
@@ -1412,6 +1457,18 @@ extern "C"
         int unk164;
         struct swrModel_Node* model_root_node;
     } swrViewport; // sizeof(0x16c)
+
+    // Per-viewport fog state saved by swrObjcMan_UpdateFogAndViewport in split screen and
+    // re-applied by swrPlayerHUD_RenderAllViewports before each viewport renders.
+    typedef struct swrViewportFog
+    {
+        short enabled;
+        short start;
+        short r;
+        short g;
+        short b;
+        short skyboxVisible;
+    } swrViewportFog; // sizeof(0xc)
 
     typedef union swrModel_HeaderEntry
     {
@@ -1491,6 +1548,7 @@ extern "C"
 
     typedef struct swrModel_NodeMeshGroup
     {
+        swrModel_Node node; // children.meshes holds the meshes
         float aabb[6];
         rdMatrix44* cached_model_matrix; // points into rdMatrix44_ringBuffer
         rdMatrix44* cached_mvp_matrix; // points into rdMatrix44_ringBuffer
@@ -1650,14 +1708,12 @@ extern "C"
         uint8_t fog_color[3];
         uint16_t fog_start;
         uint16_t fog_end;
-        uint16_t light_flags;
+        uint16_t light_flags; // swrModel_Behavior_LIGHTFLAG
         uint8_t ambient_color[3];
         uint8_t light_color[3];
         uint16_t unk10;
         float light_vector[3];
-        swrModel_Node* unk14_node;
-        uint32_t unk15;
-        uint32_t unk16;
+        float light_vector2[3]; // 0x20 normalized into swrObjcMan_Light.lightVector2
         swrVehicleReaction vehicle_reaction;
         uint16_t unk18;
         uint16_t unk19;
@@ -1674,12 +1730,7 @@ extern "C"
         float size_z;
         swrModel_Node* affected_node;
         uint16_t type; // what the trigger does; values are swrModel_TriggerType
-        uint16_t flags; // 0x1: enabled
-                        // 0x2: player must have > 150 speed
-                        // 0x4: skip trigger on lap 1
-                        // 0x8: skip trigger on lap 2
-                        // 0x10: skip trigger on lap 3
-                        // 0x20: not triggered by AI
+        uint16_t flags; // swrModel_TRIGGERFLAG
         struct swrModel_TriggerDescription* next;
     } swrModel_TriggerDescription;
 
@@ -1747,11 +1798,13 @@ extern "C"
             rdVector3* key_frame_translations; // type 0x9
             float* key_frame_uv_x_offsets; // type 0xB
             float* key_frame_uv_y_offsets; // type 0xC
+            struct swrModel_MaterialTexture** key_frame_textures; // type 0x2 (texture flipbook)
         };
         union
         {
             swrModel_NodeTransformed* node_ptr; // if type == 0x8 or type == 0x9 or type == 0xA
             swrModel_MeshMaterial* material_ptr; // if type == 0xB or type == 0xC
+            swrModel_MeshMaterial** flipbook_materials; // type 0x2: NULL-terminated list retextured each frame
         };
         uint32_t unk11;
     } swrModel_Animation;
@@ -1807,7 +1860,8 @@ extern "C"
         char unk40[4];
         ColorInfo colorInfo;
         int unk_mat_flag;
-        char unk80[8];
+        int width;
+        int height;
         unsigned int nbTextures;
         int unk8c;
         void* textures_alloc;
@@ -1840,9 +1894,9 @@ extern "C"
         char aName[64];
         int num;
         ColorInfo colorInfo;
+        StdColorFormatType formatType;
         int width;
         int height;
-        char unk[4];
         int curCelNum;
         int numCels;
         tSystemTexture* aTextures;
@@ -1878,6 +1932,24 @@ extern "C"
         uint32_t field_10;
         uint32_t field_14;
     } rdTexinfoHeader;
+
+    typedef struct rdTexinfoExtHeader // follows rdTexinfoHeader when texture_type & 8
+    {
+        uint32_t unk_00;
+        uint32_t unk_04;
+        uint32_t unk_08;
+        uint32_t unk_0c;
+    } rdTexinfoExtHeader; // sizeof(0x10)
+
+    typedef struct rdTextureHeader // per texture in a .mat file
+    {
+        uint32_t width;
+        uint32_t height;
+        uint32_t alpha_en;
+        uint32_t unk_0c;
+        uint32_t unk_10;
+        uint32_t num_mipmaps;
+    } rdTextureHeader; // sizeof(0x18)
 
     typedef struct rdTexinfo // for rdFace
     {
@@ -1956,19 +2028,19 @@ extern "C"
     } rdProcEntry; // sizeof(0x6c) unsure
 
     // Indy3D for stdComm_SessionToSettings
-    // Real sizeof is 0x41 or 0x104 or 0x82 (FUN_00487450)?
     typedef struct StdCommSessionSettings
     {
         GUID guid;
         int maxPlayers;
         int numCurrentPlayers;
-        wchar_t aSessionName[64];
-        char aSomething[64];
+        wchar_t aPlayerName[32]; // 0x18. local player name (stdComm_CreatePlayer)
+        wchar_t aSessionName[32]; // session name before ':' (L"%s:%S" in stdComm_HostSession)
+        char aSomething[32]; // text after ':'
         wchar_t aPassword[32];
-        int user1;
-        int user2;
-        int user3;
-    } StdCommSessionSettings;
+        int user1; // DPSESSIONDESC2.dwUser1
+        int user2; // DPSESSIONDESC2.dwUser3
+        int user3; // DPSESSIONDESC2.dwUser4
+    } StdCommSessionSettings; // sizeof(0x104)
 
     // Indy stdDisplay_SetMode
     typedef struct tRasterInfo
@@ -2413,8 +2485,8 @@ extern "C"
     {
         RdThingType type;
         RdThingData data;
-        char unk8[4];
-        char unkc[4];
+        RdGeometryMode desiredGeoMode; // 0x8
+        RdLightMode desiredLightMode; // 0xc
         struct RdPuppet* pPuppet;
         int bSkipBuildingJoints;
         int rdFrameNum;
@@ -2423,7 +2495,7 @@ extern "C"
         int* paJointAmputationFlags;
         int matCelNum; // 0x28
         int geosetNum; // 0x2c
-        char unk30[4];
+        RdGeometryMode geoMode; // 0x30
         RdLightMode lightMode; // 0x34
         int frustumCullStatus;
         SithThing* pThing; // 0x3c
@@ -2877,12 +2949,13 @@ extern "C"
         int numTexVertices;
         int numFaces;
         float radius;
-        int someFaceFlags;
+        int16_t unk84; // incremented on every rdModel_AddMeshGroupToScene add, zeroed by rdModel_AddMeshGroupToScene2 on conversion
+        int16_t unk86; // same as unk84
         uint8_t colorFlags; // 0x88 vertex-color apply bits (0x1 rgb, 0x2 alpha, 0x4 per-vertex); rdModel_ConvertSwrModelMesh / rdModel3Mesh_ApplySwrModelColors
-        uint8_t unk89; // 0x89 light-set selector read by rdModel3_DrawMesh
+        uint8_t unk89; // 0x89 light-set selector read by rdModel3_DrawMesh; rdModel_AddMeshGroupToScene sets it to rdModel_LightingEnabled
         uint16_t unk8a;
-        void* unk8c; // read by rdModel3_DrawMesh, passed to rdModel3_DrawFace
-        void* unk90; // read by rdModel3_DrawMesh, passed to rdModel3_DrawFace
+        float uvOffsetU; // 0x8c 1 - material texture_offset[0] / texture width (rdModel_AddMeshGroupToScene)
+        float uvOffsetV; // 0x90 1 - material texture_offset[1] / texture height
     } rdModel3Mesh;
 
     // Indy
@@ -2907,6 +2980,8 @@ extern "C"
         rdVector3 pos;
         rdVector3 pyr;
         rdMatrix34 meshOrient;
+        int vertexBaseOffset; // 0xf0 swrModel_Mesh::vertex_base_offset of a bone-animated mesh part
+        rdMatrix34 boneMatrix; // 0xf4 swrModel_ComputeNodeRenderMatrix / swrModel_CopyNodeRenderMatrix
     } rdModel3HNode;
 
     // Indy
@@ -2935,8 +3010,10 @@ extern "C"
         float tipRadius;
         RdGeometryMode geoMode;
         RdLightMode lightMode;
-        RdFace face;
-        rdVector2* apUVs;
+        RdFace edgeFace; // 0x54
+        RdFace tipFace; // 0x9c
+        rdVector2* apEdgeUVs; // 0xe4
+        rdVector2* apTipUVs; // 0xe8
     } RdPolyline;
 
     // Indy
@@ -2999,14 +3076,15 @@ extern "C"
 
     typedef struct RdKeyframe
     {
-        char aName[64]; // jkdf 32, indy 64. 32 ?
+        char aName[64]; // 64 confirmed by the 0x4c type offset (jkdf 32)
         int idx;
         RdKeyframeFlag flags;
-        int type;
+        int unk48; // jkdf numJoints
+        int type; // 0x4c, masked against rdModel3HNode::type
         float fps;
         int numFrames;
-        int numJoints;
-        RdKeyframeNode* aNodes;
+        int numJoints; // 0x58
+        RdKeyframeNode* aNodes; // 0x5c
         int numMarkers;
         RdKeyframeMarker aMarkers[16]; // 8 in jkdf, ordered float[8] and markerType[8]
     } RdKeyframe;
@@ -3024,20 +3102,21 @@ extern "C"
         float noise;
         float playSpeed;
         float fadeSpeed;
-        int aNodes[64];
-        float curFrame;
+        int aNodes[64]; // 0x20, current entry index per keyframe node
+        char unk120[0x5cc0];
+        float curFrame; // 0x5de0
         float prevFrame;
         RdKeyframe* pKFTrack;
         RdPuppetTrackCallback pfCallback;
         unsigned int guid;
-    } RdPuppetTrack;
+    } RdPuppetTrack; // 0x5df4 bytes
 
     // Indy
     typedef struct RdPuppet
     {
         int unknown;
         RdThing* pThing;
-        RdPuppetTrack aTracks[8]; // Jkdf has 4. TODO: Check !
+        RdPuppetTrack aTracks[8]; // RDPUPPET_MAX_TRACKS, confirmed by rdPuppet_BuildJointMatrices
     } RdPuppet;
 
     typedef struct rdPrimit3
@@ -3066,16 +3145,32 @@ extern "C"
     } rdMeshinfo;
 
     // size doesn't check out
+    // Only callbackId..data goes on the wire (sithMessage_NetWrite sends dataSize + 4 bytes
+    // from callbackId); the fields before it are local bookkeeping.
     typedef struct tSithMessage
     {
         unsigned int msecTime;
-        unsigned int length;
+        unsigned int length; // 0x04. senders zero it
         unsigned short type;
-        char unka[26];
-        unsigned short callbackId;
-        short unk26;
-        BYTE data[2592];
-    } tSithMessage; // supposed sizeof(0xa48)
+        char unka[2];
+        DPID idTo; // 0x0c. set by sithMessage_SendMessage for guaranteed sends
+        char unk10[4];
+        int ackMask; // 0x14. bit N = player N has not acked this guaranteed send yet
+        char unk18[4];
+        DPID idFrom; // 0x1c. sender DPID on receive; sithMessage_SendMessage stores playerNumber
+        unsigned int dataSize; // 0x20. payload bytes in data
+        unsigned short callbackId; // 0x24. subtype -> swrCallback_multiplayer
+        unsigned short sequenceId; // 0x26. nonzero = guaranteed send, acked + deduplicated
+        BYTE data[2048]; // 0x28. sithMulti_HandleIncomingPacket receives at most 0x804 bytes from callbackId
+    } tSithMessage; // sizeof(0x828)
+
+    // Lobby ready handshake slot (swrMultiplayer_aReadyStatus), indexed by handshake id.
+    typedef struct swrMultiplayer_ReadyStatus
+    {
+        int state; // swrMultiplayer_READY
+        unsigned int readyMask; // bit N = player N ready
+        int sent; // the local ready bit has been sent at least once
+    } swrMultiplayer_ReadyStatus; // sizeof(0xc)
 
     typedef unsigned int (*tSithCallback)(tSithMessage* message);
 
@@ -3090,9 +3185,33 @@ extern "C"
         wchar_t unk44[32]; // 0x44. second wide string, terminated alongside awName by ClearPlayerSlot
         SithPlayerFlag flags; // 0x84
         DPID playerNetId; // 0x88
-        char unk8c[32];
-        unsigned int msecLastCommTime; // 0xac. zeroed when the slot is registered
+        int unk8c; // 0x8c. copied from the join record (swrMultiplayer_JoinRecord.unk8c) and the player list
+        char unk90[28];
+        unsigned int pingMs; // 0xac. smoothed ping round trip (swrMultiplayer_ApplyPingReply); zeroed when the slot is registered
     } SithPlayer; // sizeof(0xb0)
+
+    // One swrMultiplayer_aSeenMessages entry: a guaranteed message already applied (sithMulti_IsDuplicateMessage).
+    typedef struct swrMultiplayer_SeenMessage
+    {
+        DPID idFrom;
+        unsigned int sequenceId;
+    } swrMultiplayer_SeenMessage;
+
+    // Payload of swrMultiplayer_MSG_PLAYER_JOIN (swrMultiplayer_SendPlayerJoin / ApplyPlayerJoin).
+    typedef struct swrMultiplayer_JoinRecord
+    {
+        wchar_t name[16]; // -> SithPlayer.awName
+        wchar_t unk44[32]; // 0x20. -> SithPlayer.unk44
+        int unk8c; // 0x60. -> SithPlayer.unk8c
+    } swrMultiplayer_JoinRecord; // sizeof(0x64)
+
+    // Payload of swrMultiplayer_MSG_PLAYER_NAME (swrMultiplayer_SendPlayerName / ApplyPlayerName).
+    typedef struct swrMultiplayer_NameRecord
+    {
+        int playerIndex;
+        DPID playerId; // 0x4. not read by ApplyPlayerName
+        wchar_t name[16]; // 0x8
+    } swrMultiplayer_NameRecord; // sizeof(0x28)
 
     typedef struct StdConffileArg
     {
@@ -3105,6 +3224,14 @@ extern "C"
         int numArgs;
         StdConffileArg aArgs[512];
     } StdConffileEntry;
+
+    typedef struct swrControl_InRaceInputRecord
+    {
+        short axisX;
+        short axisY;
+        char actions[16]; // SWR_CONTROL_NUM_RECORD_ACTIONS
+        int unk14; // cleared only by swrRace_ResetInRaceInputBuffer
+    } swrControl_InRaceInputRecord; // sizeof(0x18)
 
     typedef struct StdControlAxis
     {
@@ -3128,7 +3255,7 @@ extern "C"
         GUID guid;
         void* lpConnection;
         int lpConnectionSize;
-    } StdCommConnection; // sizeof(0x41). or 0x8c ?
+    } StdCommConnection; // sizeof(0x118)
 
     typedef struct swrMaterialSlot
     {
@@ -3143,13 +3270,13 @@ extern "C"
         int RegDevMode;
         int RegUseFett;
         int currentDevice;
-        unsigned int _3DDeviceIndex;
-        int nb3DDevices;
-        int unk1c;
+        unsigned int videoModeIndex;
+        int device3DIndex;
+        int textureFilter; // display-settings dialog: 0 none, 1 bilinear, 2 trilinear
         RdGeometryMode geometryMode;
         RdLightMode lightMode;
         int backbufferFill;
-    } swrMainDisplaySettings; // sizeof(0x24)
+    } swrMainDisplaySettings; // sizeof(0x2c)
 
     typedef struct WindowsInputItem
     {
@@ -3159,25 +3286,35 @@ extern "C"
         uint8_t unused;
     } WindowsInputItem; // sizeof(0x8)
 
+    // WindowsInputItem as published by swrControl_SnapshotKeyboard
     typedef struct stdControlInputItem
     {
-        uint8_t virtualKeyCode;
-        uint8_t unused;
-        unsigned short keystrokeMessageFlags;
-    } stdControlInputItem;
+        WPARAM virtualKeyCode;
+        unsigned short keystrokeMessageFlags; // 0x4. lParam HIWORD | stdControlInputItem_FLAG_KEYDOWN
+        char unk6[2];
+    } stdControlInputItem; // sizeof(0x8)
 
     typedef struct keyMapping
     {
-        int id;
-        char name[4]; // virtual keycode ?
+        int id; // control code; -1 terminates a table
+        char* name;
     } keyMapping; // sizeof(0x8)
 
-    typedef struct keyMapping2
+    typedef struct keyMappingEx
     {
         int id;
-        char name[4];
+        char* name;
         int otherId;
-    } keyMapping2; // sizeof(0xc)
+    } keyMappingEx; // sizeof(0xc). renamed from keyMapping2: clashed with the keyMapping2 global
+
+    // One control binding (swrControl_SetDefaultMappings / stdConfFile_readAndApplyConf).
+    typedef struct swrControlBinding
+    {
+        unsigned char flags; // swrControlBinding_FLAG; SWR_CONTROL_BINDING_END terminates a table
+        char unk1[3];
+        int input; // 0x4. axis index, or button/key code
+        int action; // 0x8. index into the *AxisInput / *ButtonPressedInput arrays
+    } swrControlBinding; // sizeof(0xc)
 
     // TODO: joystick device sizeof(0x9d). see stdControlJoystickDevice[]
 
@@ -3186,14 +3323,15 @@ extern "C"
         int id;
         MODELID pod_modelID;
         MODELID pod_alt_modelID;
-        char unkc[8];
+        MODELID pod_lod_modelID; // 0xc low-detail pod for AI racers (swrObjJdge_SpawnRacers)
+        MODELID unk10_modelID; // 0x10 loaded by an unreachable SpawnRacers LOD class
         char* name;
         char* lastname;
         char unk1c[4];
         float float20;
         char unk24[4];
         SPRTID pilot_spriteId;
-        char unk2c[4];
+        swrSprite_NAME hudSpriteId; // 0x2c per-racer standings portrait (swrPlayerHUD_LoadRaceHUD)
         MODELID puppet_modelId;
     } swrRacerData; // sizeof(0x34)
 
@@ -3201,10 +3339,18 @@ extern "C"
     // animators and swrObjcMan_UpdateChaseCamera / UpdatePreRaceSweep.
     typedef struct swrRacerVisualData
     {
-        float unk0[19];
+        rdVector3 hoverPadOffsetA; // 0x00. pod-local hover-pad offset (4th pad of swrRace_UpdateHoverPads)
+        rdVector3 hoverPadOffsetB; // 0x0c. 2nd pad offset; the 3rd pad mirrors it in X
+        rdVector3 sweepCockpitOffset; // 0x18. added to hoverPadOffsetA for the pre-race sweep keyframes (swrObjcMan_UpdatePreRaceSweep)
+        rdVector3 cableCockpitAnchor; // 0x24. cockpit end of the engine->cockpit cable quads (swrRace_BuildStretchedQuad), X mirrored per side
+        rdVector3 cableEngineAnchor; // 0x30. engine end; X mirrored per side, Z mirrored for the second engine pair
+        rdVector3 sweepEngineOffset; // 0x3c. added to hoverPadOffsetB for the sweep's engine keyframe
+        float sweepEndX; // 0x48. X of the sweep's final (chase) keyframe
         float chaseCamTrail;  // 0x4c. chase-camera distance behind the pod (doubled in the far chase view)
         float chaseCamHeight; // 0x50. chase-camera height above the pod
-        float unk54[6];
+        rdVector3 exhaustOffset; // 0x54. engine-local exhaust plume anchor (X mirrored for the left engine; swrRace_PoddAnimateVariousThings)
+        float exhaustGlowScale; // 0x60. engine-glow billboard scale, x0.01
+        float unk64[2];
     } swrRacerVisualData; // sizeof(0x6c)
 
     // see swrText_CreateEntry. swrTextEntries[1|2]Pos should be swrTextEntryInfo
@@ -3223,9 +3369,14 @@ extern "C"
     // remaining bytes hold the UV / page metadata used by swrText_SetupGlyph.
     typedef struct swrTextGlyph
     {
-        short unk00; // 0x00
+        char page; // 0x00 glyph-page material index (swrText_BindFontPage)
+        char unk01; // 0x01 copied to swrText_glyphUnk01 by swrText_SetupGlyph; never consumed
         short advance; // 0x02 horizontal advance width, in pixels
-        char unk04[0xa]; // 0x04 UV / page metadata
+        short originY; // 0x04 subtracted from the draw y (rdProcEntry_Add2DQuad2)
+        short originX; // 0x06 subtracted from the draw x
+        short u; // 0x08 texel column on the page; -1 = no glyph for this code
+        short v; // 0x0a texel row on the page
+        short width; // 0x0c glyph width, in pixels
         short height; // 0x0e glyph height, in pixels
     } swrTextGlyph; // sizeof(0x10)
 
@@ -3234,9 +3385,11 @@ extern "C"
     // above 0x96 are remapped to the extended (accented) glyph table via the compose tables.
     typedef struct swrFont
     {
-        char unk00[4]; // 0x00
+        int unk00; // 0x00 nonzero: swrText_SetupGlyph ignores the glyphs' unk01 byte
         int pageCount; // 0x04 number of glyph-page materials
-        swrMaterial* pages[20]; // 0x08 glyph-page materials (pageCount used; converted in place by swrText_InitFonts)
+        swrMaterial* pages[17]; // 0x08 glyph-page materials (pageCount used; converted in place by swrText_InitFonts)
+        uint16_t lineHeight; // 0x4c y advance of a "~n" newline in swrText_DrawString
+        char unk4e[10]; // 0x4e
         char unk58[2]; // 0x58
         uint8_t firstChar; // 0x5a first character code present in the glyph table
         uint8_t lastChar; // 0x5b last character code present in the glyph table
@@ -3244,6 +3397,22 @@ extern "C"
         swrTextGlyph* extGlyphs; // 0x60 extended (accented) glyph table
         char unk64[4]; // 0x64
     } swrFont; // sizeof(0x68)
+
+    // Palette-cycling record walked by swrScene_UpdatePaletteScroll (retail instance at 0x4c1c90).
+    // Every `period` seconds each of the `count` entries advances its phase by one (mod
+    // `paletteSize`) and copies srcPalette[phase] into destPalette[destIndex].
+    typedef struct swrScene_PaletteScroll
+    {
+        int unk00; // 0x00
+        uint16_t* destPalette; // 0x04 NULL disables the copy (swrScene_ClearPaletteScrollTarget)
+        uint16_t* srcPalette; // 0x08
+        short paletteSize; // 0x0c phase modulus
+        float period; // 0x10 seconds per step
+        float timer; // 0x14 counts down by the frame delta, refilled by period
+        short count; // 0x18 entries in destIndex / phase
+        uint8_t* destIndex; // 0x1c destPalette slot per entry
+        uint8_t* phase; // 0x20 srcPalette index per entry
+    } swrScene_PaletteScroll; // sizeof(0x24)
 
     typedef struct TrackInfo
     {
@@ -3259,7 +3428,7 @@ extern "C"
 
     // Galaxy-map planet entry (0x5c bytes). The 8 entries at swrPlanetTable are populated by
     // swrObjHang_Init (names via swrText_Translate; sun/moon ranges; rotation state randomized) and
-    // consumed by DrawHoloPlanet. The sun/moon sprite range indexes a separate per-sprite pool.
+    // consumed by swrObjHang_DrawHoloPlanet. The sun/moon sprite range indexes a separate per-sprite pool.
     typedef struct swrPlanetInfo
     {
         int sunMoonSpriteStart; // 0x00 first index into the sun/moon sprite pool for this planet
@@ -3271,6 +3440,17 @@ extern "C"
         float unk18; // 0x18
         char name[0x40]; // 0x1c display name (swrText_Translate'd, e.g. "Tatooine")
     } swrPlanetInfo; // sizeof(0x5c)
+
+    // One galaxy-map sun/moon (swrObjHang_holoMoons); swrPlanetInfo.sunMoonSpriteStart..End index it.
+    // swrObjHang_DrawHoloPlanet places it at the planet + orbit.x * sin(angle) along the camera right axis,
+    // orbit.y * cos(angle) along camera up and orbit.z * cos(angle) along camera forward.
+    typedef struct swrHoloMoon
+    {
+        rdVector3 orbit; // 0x00
+        float angle; // 0x0c degrees; swrObjHang_DrawHoloPlanet advances it twice per frame
+        float speed; // 0x10
+        float scale; // 0x14 model scale; also the draw-order key in swrObjHang_OrderHoloRacerIcons
+    } swrHoloMoon; // sizeof(0x18)
 
     typedef struct SmushImageInfo
     {
@@ -3310,18 +3490,68 @@ extern "C"
         swrSplineControlPoint* control_points;
     } swrSpline;
 
-    struct swrUpgradeInfo
+    // Per force-feedback effect tuning (swrControl_forceEffectSettings, indexed by swrForceEffect).
+    // An effect plays only while all three are >= 0; swrConfig_AssignForceValues zeroes the table
+    // and writes each gain from the Force options (-1 = off).
+    typedef struct swrForceEffectSetting
+    {
+        float magnitudeScale; // 0x0. swrControl_ConfigureForceEffect scale, 0 = default
+        float gain; // 0x4. times swrControl_forceStrength in swrControl_PlayForceEffect
+        float unk8; // 0x8
+    } swrForceEffectSetting; // sizeof(0xc)
+
+    // Immersion IFORCE2.DLL project handle and the imports cifr calls through the EXE's import table.
+    typedef void* HIFORCEPROJECT;
+    typedef HIFORCEPROJECT(__stdcall* cifr_IFLoadProjectFileFn)(LPCSTR projectFile, LPDIRECTINPUTDEVICE2A device);
+    typedef IDirectInputEffect**(__stdcall* cifr_IFCreateEffectsFn)(HIFORCEPROJECT project, LPCSTR objectName, int* numEffects);
+    typedef BOOL(__stdcall* cifr_IFReleaseEffectsFn)(HIFORCEPROJECT project, IDirectInputEffect** effects);
+    typedef BOOL(__stdcall* cifr_IFReleaseProjectFn)(HIFORCEPROJECT project);
+
+    // One downloaded force-feedback effect (cifr_ResetEffectParams / cifr_CreateEffect).
+    // params' axis/direction/envelope pointers aim into this slot.
+    typedef struct cifr_Effect
+    {
+        int numInterfaces; // 0x0
+        IDirectInputEffect** interfaces; // 0x4. NULL until created
+        DIEFFECT_DX5 params; // 0x8. dwSize 0x34
+        LONG directions[0x20]; // 0x3c
+        DWORD axes[0x20]; // 0xbc
+        DIENVELOPE envelope; // 0x13c
+        int* typeSpecificBuffer; // 0x150. owned copy of the type-specific params (cifr_SetTypeSpecificParams)
+        int effectId; // 0x154. swrForceEffect currently created in this slot, -1 = none
+        char name[0x18]; // 0x158. .fcr effect name of effectId
+        unsigned int lastEffectId; // 0x170. highest swrForceEffect this slot serves
+    } cifr_Effect; // sizeof(0x174)
+
+    typedef struct cifr_EffectSet
+    {
+        char unk0[0x40];
+        HIFORCEPROJECT project; // 0x40. loaded .fcr project (cifr_LoadProjectFile)
+        int unk44;
+        cifr_Effect slots[6]; // 0x48
+    } cifr_EffectSet; // sizeof(0x900)
+
+    // swrUI_timers slot (swrUI_AddTimer / swrUI_RemoveTimer / swrUI_UpdateTimers); free while target == NULL
+    typedef struct swrUITimer
+    {
+        unsigned int intervalMs; // 0x0
+        unsigned int remainingMs; // 0x4. counts down; reloaded from intervalMs when it fires
+        struct swrUI_unk* target; // 0x8. receives swrUI_MSG_TIMER
+        int id; // 0xc. message param; swrUI_RemoveTimer matches on it
+    } swrUITimer; // sizeof(0x10)
+
+    typedef struct swrUpgradeInfo
     {
         uint8_t id; // 0x0
         uint8_t level; // 0x1
-        uint8_t unk2; // 0x2
+        uint8_t shopTracksRequired; // 0x2. Watto lists the part once (unlocked tracks - 3) >= this (swrObjHang_LoadShopPartModels)
         uint8_t type; // 0x3
-        uint32_t unk4; // 0x4
+        uint32_t price; // 0x4. base price at full health (scaled by health / 255 in swrRace_ComputeUpgradePrices)
         MODELID model; // 0x8
         const char* name; // 0xc
-    };
+    } swrUpgradeInfo; // sizeof(0x10)
 
-    struct swrUIUpgradeInfo
+    typedef struct swrUIUpgradeInfo
     {
         uint8_t index; // 0x0
         uint8_t health; // 0x1
@@ -3330,10 +3560,29 @@ extern "C"
         rdVector3 vector1; // 0x4
         rdVector3 vector2; // 0x10
         rdVector3 vector3; // 0x1c
-        uint8_t unk[16]; // 0x28
-    };
+        float yawDegrees; // 0x28. icon facing (swrObjHang_LayoutVehicleSelectIcons)
+        float tiltDegrees; // 0x2c. swing tilt while the shop ring scrolls
+        uint8_t unk[8]; // 0x30
+    } swrUIUpgradeInfo; // sizeof(0x38)
 
-    // One front-end camera framing, indexed by swrObjHang.cameraState out of maybeUICameraPlacements.
+    // One front-end camera framing, indexed by swrObjHang.cameraState out of swrObjHang_cameraPlacements.
+    // One junkyard stock slot (swrObjHang_junkyardStock, 16 slots, rolled by swrObjHang_GenerateJunkyardStock).
+    typedef struct swrJunkyardSlot
+    {
+        char partType; // 0x0. upgrade type shown in this slot, -1 = empty
+        char level; // 0x1
+        uint8_t health; // 0x2
+    } swrJunkyardSlot; // sizeof(0x3)
+
+    // swrRace_SelectIndex entry: one vehicle-select carousel slot (swrRace_BuildPartMenuList).
+    typedef struct swrRace_VehicleSelectEntry
+    {
+        int racerId; // 0x0 swrRacer_PodData index, -1 = empty slot
+        uint8_t unk4; // 0x4 0xff on every rebuild; no readers found
+        uint8_t unk5; // 0x5 0 on every rebuild; no readers found
+        char unk6[2]; // 0x6
+    } swrRace_VehicleSelectEntry; // sizeof(0x8)
+
     typedef struct swrUICameraPlacement
     {
         rdVector3 position1; // 0x0  eye

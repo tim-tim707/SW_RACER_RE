@@ -20,8 +20,9 @@ extern "C" {
 #include <Swr/swrModel.h>       // ClearSceneAnimations / Reset*Sprites addresses
 #include <Swr/swrWeather.h>     // swrWeather_ResetParticles address
 #include <Platform/stdControl.h>// stdControl_ReadControls_ADDR (boost-start Enter suppression)
-#include "stdControl_delta.h"     // stdControl_NeutralizeLostJoysticks
+#include "stdControl_delta.h"     // stdControl_NeutralizeLostJoysticks, ClampZeroReadInterval
 #include <globals.h>
+#include <engine_config.h>
 
 extern FILE* hook_log;
 }
@@ -43,6 +44,7 @@ extern "C" int g_cutscene_skip_edge;
 // Snapshot the freshly-loaded scene-animation state so a fast restart can restore it (defined in
 // the fast-restart section; called from InitTrack_delta after each real track load).
 static void capture_scene_animation_state();
+static void forget_trigger_state();
 
 // The race's intro-countdown duration, latched fresh by the 'Begn' handler before InitTrack and then
 // counted down during the run. A fast restart must restore it (not the drained value) so the
@@ -105,6 +107,7 @@ unsigned int swrObjJdge_InitTrack_delta(swrObjJdge *judge, swrScore *scores) {
                         swrAssetBuffer_RemainingSize());
     reset_lap_tracking(scores);
     capture_scene_animation_state();// record fresh animation state for a later fast restart
+    forget_trigger_state();// recorded nodes/descs point into the previous track's asset buffer
     g_countdown_ms = judge->countdownTimer_ms;// fresh countdown duration ('Begn' latched it above)
     g_countdown_valid = true;
     const int num_removed_nodes = fixup_invalid_node_ptrs(swrViewport_array[0].model_root_node);
@@ -164,6 +167,9 @@ static int g_skip_orbit_frames = 0;
 
 typedef void(__cdecl *stdControl_ReadControls_t)(void);
 void stdControl_ReadControls_boostfix_delta(void) {
+#if !ENABLE_GLFW_INPUT_HANDLING
+    stdControl_ClampZeroReadInterval();
+#endif
     hook_call_original((stdControl_ReadControls_t) stdControl_ReadControls_ADDR);
 #if !ENABLE_GLFW_INPUT_HANDLING
     stdControl_NeutralizeLostJoysticks();
@@ -337,6 +343,12 @@ void swrRace_TriggerHandler_delta(int player, int a, char b) {
     hook_call_original((swrRace_TriggerHandler_t) swrRace_TriggerHandler_ADDR, player, a, b);
 }
 
+static void forget_trigger_state() {
+    g_hidden_node_count = 0;
+    g_fired_desc_count = 0;
+    g_flag_node_count = 0;
+}
+
 static void restore_trigger_state() {
     // Re-show every node a trigger hid this run, re-arm every fired description (restore its flags),
     // then clear the lists -- after the restart nothing has fired.
@@ -352,9 +364,7 @@ static void restore_trigger_state() {
         g_flag_node[i].node->children.nodes = g_flag_node[i].standing_children;
         g_flag_node[i].node->flags_1 = g_flag_node[i].standing_flags_1;
     }
-    g_hidden_node_count = 0;
-    g_fired_desc_count = 0;
-    g_flag_node_count = 0;
+    forget_trigger_state();
 
     // Reset each live trigger entity to its freshly-allocated runtime state (flag + timers). Some
     // triggers gate their animation on swrObjTrig.unk10_ms -- e.g. a door that stays shut on the
@@ -405,11 +415,37 @@ struct PodSpawnArgs {
 };
 static PodSpawnArgs g_pod_spawn_args[20];
 
+// SpawnRacer uses the pod's entity id as its light bank, but only 12 banks exist. With >12 racers
+// a local pod's node gets light_index >= 12 and renders with out-of-bounds light data. Above 12,
+// local pods take the top banks; colliding AI get -1 (no bank, skipped by cMan and respawn flash).
+static int remap_pod_light_bank(const swrRace *player, int bank, int numRacers) {
+    if (numRacers <= SWR_LIGHT_BANK_COUNT || numRacers > SWR_MAX_RACERS || player == NULL ||
+        player->score_ptr == NULL || swrScoresPtr == NULL)
+        return bank;
+    const swrScore *score = player->score_ptr;
+    int numLocal = 0;
+    int localOrdinal = 0;
+    for (int i = 0; i < numRacers; i++) {
+        if (swrScoresPtr[i].identifier != SWR_SCORE_ID_LOCAL)
+            continue;
+        if (&swrScoresPtr[i] < score)
+            localOrdinal++;
+        numLocal++;
+    }
+    if (numLocal == 0 || numLocal > SWR_LIGHT_BANK_COUNT)
+        return bank;
+    const int firstLocalBank = SWR_LIGHT_BANK_COUNT - numLocal;
+    if (score->identifier == SWR_SCORE_ID_LOCAL)
+        return firstLocalBank + localOrdinal;
+    return (bank >= 0 && bank < firstLocalBank) ? bank : -1;
+}
+
 // Wraps swrRace_Init to record each pod's spawn arguments (keyed by its swrScoresPtr slot) so a
 // fast restart can replay them exactly. Hooked by address in renderer_hook.cpp.
 void swrRace_Init_capture(swrRace *player, float a2_spline, int a3_podModel, void *a4_trackModel,
                           int a5_light, float *a6_transform, int a7_grid, int a8_numPlayers,
                           int a9_numLocal, int a10_dup) {
+    a5_light = remap_pod_light_bank(player, a5_light, a8_numPlayers);
     hook_call_original((swrRace_Init_t) swrRace_Init_ADDR, player, a2_spline, a3_podModel,
                        a4_trackModel, a5_light, a6_transform, a7_grid, a8_numPlayers, a9_numLocal,
                        a10_dup);
@@ -485,9 +521,9 @@ static void fast_restart_inplace(swrObjJdge *jdge) {
     // Clear active weather particles so precipitation restarts clean (they regenerate per frame; no
     // asset reload). Called by address -- not reimplemented, so no linkable symbol.
     //
-    // NOTE: we deliberately do NOT call swrModel_ClearSceneAnimations, ResetLightStreakSprites,
-    // ResetSunAndLensFlareSprites or ResetPlayerSpriteValues here. In a fresh load each of those is
-    // paired with a re-setup (LoadTrackModels / the lens-flare + light-streak setup) that we skip;
+    // NOTE: we deliberately do NOT call swrModel_ClearSceneAnimations, swrSprite_ResetLightStreakSprites,
+    // swrSprite_ResetSunAndLensFlareSprites or swrSprite_ResetPlayerSpriteValues here. In a fresh load each of those is
+    // paired with a re-setup (swrObjJdge_LoadTrackModels / the lens-flare + light-streak setup) that we skip;
     // calling the reset alone leaves those subsystems un-configured (froze scene animations; broke
     // the sun/lens-flare sprites). Those sprites/animations regenerate per frame from the unchanged
     // scene, so leaving them as they were is correct for a same-track restart.
@@ -521,7 +557,7 @@ static void fast_restart_inplace(swrObjJdge *jdge) {
     for (int i = 0; i < 0x14; i++)
         swrSound_ClearSfxFlag(i, 0xff0000);
 
-    InitAISettingsForTrack(jdge);
+    swrObjJdge_InitAISettingsForTrack(jdge);
     rearm_fresh_countdown(jdge);
 
     // Re-establish camera<->pod association: reset the camera manager, then re-associate each local
@@ -545,9 +581,9 @@ static void fast_restart_inplace(swrObjJdge *jdge) {
 // already tearing down, and not paused. The judge is slept ('Slep' sets obj.flags bit 0x1000) in
 // the hangar/menus, where its pods are freed. The swrJdge_Cleared guard skips the teardown window
 // after any Clear. The pauseState guard keeps the restart from firing while the pause menu is open,
-// so Enter still confirms menu selections there. Multiplayer and demo playback are excluded.
+// so Enter still confirms menu selections there. Multiplayer and the end credits are excluded.
 static bool fast_restart_available() {
-    if (swrMultiplayer_IsMultiplayerEnabled() != 0 || swrRace_demoMode != 0)
+    if (swrMultiplayer_IsMultiplayerEnabled() != 0 || swrRace_creditsMode != 0)
         return false;
     if (pauseState != 0)
         return false;// paused: let Enter drive the pause menu instead
@@ -914,7 +950,7 @@ void swrObjJdge_F2_delta(swrObjJdge *jdge) {
             *(float *) (sc + SCORE_LAP2) = g_lastLap[r];
         } else if (!g_lapFinished[r] && numLaps > 0 && lap >= numLaps) {
             // On finish, overwrite the de-indexed lap slots so the records save in
-            // swrRace_ResultsMenu (min over Lap1..Lap_n) records the real best lap rather than the
+            // swrObjHang_ResultsMenu (min over Lap1..Lap_n) records the real best lap rather than the
             // de-indexed 0.0; the sentinel in Lap2 makes its min loop stop after Lap1.
             g_lapFinished[r] = true;
             if (g_bestLapNum[r] > 0) {
@@ -1126,7 +1162,7 @@ void swrObjJdge_ScrollCredits_delta(swrObjJdge *jdge, int restartScroll) {
 typedef void(__cdecl *swrViewport_SetActiveCameraFn)(short);
 
 // Cinematic letterbox state machine ("Game" settings panel). Called once per frame from the HUD text
-// draw (DrawTextEntries_delta, renderer_hook.cpp) with the real-time frame delta; returns the current
+// draw (swrText_DrawEntries1_delta, renderer_hook.cpp) with the real-time frame delta; returns the current
 // 0..1 bar extension (0 = fully retracted, 1 = fully in) which the caller draws as top/bottom bars
 // UNDER the HUD text. Behaviour:
 //   - Pre-race binder cinematic (judge low-nibble states 4 track-sweep / 5 pod-orbit): bars are
@@ -1205,7 +1241,7 @@ extern "C" float swrObjJdge_UpdateLetterbox(float dt) {
     return frac;
 }
 
-// KeyDownForPlayer1Or2's in-race bits the game's own skips test: THRUST (0x1) | Esc (0x200).
+// swrObjJdge_KeyDownForPlayer1Or2's in-race bits the game's own skips test: THRUST (0x1) | Esc (0x200).
 static const uint32_t PRERACE_SKIP_INPUT_BITS = 0x201;
 static const uint32_t VICTORY_LAP_END_INPUT_BIT = 0x1;// THRUST
 
@@ -1265,7 +1301,7 @@ void swrObjJdge_F0_delta(swrObjJdge *jdge) {
     prevState = state;
 
     // Pre-race intro skip = one stage per press. The game skips state 4 (track sweep) and state 5
-    // (pod orbit / binder ignition) whenever accept is down -- KeyDownForPlayer1Or2(0x201) OR
+    // (pod orbit / binder ignition) whenever accept is down -- swrObjJdge_KeyDownForPlayer1Or2(0x201) OR
     // swrControl_acceptPressedEdge -- and state 4's skip jumps straight PAST the orbit to the
     // countdown (swrObjJdge_StartPostRaceSequence). Two problems: a key held from the race-start
     // menu press keeps that accept "down" (the in-race bitset re-latches it as a fresh press on the
@@ -1273,10 +1309,10 @@ void swrObjJdge_F0_delta(swrObjJdge *jdge) {
     // loses the orbit. So neutralize the game's own accept-skip in both states and drive the advance
     // ourselves on a fresh skip edge only: state 4 ends the sweep (the game then advances to the
     // orbit), state 5 raises the accept edge (-> countdown). The skip_prerace_camera toggle
-    // auto-skips just the orbit. 0x201 mirrors the game's KeyDownForPlayer1Or2(0x201) skip check
+    // auto-skips just the orbit. 0x201 mirrors the game's swrObjJdge_KeyDownForPlayer1Or2(0x201) skip check
     // (pause bit 0x200 | action bit 0x1).
     if (state == 4 || state == 5) {
-        // Both local slots: KeyDownForPlayer1Or2 reads player 2's bitset too.
+        // Both local slots: swrObjJdge_KeyDownForPlayer1Or2 reads player 2's bitset too.
         inRaceLocalPlayerInputBitset1[0] &= ~PRERACE_SKIP_INPUT_BITS;
         inRaceLocalPlayerInputBitset1[1] &= ~PRERACE_SKIP_INPUT_BITS;
         swrControl_acceptPressedEdge = 0;
@@ -1296,7 +1332,7 @@ void swrObjJdge_F0_delta(swrObjJdge *jdge) {
         }
     }
 
-    // Victory lap (state 2): the game ends it on a THRUST or Esc press (KeyDownForPlayer1Or2(0x201))
+    // Victory lap (state 2): the game ends it on a THRUST or Esc press (swrObjJdge_KeyDownForPlayer1Or2(0x201))
     // or an accept release. Make the shared advance edge the only trigger, so it ends on the same
     // inputs as every cutscene (and as the letterbox exit, which already reads that edge): clear the
     // native inputs, then present an advance as the game's own THRUST press.

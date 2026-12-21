@@ -28,6 +28,7 @@ extern "C" {
 
 #include "../hook_helper.h"
 #include "swrControl_delta.h"
+#include "../lockstep.h"
 #include "swrGamepadNav_delta.h"// swrGamepadNav_StartHeld
 
 typedef int(__cdecl *swrControl_PollFn)(int);
@@ -123,6 +124,8 @@ void swrControl_ProcessInputs_delta(void) {
     prevCancelDown = cancelDown;
     prevCancelKeyDown = cancelKeyDown;
     prevStartDown = startDown;
+
+    lockstep_pin_inputs();
 }
 
 extern "C" void swrControl_NormalizeSceneAdvance(void) {
@@ -316,7 +319,7 @@ static void rumble_set(float left, float right) {
 #define RACE_F0_SCRAPE_L 0x10000000
 #define RACE_F0_SCRAPE_R 0x20000000
 // swrEvent_GetItem('Jdge', 0) is non-null only while a race runs -- the game's own in-race test
-// (see pollPauseInput). currentPlayer_Test is set at race init and NEVER cleared, so it goes stale.
+// (see swrRace_PollPauseInput). currentPlayer_Test is set at race init and NEVER cleared, so it goes stale.
 #define JDGE_EVENT 0x4a646765
 // The earthquake is a track trigger whose handler sends a 'Shak' camera-shake to the cMan.
 // Reading the resulting cMan shake state proved unreliable, so drive off the trigger id.
@@ -411,8 +414,8 @@ void swrControl_RumbleUpdate(void) {
     if (g_unpauseMute > 0.0f)
         g_unpauseMute -= dt;
 
-    // Demo playback (end credits, attract demo) follows an AI pod; nobody is driving it.
-    const bool podSane = player != nullptr && swrRace_demoMode == 0;
+    // Credits playback follows an AI pod; nobody is driving it.
+    const bool podSane = player != nullptr && swrRace_creditsMode == 0;
     // At the finish line the pod goes to autopilot, so whichever effect was live would otherwise
     // keep firing through the victory lap with the motor stuck on.
     const bool finished = podSane && (player->flags1 & swrObjTest_FLAG1_FINISHED) != 0;

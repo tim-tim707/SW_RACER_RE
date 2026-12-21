@@ -16,7 +16,6 @@
 #define swrViewport_SetMat3_ADDR (0x00431950)
 #define swrViewport_SetRootNode_ADDR (0x00431a00)
 #define swrViewport_SetNodeFlags_ADDR (0x00431a10)
-#define swrViewport_SetRootNode_Maybe_ADDR (0x00431b90)
 
 #define swrViewport_UpdateUnknown_ADDR (0x00482EE0)
 #define swrViewport_ComputeClipMatrix_ADDR (0x00482f10)
@@ -32,7 +31,7 @@
 #define swrViewport_Render_ADDR (0x00483A90)
 #define swrViewport_Activate_ADDR (0x00483BB0)
 #define swrRace_DrawDebugPosition_ADDR (0x00483be0)
-#define swrRace_DrawDebugMetaCamera_Maybe_ADDR (0x00483ca0)
+#define swrRace_RebuildViewport1Scene_Maybe_ADDR (0x00483ca0)
 
 #define swrViewport_SetRootNodeForAllViewports_ADDR (0x00483fc0)
 #define swrViewport_SetNodeFlagsForAllViewports_ADDR (0x00483ff0)
@@ -56,9 +55,6 @@ void swrViewport_SetMat3(swrViewport* a1, const rdMatrix44* a2);
 void swrViewport_SetRootNode(swrViewport* a1, swrModel_Node* a2);
 void swrViewport_SetNodeFlags(swrViewport* a1, int flag, int value);
 
-// Stores the camera-slot index into the viewport's unkCameraIndex field (+4).
-void swrViewport_SetRootNode_Maybe(swrViewport* viewport, int cameraIndex);
-
 void swrViewport_UpdateUnknown(swrViewport*);
 void swrViewport_ComputeClipMatrix(swrViewport* unk);
 void swrViewport_ComputeScreenRect(swrViewport* a1);
@@ -75,10 +71,10 @@ void swrViewport_Render(int x);
 void swrViewport_Activate(int viewportIndex);
 
 // Prints the pod position and lap progress as a debug text overlay.
-void swrRace_DrawDebugPosition(int param_1);
+void swrRace_DrawDebugPosition(int debugLevel);
 
-// Debug overlay near DrawDebugPosition; forwards to the metacamera draw (best guess).
-void swrRace_DrawDebugMetaCamera_Maybe(void);
+// Rebuilds the scene for viewport 1 after an asset-buffer model load (exact purpose unresolved).
+void swrRace_RebuildViewport1Scene_Maybe(void);
 
 void swrViewport_SetRootNodeForAllViewports(swrModel_Node* unk);
 void swrViewport_SetNodeFlagsForAllViewports(int flag, int value);

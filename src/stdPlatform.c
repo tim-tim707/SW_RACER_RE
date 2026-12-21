@@ -5,7 +5,12 @@
 #include "globals.h"
 
 #include <macros.h>
+#include <engine_config.h>
+#include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
+#define CSTDLIB_HEAP_ONLY
+#include <Platform/cstdlib.h> // c_malloc/c_free: the game's CRT heap, not the DLL's
 
 // 0x00408e40
 void* stdPlatform_Alloc(unsigned int size)
@@ -13,21 +18,19 @@ void* stdPlatform_Alloc(unsigned int size)
     return (*stdPlatform_hostServices_ptr->alloc)(size);
 }
 
-// 0x00484720 TODO: crashes on release, works on debug
+// 0x00484720
 unsigned int stdPlatform_Initialize(HostServices* hs)
 {
-    // unsigned short in_FPUControlWord;
+    unsigned short cw;
 
     stdPlatform_hostServices_ptr = hs;
-
-    // Modified here. Is the FPU stuff manually done ?
-
-    // stdPlatform_FPU1 = in_FPUControlWord;
-    // stdPlatform_FPU3 = CONCAT11(0xb, (char)in_FPUControlWord);
-    // stdPlatform_FPU2 = CONCAT11(7, (char)in_FPUControlWord);
+    __asm__ volatile("fnstcw %0" : "=m"(cw));
+    stdPlatfom_FPU1 = cw;
+    *(unsigned short*)&stdPlatfom_FPU3 = (cw & 0xff) | STD_FPU_CW_ROUND_UP;
+    stdPlatfom_FPU2 = (cw & 0xff) | STD_FPU_CW_ROUND_DOWN;
     stdPlatform_hostServices_initialized = 1;
-    // return (unsigned int)hs & 0xffff0000 | (unsigned int)in_FPUControlWord;
-    return 1;
+    // retail leaves the control word in AX
+    return ((unsigned int)hs & 0xffff0000) | cw;
 }
 
 // 0x00484760
@@ -40,7 +43,34 @@ void stdPlatform_Shutdown(void)
 // 0x00484780
 int stdPlatform_DebugLog(void* log_function, char* compile_filepath, int line_nb, char* msg, ...)
 {
-    HANG("TODO");
+    int baseOffset = 0;
+    int hasSeparator = 0;
+    int i;
+    int len;
+    int remaining;
+    va_list args;
+
+    if (log_function == NULL)
+        return 0;
+
+    for (i = 0; compile_filepath[i] != '\0'; i++) {
+        if (compile_filepath[i] == '\\') {
+            hasSeparator = 1;
+            baseOffset = i;
+        }
+    }
+    if (hasSeparator)
+        baseOffset++;
+
+    len = _snprintf(debug_buffer, sizeof(debug_buffer), compile_filepath + baseOffset);
+    remaining = sizeof(debug_buffer) - len;
+    i = _snprintf(debug_buffer + len, remaining, "(%d): ", line_nb);
+    remaining -= i;
+    len += i;
+    va_start(args, msg);
+    _vsnprintf(debug_buffer + len, remaining, msg, args);
+    va_end(args);
+    ((int (*)(const char*, ...))log_function)(debug_buffer);
     return 0;
 }
 
@@ -59,65 +89,51 @@ int stdPlatform_Printf(const char* format, ...)
 }
 
 // 0x0048c4a0
-void stdPlatform_Assert(const char* param_1, const char* param_2, int param_3)
+void stdPlatform_Assert(const char* msg, const char* filePath, int line)
 {
-    HANG("");
+    char buffer[512];
+    int baseOffset = 0;
+    int hasSeparator = 0;
+    int i;
 
-    // int iVar1;
-    // char cVar2;
-    // bool is_path;
-    // int iVar4;
-    // int iVar5;
-    // char buffer[512];
+    if (stdPlatform_bAssertInProgress) {
+        DebugBreak();
+        exit(1);
+    }
+    stdPlatform_bAssertInProgress = 1;
 
-    // iVar5 = 0;
-    // is_path = false;
-    // if (DAT_0052ee58 != 0) // static variable only used in this function
-    // {
-    //     DebugBreak();
-    //     exit(1);
-    // }
-    // DAT_0052ee58 = 1;
-    // iVar4 = 0;
-    // cVar2 = *param_2;
-    // while (cVar2 != '\0')
-    // {
-    //     if (cVar2 == '\\')
-    //     {
-    //         is_path = true;
-    //         iVar5 = iVar4;
-    //     }
-    //     iVar1 = iVar4 + 1;
-    //     iVar4 = iVar4 + 1;
-    //     cVar2 = param_2[iVar1];
-    // }
-    // if (is_path)
-    // {
-    //     iVar5 = iVar5 + 1;
-    // }
-    // snprintf(buffer, sizeof(buffer), "%s(%d):  %s\n", param_2 + iVar5, param_3, param_1);
-    // (**(code**)(DAT_00ecc420 + 0x10))("ASSERT: %s", buffer);
-    // MessageBoxA(NULL, buffer, "Assert Handler", 0x2000);
-    // DebugBreak();
-    // exit(1);
+    for (i = 0; filePath[i] != '\0'; i++) {
+        if (filePath[i] == '\\') {
+            hasSeparator = 1;
+            baseOffset = i;
+        }
+    }
+    if (hasSeparator)
+        baseOffset++;
+
+    _snprintf(buffer, sizeof(buffer), "%s(%d):  %s\n", filePath + baseOffset, line, msg);
+    stdPlatform_hostServices_ptr->errorPrint("ASSERT: %s", buffer);
+    MessageBoxA(NULL, buffer, "Assert Handler", MB_TASKMODAL);
+    DebugBreak();
+    exit(1);
 }
 
 // 0x48c5a0
 void* stdPlatform_AllocHandle(size_t _Size)
 {
-    return malloc(_Size);
+    return c_malloc(_Size);
 }
 
 // 0x0048c5b0
 void stdPlatform_FreeHandle(void* _Memory)
 {
-    return free(_Memory);
+    return c_free(_Memory);
 }
 
 // 0x0048c5c0
 void* stdPlatform_ReallocHandle(void* _Memory, size_t _NewSize)
 {
-    return realloc(_Memory, _NewSize);
+    return c_realloc(_Memory, _NewSize);
 }
 
 // 0x0048c5e0

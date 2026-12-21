@@ -44,7 +44,7 @@
 #define swrMultiplayer_ApplyEvent_ADDR (0x0041e260)
 #define swrMultiplayer_ApplyRaceReset_ADDR (0x0041e6c0)
 #define swrMultiplayer_VerifyPlayerList_ADDR (0x00404a70)
-#define swrMultiplayer_ApplyPlayerLeave_ADDR (0x0041bba0)
+#define swrMultiplayer_ApplyAck_ADDR (0x0041bba0)
 #define swrMultiplayer_ApplyLobbyState_ADDR (0x0041c330)
 #define swrMultiplayer_ApplyLobbyRefresh_ADDR (0x0041c3e0)
 #define swrMultiplayer_ApplyMenuEvent_ADDR (0x0041c490)
@@ -117,8 +117,8 @@
 
 // Session lifecycle + event/player-list senders (subtype / 4-char magic noted).
 #define swrMultiplayer_InitMessaging_ADDR (0x0041b700)
-#define swrMultiplayer_FormatTimeString_Maybe_ADDR (0x0041bc20)
-#define swrMultiplayer_ResetRacerListState_Maybe_ADDR (0x0041bd60)
+#define swrMultiplayer_FormatTimeString_ADDR (0x0041bc20)
+#define swrMultiplayer_ClearChatLines_ADDR (0x0041bd60)
 #define swrMultiplayer_SendMenuEvent_ADDR (0x0041c3f0)
 #define swrMultiplayer_BroadcastMenuReset_ADDR (0x0041c450)
 #define swrMultiplayer_GetRacerId_ADDR (0x0041c4d0)
@@ -126,8 +126,8 @@
 #define swrMultiplayer_ClearHostState_ADDR (0x0041c760)
 #define swrMultiplayer_SendRejoin_ADDR (0x0041c870)
 #define swrMultiplayer_SendProxy_ADDR (0x0041c8e0)
-#define swrMultiplayer_MarkAllPodsRemote_Maybe_ADDR (0x0041c940)
-#define swrMultiplayer_MarkPodLocal_Maybe_ADDR (0x0041c990)
+#define swrMultiplayer_MarkAiPodsRemote_ADDR (0x0041c940)
+#define swrMultiplayer_TakeOverPodAsAi_ADDR (0x0041c990)
 #define swrMultiplayer_OnPlayerJoined_ADDR (0x0041c9e0)
 #define swrMultiplayer_BecomeHost_ADDR (0x0041ca50)
 #define swrMultiplayer_SendPlayerName_ADDR (0x0041cb20)
@@ -148,7 +148,7 @@ void swrMultiplayer_RacerPick(int a);
 
 // netplay event/state senders (DirectPlay + sithMessage):
 // Serializes and broadcasts a 4-char game event ('fini','quit','taun','trig','hell','rejn','prxy',...).
-void swrMultiplayer_SendEvent(int to, unsigned int flags, int eventMagic, int a4, float a5, float a6, double a7, void* a8, void* a9, int a10);
+void swrMultiplayer_SendEvent(DPID to, unsigned int flags, int eventMagic, ...);
 // Snapshots a pod's transform/speed/lap into the per-player netplay arrays.
 void swrMultiplayer_PublishPodState(swrRace* player);
 // Marks a pod as remote/proxy and broadcasts a 'hell'o announcement for it.
@@ -162,7 +162,7 @@ void swrMultiplayer_BroadcastRaceReset(void);
 // Applies a received full-state sync: writes remote pods' transforms/speed/lap into per-player arrays.
 int swrMultiplayer_ApplyPlayerStates(int message);
 // Broadcasts the player roster + per-player vehicle picks (host).
-void swrMultiplayer_BroadcastRoster(int param_1, void* roster);
+void swrMultiplayer_BroadcastRoster(int hang, void* roster);
 // Sets an entry in the per-player roster array.
 void swrMultiplayer_SetRosterEntry(int index, int value);
 // Broadcasts the local player's state snapshot.
@@ -186,7 +186,7 @@ int swrMultiplayer_BuildCreateGameUI(void);
 // Sends a subtype-0x24 join-response code (result + value) to one player.
 void swrMultiplayer_SendJoinResponse(int result, int value, DPID to);
 // Broadcasts a chat string (subtype 2) to all players.
-void swrMultiplayer_SendChatMessage(char* text, int param2, int param3);
+void swrMultiplayer_SendChatMessage(char* text, int target, int sender);
 // Drops a player: resolves its DPID, sends a quit, and sithMulti_RemovePlayer.
 void swrMultiplayer_DropPlayer(unsigned int playerNum);
 // Sends a subtype-0x2a player-quit message to a player (host).
@@ -199,7 +199,7 @@ void swrMultiplayer_SendReadyFlag(int player, int ready);
 int swrMultiplayer_PollPlayerStatus(int player);
 // Zeroes a player's status slot (status/ready/extra).
 void swrMultiplayer_ClearPlayerStatus(int player);
-// Zeroes the per-player network state buffer (DAT_00e29bc0).
+// Zeroes swrScores.
 void swrMultiplayer_ClearStateBuffer(void);
 
 // Receive side: RegisterHandlers wires the sithMessage subtype -> handler table
@@ -238,11 +238,11 @@ int swrMultiplayer_ApplyPlayerName(void* message);
 int swrMultiplayer_ApplyPlayerJoin(void* message);
 // 0x29: verifies a received player-id list against the local session and sets the synced flag.
 int swrMultiplayer_VerifyPlayerList(void* message);
-// 0x28: removes a player from a session group bitfield, freeing the slot when it empties.
-int swrMultiplayer_ApplyPlayerLeave(void* message);
+// 0x28: clears the sender's bit in the matching pending message's ackMask, freeing it once all have acked.
+int swrMultiplayer_ApplyAck(void* message);
 
-// Formats a minutes/seconds/hundredths time into a shared text buffer and returns it (best guess).
-char* swrMultiplayer_FormatTimeString_Maybe(float minutes, float seconds, float hundredths);
+// Formats seconds as "M:SS.hh" (or "SS.hh" under a minute) into a shared buffer.
+char* swrMultiplayer_FormatTimeString(float seconds);
 // 0x2a: handles a player quit - closes the game on host quit, else removes that player.
 int swrMultiplayer_ApplyPlayerQuit(void* message);
 // 0x24/0x2f: no-op handler (acknowledges without acting).
@@ -282,22 +282,21 @@ void swrMultiplayer_SetLastGame(char* str);
 
 // Looks like
 //----- (004C2EB0) --------------------------------------------------------
-// int __cdecl stdComm_GetSessionSettings(StdCommSessionSettings* pSettings)
 
-unsigned int swrMultiplayer_SetSessionDesc(int unused, void* param_2);
+unsigned int swrMultiplayer_SetSessionDesc(StdCommSessionSettings* pSettings);
 
 // Drain and dispatch all queued incoming network packets; returns the count handled.
 int swrMultiplayer_PumpPackets(void);
 
 // Multiplayer menu UI: host/join/race-setup screen builders + their helpers.
 int swrMultiplayer_IsAvailable(void);                               // can a session start? gates the MP menu entry
-unsigned int swrMultiplayer_CreateSession(wchar_t* a1, wchar_t* a2, wchar_t* a3, char* a4, int a5);
+unsigned int swrMultiplayer_CreateSession(wchar_t* playerName, wchar_t* sessionName, wchar_t* password, char* sessionSuffix, int user3);
 char* swrMultiplayer_GetSessionName(void);
 void swrMultiplayer_SetNetworkTick(int value); // sets swrMultiplayer_networkTick (read by UpdateNetworkTick/ApplyEvent)
 
-// Resets the racer-list overlay slot, TTL, and id tables (best guess).
-void swrMultiplayer_ResetRacerListState_Maybe(void);
-void swrMultiplayer_SetRacerListDisplay(int enabled, int x, int y); // toggle racer-list overlay + free slot cache
+// Clears the chat overlay lines, their state and their time-left timers.
+void swrMultiplayer_ClearChatLines(void);
+void swrMultiplayer_SetRacerListDisplay(int enabled, int x, int y); // toggle the chat overlay + free its lines
 void swrMultiplayer_FreeRacerSlot(int slot);
 void swrMultiplayer_ResetRaceSettings(void);                        // reset racer ids + track (Boonta) / laps (3)
 void swrMultiplayer_BroadcastRaceSettings(void);                    // host -> all: track/laps/racers (msg 0x3a)
@@ -353,7 +352,7 @@ void swrMultiplayer_ClearPlayerSlot(unsigned int playerIndex);
 // --- session lifecycle + senders (complete the send side of the protocol) ---
 // Inits the MP callback/handler system (zeroes the tables, then RegisterHandlers).
 int swrMultiplayer_InitMessaging(void);
-// Returns the selected racer id for a player slot (multiplayer_racer1_id[]).
+// Returns the selected racer id for a player slot (swrMultiplayer_aRacerIds[]).
 int swrMultiplayer_GetRacerId(int playerIndex);
 // Resets the MP session state (message streams, buffers, lobby load model).
 int swrMultiplayer_ResetSession(void);
@@ -366,21 +365,21 @@ void swrMultiplayer_OnPlayerJoined(DPID player);
 // 0x20: sends the full player list/roster to a player.
 void swrMultiplayer_SendPlayerList(DPID to, unsigned int reliable);
 // 0x21: sends one player's display name.
-void swrMultiplayer_SendPlayerName(int value, int playerIndex, DPID to);
+void swrMultiplayer_SendPlayerName(DPID playerId, int playerIndex, DPID to);
 // 0x22: sends a player-join announcement (local name + info).
 void swrMultiplayer_SendPlayerJoin(DPID to);
 // 0x3c: broadcasts a lobby/menu reset to all.
 void swrMultiplayer_BroadcastMenuReset(void);
 // 0x3d: sends a menu selection/event to the server.
 void swrMultiplayer_SendMenuEvent(int value);
-// 'rejn' / 'prxy': forward a SendEvent payload (a4..a10) for the rejoin / proxy events.
-void swrMultiplayer_SendRejoin(int a4, float a5, float a6, double a7, void* a8, void* a9, int a10);
-void swrMultiplayer_SendProxy(int a4, float a5, float a6, double a7, void* a8, void* a9, int a10);
+// 'rejn' asks the last active slot to rejoin; 'prxy' hands the proxy role to the other active players.
+void swrMultiplayer_SendRejoin(unsigned int playerNum);
+void swrMultiplayer_SendProxy(void);
 
-// Marks every pod as remote across the entity table, stamping a remote tag (best guess).
-void swrMultiplayer_MarkAllPodsRemote_Maybe(void);
+// Turns every 'AAII' pod into a 'REMO' pod (flags0 AI -> REMOTE, score + roster identifier).
+void swrMultiplayer_MarkAiPodsRemote(void);
 
-// Marks one indexed pod as host or local, stamping its proxy state (best guess).
-void swrMultiplayer_MarkPodLocal_Maybe(int playerIndex);
+// Host/proxy only: turns one pod back into an 'AAII' pod this machine simulates.
+void swrMultiplayer_TakeOverPodAsAi(int playerIndex);
 
 #endif // SWRMULTIPLAYER_H
